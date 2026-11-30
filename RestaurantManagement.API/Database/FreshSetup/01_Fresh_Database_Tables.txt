@@ -762,7 +762,7 @@ INSERT dbo.SubscriptionPlans
     YearlyPrice, TrialDays, FeaturesJson, IsActive, SortOrder
 )
 VALUES
-(N'FREE', N'Free Trial', N'Initial trial plan', 0, 0, 0, 3, N'{"users":2,"restaurants":1}', 1, 1),
+(N'FREE', N'Free Trial', N'Initial trial plan', 0, 0, 0, 7, N'{"users":2,"restaurants":1}', 1, 1),
 (N'BASIC', N'Basic', N'Basic restaurant plan', 0, 0, 0, 0, N'{"users":5}', 1, 2),
 (N'PRO', N'Professional', N'Professional restaurant plan', 0, 0, 0, 0, N'{"users":20}', 1, 3);
 GO
