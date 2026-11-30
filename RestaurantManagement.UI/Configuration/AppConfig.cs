@@ -56,6 +56,10 @@ public static class AppConfig
         public const string UpdateTable = "api/v1/tables/{0}";
         public const string DeleteTable = "api/v1/tables/{0}";
         public const string UpdateTableStatus = "api/v1/tables/{0}/status";
+        public const string InventoryItems = "api/v1/inventory/items?pageNumber=1&pageSize=100";
+        public const string InventoryItemById = "api/v1/inventory/items/{0}";
+        public const string InventoryMovements = "api/v1/inventory/movements";
+        public const string InventoryMovementsList = "api/v1/inventory/movements?pageNumber=1&pageSize=100";
         public const string PosCheckout = "api/v1/pos/checkout";
         public const string CreateBill = "api/v1/bills";
         public const string KitchenTickets = "api/v1/kots?pageNumber=1&pageSize=100";
