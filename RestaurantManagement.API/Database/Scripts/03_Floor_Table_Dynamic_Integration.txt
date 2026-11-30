@@ -15,13 +15,21 @@ SET NOCOUNT ON;
 GO
 
 IF OBJECT_ID(N'dbo.Floors', N'U') IS NULL
+BEGIN
     THROW 51020, 'dbo.Floors is missing. Run 01_Tables_And_Seed_Data.txt first.', 1;
+END;
 IF OBJECT_ID(N'dbo.RestaurantTables', N'U') IS NULL
+BEGIN
     THROW 51021, 'dbo.RestaurantTables is missing. Run 01_Tables_And_Seed_Data.txt first.', 1;
+END;
 IF COL_LENGTH(N'dbo.Floors', N'RestaurantId') IS NULL
+BEGIN
     THROW 51022, 'Floors is not restaurant-scoped. Run the latest 01_Tables_And_Seed_Data.txt first.', 1;
+END;
 IF COL_LENGTH(N'dbo.RestaurantTables', N'RestaurantId') IS NULL
+BEGIN
     THROW 51023, 'RestaurantTables is not restaurant-scoped. Run the latest 01_Tables_And_Seed_Data.txt first.', 1;
+END;
 GO
 
 /* Validate existing rows before enforcing the API contract. */
@@ -31,7 +39,9 @@ IF EXISTS
     FROM dbo.RestaurantTables
     WHERE Seats < 1 OR Seats > 100
 )
+BEGIN
     THROW 51024, 'One or more tables have Seats outside the supported range 1-100. Correct those rows, then rerun this script.', 1;
+END;
 
 IF EXISTS
 (
@@ -43,7 +53,9 @@ IF EXISTS
         N'Order Placed', N'Preparing', N'Ready', N'Served', N'Dining', N'Bill Pending'
     )
 )
+BEGIN
     THROW 51025, 'One or more tables have an unsupported Status. Review those rows, then rerun this script.', 1;
+END;
 GO
 
 /* Keep the table-status values aligned with the UI workflow and API. */
