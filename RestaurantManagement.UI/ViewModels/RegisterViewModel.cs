@@ -14,6 +14,7 @@ public sealed class RegisterViewModel : BaseViewModel
     private string _fullName = string.Empty;
     private string _email = string.Empty;
     private string _mobileNumber = string.Empty;
+    private string _restaurantName = string.Empty;
     private string _password = string.Empty;
     private string _confirmPassword = string.Empty;
     private bool _isRegisterEnabled = true;
@@ -29,6 +30,7 @@ public sealed class RegisterViewModel : BaseViewModel
     public string FullName { get => _fullName; set => SetProperty(ref _fullName, value); }
     public string Email { get => _email; set => SetProperty(ref _email, value); }
     public string MobileNumber { get => _mobileNumber; set => SetProperty(ref _mobileNumber, value); }
+    public string RestaurantName { get => _restaurantName; set => SetProperty(ref _restaurantName, value); }
     public string Password { get => _password; set => SetProperty(ref _password, value); }
     public string ConfirmPassword { get => _confirmPassword; set => SetProperty(ref _confirmPassword, value); }
     public bool IsRegisterEnabled { get => _isRegisterEnabled; private set => SetProperty(ref _isRegisterEnabled, value); }
@@ -39,7 +41,7 @@ public sealed class RegisterViewModel : BaseViewModel
     {
         if (IsBusy) return;
 
-        var request = new OwnerRegistrationRequest(FullName.Trim(), Email.Trim().ToLowerInvariant(), MobileNumber.Trim(), Password);
+        var request = new OwnerRegistrationRequest(FullName.Trim(), Email.Trim().ToLowerInvariant(), MobileNumber.Trim(), Password, RestaurantName.Trim());
         var validationMessage = AuthRequestValidator.ValidateOwner(request, ConfirmPassword);
         if (validationMessage is not null) { ToastService.Error(validationMessage); return; }
 
