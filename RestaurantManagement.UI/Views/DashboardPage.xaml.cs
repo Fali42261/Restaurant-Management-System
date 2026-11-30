@@ -191,10 +191,23 @@ public partial class DashboardPage : ContentPage
         }
     }
 
-    private void TableActionClicked(object sender, EventArgs e)
+    private async void TableActionClicked(object sender, EventArgs e)
     {
-        if (sender is Button { BindingContext: TableRecord table } && BindingContext is DashboardViewModel vm)
-            vm.AdvanceTable(table);
+        if (sender is not Button { BindingContext: TableRecord table } ||
+            BindingContext is not DashboardViewModel vm)
+            return;
+
+        var nextStatus = vm.GetNextTableStatus(table);
+        try
+        {
+            await new AuthService().UpdateTableStatusAsync(table.Id, nextStatus);
+            vm.SetTableStatus(table, nextStatus);
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Table status not updated",
+                $"The API could not save the new table status. {ex.Message}", "OK");
+        }
     }
 
     private async void AddOrderClicked(object sender, EventArgs e)
