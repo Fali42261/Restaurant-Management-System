@@ -72,7 +72,7 @@ BEGIN
 
         SELECT @OwnerRoleId = RoleId
         FROM dbo.Roles
-        WHERE RoleName = N'Owner' AND IsActive = 1 AND IsDeleted = 0;
+        WHERE RoleName = N'Owner' AND IsDeleted = 0;
 
         SELECT
             @FreePlanId = SubscriptionPlanId,
