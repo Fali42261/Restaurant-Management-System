@@ -1,0 +1,144 @@
+/*
+    swapDigit - Floor & Table dynamic integration database patch
+    Run manually in SQL Server Management Studio (SSMS).
+    Target database: swapDigitDb
+
+    Prerequisite:
+      Run 01_Tables_And_Seed_Data.txt first.
+    This is an additive, re-runnable patch. It does not drop or recreate
+    existing Floors or RestaurantTables data.
+*/
+USE swapDigitDb;
+GO
+
+SET NOCOUNT ON;
+GO
+
+IF OBJECT_ID(N'dbo.Floors', N'U') IS NULL
+    THROW 51020, 'dbo.Floors is missing. Run 01_Tables_And_Seed_Data.txt first.', 1;
+IF OBJECT_ID(N'dbo.RestaurantTables', N'U') IS NULL
+    THROW 51021, 'dbo.RestaurantTables is missing. Run 01_Tables_And_Seed_Data.txt first.', 1;
+IF COL_LENGTH(N'dbo.Floors', N'RestaurantId') IS NULL
+    THROW 51022, 'Floors is not restaurant-scoped. Run the latest 01_Tables_And_Seed_Data.txt first.', 1;
+IF COL_LENGTH(N'dbo.RestaurantTables', N'RestaurantId') IS NULL
+    THROW 51023, 'RestaurantTables is not restaurant-scoped. Run the latest 01_Tables_And_Seed_Data.txt first.', 1;
+GO
+
+/* Validate existing rows before enforcing the API contract. */
+IF EXISTS
+(
+    SELECT 1
+    FROM dbo.RestaurantTables
+    WHERE Seats < 1 OR Seats > 100
+)
+    THROW 51024, 'One or more tables have Seats outside the supported range 1-100. Correct those rows, then rerun this script.', 1;
+
+IF EXISTS
+(
+    SELECT 1
+    FROM dbo.RestaurantTables
+    WHERE Status NOT IN
+    (
+        N'Available', N'Occupied', N'Reserved', N'Cleaning', N'OutOfService',
+        N'Order Placed', N'Preparing', N'Ready', N'Served', N'Dining', N'Bill Pending'
+    )
+)
+    THROW 51025, 'One or more tables have an unsupported Status. Review those rows, then rerun this script.', 1;
+GO
+
+/* Keep the table-status values aligned with the UI workflow and API. */
+IF NOT EXISTS
+(
+    SELECT 1 FROM sys.check_constraints
+    WHERE parent_object_id = OBJECT_ID(N'dbo.RestaurantTables')
+      AND name = N'CK_RestaurantTables_Seats_Range'
+)
+BEGIN
+    ALTER TABLE dbo.RestaurantTables WITH CHECK
+    ADD CONSTRAINT CK_RestaurantTables_Seats_Range
+        CHECK (Seats >= 1 AND Seats <= 100);
+END;
+GO
+
+IF NOT EXISTS
+(
+    SELECT 1 FROM sys.check_constraints
+    WHERE parent_object_id = OBJECT_ID(N'dbo.RestaurantTables')
+      AND name = N'CK_RestaurantTables_Status_Allowed'
+)
+BEGIN
+    ALTER TABLE dbo.RestaurantTables WITH CHECK
+    ADD CONSTRAINT CK_RestaurantTables_Status_Allowed
+        CHECK
+        (
+            Status IN
+            (
+                N'Available', N'Occupied', N'Reserved', N'Cleaning', N'OutOfService',
+                N'Order Placed', N'Preparing', N'Ready', N'Served', N'Dining', N'Bill Pending'
+            )
+        );
+END;
+GO
+
+/* Query indexes for floor list and floor-wise table/status cards. */
+IF NOT EXISTS
+(
+    SELECT 1 FROM sys.indexes
+    WHERE object_id = OBJECT_ID(N'dbo.Floors')
+      AND name = N'IX_Floors_Restaurant_Active'
+)
+BEGIN
+    CREATE INDEX IX_Floors_Restaurant_Active
+        ON dbo.Floors(RestaurantId, IsActive, IsDeleted)
+        INCLUDE(FloorId, Name);
+END;
+GO
+
+IF NOT EXISTS
+(
+    SELECT 1 FROM sys.indexes
+    WHERE object_id = OBJECT_ID(N'dbo.RestaurantTables')
+      AND name = N'IX_RestaurantTables_Restaurant_Floor_Status'
+)
+BEGIN
+    CREATE INDEX IX_RestaurantTables_Restaurant_Floor_Status
+        ON dbo.RestaurantTables(RestaurantId, FloorId, IsDeleted, Status)
+        INCLUDE(TableId, Name, Seats, UpdatedAt);
+END;
+GO
+
+/* Ensure every active restaurant has at least one active floor to start with. */
+INSERT dbo.Floors(FloorId, Name, IsActive, IsDeleted, RestaurantId)
+SELECT NEWID(), N'Main Floor', 1, 0, r.RestaurantId
+FROM dbo.Restaurants r
+WHERE r.IsActive = 1
+  AND NOT EXISTS
+  (
+      SELECT 1
+      FROM dbo.Floors f
+      WHERE f.RestaurantId = r.RestaurantId
+        AND f.IsActive = 1
+        AND f.IsDeleted = 0
+  );
+GO
+
+/* Verification: these results should show the floor/table totals per restaurant. */
+SELECT
+    r.Name AS RestaurantName,
+    COUNT(DISTINCT f.FloorId) AS ActiveFloors,
+    COUNT(DISTINCT t.TableId) AS ActiveTables
+FROM dbo.Restaurants r
+LEFT JOIN dbo.Floors f
+    ON f.RestaurantId = r.RestaurantId
+   AND f.IsActive = 1
+   AND f.IsDeleted = 0
+LEFT JOIN dbo.RestaurantTables t
+    ON t.RestaurantId = r.RestaurantId
+   AND t.IsDeleted = 0
+WHERE r.IsActive = 1
+GROUP BY r.RestaurantId, r.Name
+ORDER BY r.Name;
+GO
+
+PRINT 'Floor & Table dynamic integration patch completed successfully.';
+GO
