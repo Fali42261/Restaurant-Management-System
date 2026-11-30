@@ -64,22 +64,8 @@ public sealed class DashboardViewModel : BaseViewModel
         SupportCommand = new Command(() => Navigate("Help Support"));
         NotificationCommand = new Command(() => { });
 
-        Floors = new ObservableCollection<FloorRecord> { new("Ground Floor") };
-        Tables = new ObservableCollection<TableRecord>
-        {
-            new("T1", 4, "Dining", 18, "₹ 0.00", "1 KOT • 1 item"),
-            new("T2", 4, "Available", 0, "₹ 0.00", "Ready for guests"),
-            new("T3", 4, "Reserved", 0, "₹ 0.00", "Booking at 7:30 PM"),
-            new("T4", 4, "Available", 0, "₹ 0.00", "Ready for guests"),
-            new("T5", 4, "Order Placed", 5, "₹ 640.00", "2 items • Waiting for kitchen"),
-            new("T6", 4, "Preparing", 12, "₹ 920.00", "3 items • Kitchen working"),
-            new("T7", 4, "Available", 0, "₹ 0.00", "Ready for guests"),
-            new("T8", 4, "Served", 28, "₹ 1,250.00", "Food served • Dining"),
-            new("T9", 4, "Bill Pending", 3, "₹ 780.00", "Request received"),
-            new("T10", 4, "Available", 0, "₹ 0.00", "Ready for guests"),
-            new("T11", 4, "Ready", 9, "₹ 560.00", "Order ready to serve"),
-            new("T12", 4, "Available", 0, "₹ 0.00", "Ready for guests")
-        };
+        Floors = new ObservableCollection<FloorRecord>();
+        Tables = new ObservableCollection<TableRecord>();
         VisibleTables = new ObservableCollection<TableRecord>(Tables);
         FloorFilterOptions = new ObservableCollection<string> { "All Floors" };
         foreach (var floor in Floors) FloorFilterOptions.Add(floor.Name);
@@ -282,11 +268,31 @@ public sealed class DashboardViewModel : BaseViewModel
         set { if (SetProperty(ref _selectedFloorFilter, value)) RefreshVisibleTables(); }
     }
 
-    public bool AddFloor(string name)
+    public void LoadFloorTableData(IEnumerable<FloorApiModel> floors, IEnumerable<TableApiModel> tables)
+    {
+        Floors.Clear();
+        Tables.Clear();
+
+        foreach (var floor in floors.Where(f => f.FloorId != Guid.Empty && !string.IsNullOrWhiteSpace(f.Name)))
+            Floors.Add(new FloorRecord(floor.FloorId, floor.Name));
+
+        foreach (var table in tables.Where(t => t.TableId != Guid.Empty && t.FloorId != Guid.Empty))
+        {
+            var floorName = Floors.FirstOrDefault(f => f.Id == table.FloorId)?.Name ?? table.FloorName;
+            Tables.Add(new TableRecord(table.TableId, table.Name, table.Seats, table.Status, 0,
+                "₹ 0.00", table.Status == "Available" ? "Ready for guests" : table.Status, floorName));
+        }
+
+        RefreshFloorFilterOptions();
+        NotifyTableCounts();
+    }
+
+    public bool AddFloor(Guid id, string name)
     {
         var normalized = name?.Trim() ?? "";
-        if (normalized.Length == 0 || Floors.Any(f => f.Name.Equals(normalized, StringComparison.OrdinalIgnoreCase))) return false;
-        Floors.Add(new FloorRecord(normalized));
+        if (id == Guid.Empty || normalized.Length == 0 ||
+            Floors.Any(f => f.Name.Equals(normalized, StringComparison.OrdinalIgnoreCase))) return false;
+        Floors.Add(new FloorRecord(id, normalized));
         RefreshFloorFilterOptions();
         return true;
     }
@@ -312,13 +318,13 @@ public sealed class DashboardViewModel : BaseViewModel
         return true;
     }
 
-    public bool AddTable(string name, int seats, string floor)
+    public bool AddTable(Guid id, string name, int seats, string floor)
     {
         var normalized = name?.Trim() ?? "";
-        if (normalized.Length == 0 || seats < 1 ||
+        if (id == Guid.Empty || normalized.Length == 0 || seats < 1 ||
             Tables.Any(t => t.Name.Equals(normalized, StringComparison.OrdinalIgnoreCase)) ||
             !Floors.Any(f => f.Name == floor)) return false;
-        Tables.Add(new TableRecord(normalized, seats, "Available", 0, "₹ 0.00", "Ready for guests", floor));
+        Tables.Add(new TableRecord(id, normalized, seats, "Available", 0, "₹ 0.00", "Ready for guests", floor));
         NotifyTableCounts();
         return true;
     }
@@ -420,7 +426,7 @@ public sealed class DashboardViewModel : BaseViewModel
 
     public int AvailableTableCount => Tables.Count(t => t.Status == "Available");
     public int ReservedTableCount => Tables.Count(t => t.Status == "Reserved");
-    public int ActiveTableCount => Tables.Count(t => t.Status is "Order Placed" or "Preparing" or "Ready" or "Served" or "Dining" or "Bill Pending");
+    public int ActiveTableCount => Tables.Count(t => t.Status is "Occupied" or "Order Placed" or "Preparing" or "Ready" or "Served" or "Dining" or "Bill Pending");
     public int ReadyTableCount => Tables.Count(t => t.Status == "Ready");
     public int TotalOrderCount => Orders.Count;
     public int ActiveOrderCount => Orders.Count(o => o.Status != "Completed" && o.Status != "Cancelled");
@@ -781,8 +787,9 @@ public sealed class TableRecord : BaseViewModel
     private int _seats;
     private DateTime _startedAt;
 
-    public TableRecord(string name, int seats, string status, int elapsedMinutes, string amount, string detail, string floorName = "Ground Floor")
+    public TableRecord(Guid id, string name, int seats, string status, int elapsedMinutes, string amount, string detail, string floorName)
     {
+        Id = id;
         _name = name;
         _seats = seats;
         _floorName = floorName;
@@ -793,6 +800,7 @@ public sealed class TableRecord : BaseViewModel
         RefreshElapsed();
     }
 
+    public Guid Id { get; }
     public string Name { get => _name; private set => SetProperty(ref _name, value); }
     public int Seats { get => _seats; private set => SetProperty(ref _seats, value); }
     public string FloorName { get => _floorName; set => SetProperty(ref _floorName, value); }
@@ -803,7 +811,7 @@ public sealed class TableRecord : BaseViewModel
     public string TimerText { get => _timerText; private set => SetProperty(ref _timerText, value); }
     public string DetailText { get => _detailText; private set => SetProperty(ref _detailText, value); }
     public string ActionText => Status switch { "Available" => "Start Order", "Reserved" => "Seat Guest", "Order Placed" => "Send to KOT", "Preparing" => "Mark Ready", "Ready" => "Serve", "Served" => "Start Dining", "Dining" => "Request Bill", "Bill Pending" => "Checkout", _ => "Next" };
-    public string StatusColor => Status switch { "Available" => "#368C55", "Reserved" => "#B17B16", "Order Placed" => "#23658A", "Preparing" => "#8A5BB5", "Ready" => "#B45B21", "Served" or "Dining" => "#075B63", "Bill Pending" => "#B94B45", _ => "#536159" };
+    public string StatusColor => Status switch { "Available" => "#368C55", "Reserved" => "#B17B16", "Occupied" => "#23658A", "Cleaning" => "#8A5BB5", "OutOfService" => "#B94B45", "Order Placed" => "#23658A", "Preparing" => "#8A5BB5", "Ready" => "#B45B21", "Served" or "Dining" => "#075B63", "Bill Pending" => "#B94B45", _ => "#536159" };
     public Color CardColor => Color.FromArgb(Status is "Served" or "Dining" ? "#DDF1F7" : Status == "Available" ? "#F4F7F7" : "#E8F4FA");
     public Brush BorderBrush => new SolidColorBrush(Color.FromArgb(Status == "Available" ? "#CFDADD" : Status == "Reserved" ? "#E5C86A" : "#A8D3E6"));
 
@@ -869,7 +877,8 @@ public sealed class OrderRecord : BaseViewModel
 public sealed class FloorRecord : BaseViewModel
 {
     private string _name;
-    public FloorRecord(string name) => _name = name;
+    public FloorRecord(Guid id, string name) { Id = id; _name = name; }
+    public Guid Id { get; }
     public string Name { get => _name; set => SetProperty(ref _name, value); }
 }
 
