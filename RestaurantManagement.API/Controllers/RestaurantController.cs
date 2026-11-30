@@ -65,7 +65,7 @@ public sealed class RestaurantController(SqlDataAccess db) : ApiControllerBase(d
     }
     [HttpPut("tables/{id:guid}/status")] public async Task<IActionResult> TableStatus(Guid id, UpdateStatusRequest r)
     {
-        var allowed=new[]{"Available","Occupied","Reserved","Cleaning","OutOfService"};
+        var allowed=new[]{"Available","Occupied","Reserved","Cleaning","OutOfService","Order Placed","Preparing","Ready","Served","Dining","Bill Pending"};
         if(!allowed.Contains(r.Status,StringComparer.OrdinalIgnoreCase)) return BadRequest(new {success=false,message="Invalid table status."});
         var n=await Db.ExecuteAsync("UPDATE dbo.RestaurantTables SET Status=@Status,UpdatedAt=SYSUTCDATETIME() WHERE TableId=@Id AND IsDeleted=0",P("@Status",allowed.First(x=>x.Equals(r.Status,StringComparison.OrdinalIgnoreCase))),P("@Id",id));
         return n==0?NotFound():Success(null,"Table status updated.");
