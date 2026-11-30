@@ -8,7 +8,7 @@ namespace RestaurantManagement.API.Controllers;
 [Authorize, Route("api/v1")]
 public sealed class RestaurantController(SqlDataAccess db) : ApiControllerBase(db)
 {
-    [HttpGet("floors")] public async Task<IActionResult> Floors() => Success(await Db.QueryAsync("SELECT FloorId,Name,IsActive FROM dbo.Floors WHERE IsDeleted=0 ORDER BY Name"));
+    [HttpGet("floors")] public async Task<IActionResult> Floors() => Success(await Db.QueryAsync("SELECT FloorId,Name,IsActive FROM dbo.Floors WHERE IsDeleted=0 AND IsActive=1 ORDER BY Name"));
     [HttpPost("floors"), Authorize(Roles="Owner,Manager")] public async Task<IActionResult> AddFloor(CreateFloorRequest r)
     {
         if(string.IsNullOrWhiteSpace(r.Name)||r.Name.Trim().Length>100) return BadRequest(new {success=false,message="Floor name is required and must be 100 characters or fewer."});
@@ -26,7 +26,15 @@ public sealed class RestaurantController(SqlDataAccess db) : ApiControllerBase(d
         var n=await Db.ExecuteAsync("UPDATE dbo.Floors SET Name=@Name WHERE FloorId=@Id AND IsDeleted=0",P("@Name",name),P("@Id",id));
         return n==0?NotFound():Success(null,"Floor updated.");
     }
-    [HttpDelete("floors/{id:guid}"), Authorize(Roles="Owner,Manager")] public async Task<IActionResult> DeleteFloor(Guid id) { var used=Convert.ToInt32(await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.RestaurantTables WHERE FloorId=@Id AND IsDeleted=0",P("@Id",id))); if(used>0) return BadRequest(new {success=false,message="Move or delete the floor tables first."}); var n=await Db.ExecuteAsync("UPDATE dbo.Floors SET IsDeleted=1,IsActive=0 WHERE FloorId=@Id",P("@Id",id)); return n==0?NotFound():Success(null,"Floor deleted."); }
+    [HttpDelete("floors/{id:guid}"), Authorize(Roles="Owner,Manager")] public async Task<IActionResult> DeleteFloor(Guid id)
+    {
+        var remaining=Convert.ToInt32(await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.Floors WHERE IsDeleted=0 AND IsActive=1"));
+        if(remaining<=1) return Conflict(new {success=false,message="At least one active floor must remain in the restaurant."});
+        var used=Convert.ToInt32(await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.RestaurantTables WHERE FloorId=@Id AND IsDeleted=0",P("@Id",id)));
+        if(used>0) return Conflict(new {success=false,message="Move or delete the floor tables first."});
+        var n=await Db.ExecuteAsync("UPDATE dbo.Floors SET IsDeleted=1,IsActive=0 WHERE FloorId=@Id AND IsDeleted=0",P("@Id",id));
+        return n==0?NotFound():Success(null,"Floor deleted.");
+    }
     [HttpGet("tables")] public async Task<IActionResult> Tables() => Success(await Db.QueryAsync("SELECT t.TableId,t.Name,t.Seats,t.Status,t.FloorId,f.Name AS FloorName FROM dbo.RestaurantTables t LEFT JOIN dbo.Floors f ON f.FloorId=t.FloorId WHERE t.IsDeleted=0 ORDER BY f.Name,t.Name"));
     [HttpPost("tables"), Authorize(Roles="Owner,Manager")] public async Task<IActionResult> AddTable(CreateTableRequest r)
     {
