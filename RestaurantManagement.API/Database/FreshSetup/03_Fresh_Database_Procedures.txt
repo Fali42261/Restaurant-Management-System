@@ -1,0 +1,289 @@
+/*
+===============================================================================
+SWAPDIGIT - AUTHENTICATION STORED PROCEDURES
+Database : swapDigitDb
+Phase    : 02 - Owner Registration + Login + Restaurant Membership
+Prerequisite: Execute 02_Fresh_Database_Tables.txt first.
+IMPORTANT:
+- This script targets the INT IDENTITY schema in swapDigitDb.
+- Password hashing is performed by the API. Never pass a plain-text password.
+- Registration creates User, Restaurant, Owner membership, FREE trial and audit
+  record in one transaction.
+- FREE trial duration is read from dbo.SubscriptionPlans.TrialDays (currently 7).
+===============================================================================
+*/
+USE swapDigitDb;
+GO
+
+/* ---------------------------------------------------------------------------
+   1. OWNER REGISTRATION
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_RegisterOwner
+    @FullName       NVARCHAR(150),
+    @Email          NVARCHAR(256),
+    @MobileNumber   NVARCHAR(25),
+    @PasswordHash   NVARCHAR(500),
+    @RestaurantName NVARCHAR(180)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    SET @FullName = LTRIM(RTRIM(@FullName));
+    SET @Email = LOWER(LTRIM(RTRIM(@Email)));
+    SET @MobileNumber = LTRIM(RTRIM(@MobileNumber));
+    SET @RestaurantName = LTRIM(RTRIM(@RestaurantName));
+
+    IF NULLIF(@FullName, N'') IS NULL
+       OR NULLIF(@Email, N'') IS NULL
+       OR NULLIF(@MobileNumber, N'') IS NULL
+       OR NULLIF(@PasswordHash, N'') IS NULL
+       OR NULLIF(@RestaurantName, N'') IS NULL
+    BEGIN
+        SELECT CAST(0 AS BIT) AS Success, N'All registration fields are required.' AS Message;
+        RETURN;
+    END;
+
+    DECLARE
+        @UserId INT,
+        @RestaurantId INT,
+        @SubscriptionId INT,
+        @OwnerRoleId INT,
+        @FreePlanId INT,
+        @TrialDays INT,
+        @Now DATETIME2(0) = SYSUTCDATETIME();
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
+            WHERE (Email = @Email OR MobileNumber = @MobileNumber)
+              AND IsDeleted = 0
+        )
+        BEGIN
+            ROLLBACK TRANSACTION;
+            SELECT CAST(0 AS BIT) AS Success,
+                   N'Email or mobile number is already registered.' AS Message;
+            RETURN;
+        END;
+
+        SELECT @OwnerRoleId = RoleId
+        FROM dbo.Roles
+        WHERE RoleName = N'Owner' AND IsActive = 1 AND IsDeleted = 0;
+
+        SELECT
+            @FreePlanId = SubscriptionPlanId,
+            @TrialDays = TrialDays
+        FROM dbo.SubscriptionPlans
+        WHERE PlanCode = N'FREE' AND IsActive = 1 AND IsDeleted = 0;
+
+        IF @OwnerRoleId IS NULL OR @FreePlanId IS NULL OR @TrialDays IS NULL
+            THROW 51001, 'Required Owner role or active FREE subscription plan is missing.', 1;
+
+        INSERT dbo.Users
+        (
+            FullName, Email, MobileNumber, PasswordHash,
+            IsEmailVerified, IsActive, CreatedDate, IsDeleted
+        )
+        VALUES
+        (
+            @FullName, @Email, @MobileNumber, @PasswordHash,
+            0, 1, @Now, 0
+        );
+
+        SET @UserId = CONVERT(INT, SCOPE_IDENTITY());
+
+        INSERT dbo.Restaurants
+        (
+            RestaurantName, IsActive, CreatedBy, CreatedDate, IsDeleted
+        )
+        VALUES
+        (
+            @RestaurantName, 1, @UserId, @Now, 0
+        );
+
+        SET @RestaurantId = CONVERT(INT, SCOPE_IDENTITY());
+
+        INSERT dbo.UserRestaurants
+        (
+            UserId, RestaurantId, RoleId, IsDefaultRestaurant,
+            JoinedDate, CreatedBy, CreatedDate, IsDeleted
+        )
+        VALUES
+        (
+            @UserId, @RestaurantId, @OwnerRoleId, 1,
+            @Now, @UserId, @Now, 0
+        );
+
+        INSERT dbo.Subscriptions
+        (
+            RestaurantId, SubscriptionPlanId, StartsDate, EndDate,
+            Status, BillingCycle, Amount, AutoRenew,
+            CreatedBy, CreatedDate, IsDeleted
+        )
+        VALUES
+        (
+            @RestaurantId, @FreePlanId, @Now, DATEADD(DAY, @TrialDays, @Now),
+            N'Trialing', N'Trial', 0, 0,
+            @UserId, @Now, 0
+        );
+
+        SET @SubscriptionId = CONVERT(INT, SCOPE_IDENTITY());
+
+        INSERT dbo.SubscriptionAudit
+        (
+            SubscriptionId, RestaurantId, ActionType,
+            OldValuesJson, NewValuesJson, ActionDate,
+            CreatedBy, CreatedDate, IsDeleted
+        )
+        VALUES
+        (
+            @SubscriptionId, @RestaurantId, N'Created',
+            NULL,
+            (
+                SELECT
+                    @SubscriptionId AS subscriptionId,
+                    @RestaurantId AS restaurantId,
+                    @FreePlanId AS subscriptionPlanId,
+                    N'FREE' AS planCode,
+                    @TrialDays AS trialDays,
+                    @Now AS startsDate,
+                    DATEADD(DAY, @TrialDays, @Now) AS endDate,
+                    N'Trialing' AS status
+                FOR JSON PATH, WITHOUT_ARRAY_WRAPPER
+            ),
+            @Now, @UserId, @Now, 0
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT
+            CAST(1 AS BIT) AS Success,
+            N'Owner registration completed.' AS Message,
+            @UserId AS UserId,
+            @RestaurantId AS RestaurantId,
+            @SubscriptionId AS SubscriptionId,
+            @TrialDays AS TrialDays;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0
+            ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+/* ---------------------------------------------------------------------------
+   2. LOGIN LOOKUP
+   API verifies PasswordHash using its configured password hasher.
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_LoginUser
+    @Identifier NVARCHAR(256)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SET @Identifier = LTRIM(RTRIM(@Identifier));
+
+    SELECT TOP (1)
+        U.UserId,
+        U.FullName,
+        U.Email,
+        U.MobileNumber,
+        U.PasswordHash,
+        U.IsActive,
+        UR.RoleId,
+        R.RoleName AS Role,
+        UR.RestaurantId,
+        RS.RestaurantName,
+        S.SubscriptionId,
+        S.Status AS SubscriptionStatus,
+        S.EndDate AS SubscriptionEndDate
+    FROM dbo.Users U
+    OUTER APPLY
+    (
+        SELECT TOP (1) UserRestaurantId, UserId, RestaurantId, RoleId, IsDefaultRestaurant
+        FROM dbo.UserRestaurants
+        WHERE UserId = U.UserId AND IsDeleted = 0
+        ORDER BY IsDefaultRestaurant DESC, UserRestaurantId
+    ) UR
+    LEFT JOIN dbo.Roles R
+        ON R.RoleId = UR.RoleId AND R.IsDeleted = 0
+    LEFT JOIN dbo.Restaurants RS
+        ON RS.RestaurantId = UR.RestaurantId AND RS.IsDeleted = 0
+    OUTER APPLY
+    (
+        SELECT TOP (1) SubscriptionId, Status, EndDate
+        FROM dbo.Subscriptions
+        WHERE RestaurantId = UR.RestaurantId
+          AND IsDeleted = 0
+        ORDER BY CreatedDate DESC, SubscriptionId DESC
+    ) S
+    WHERE (U.Email = LOWER(@Identifier) OR U.MobileNumber = @Identifier)
+      AND U.IsDeleted = 0;
+END;
+GO
+
+/* ---------------------------------------------------------------------------
+   3. GET ALL RESTAURANTS FOR A USER (multi-restaurant account support)
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_GetUserRestaurants
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        UR.UserRestaurantId,
+        RS.RestaurantId,
+        RS.RestaurantName,
+        UR.RoleId,
+        R.RoleName AS Role,
+        UR.IsDefaultRestaurant,
+        S.SubscriptionId,
+        S.Status AS SubscriptionStatus,
+        S.EndDate AS SubscriptionEndDate,
+        SP.PlanCode,
+        SP.PlanName
+    FROM dbo.UserRestaurants UR
+    INNER JOIN dbo.Restaurants RS
+        ON RS.RestaurantId = UR.RestaurantId
+    INNER JOIN dbo.Roles R
+        ON R.RoleId = UR.RoleId
+    OUTER APPLY
+    (
+        SELECT TOP (1) SubscriptionId, SubscriptionPlanId, Status, EndDate
+        FROM dbo.Subscriptions
+        WHERE RestaurantId = RS.RestaurantId
+          AND IsDeleted = 0
+        ORDER BY CreatedDate DESC, SubscriptionId DESC
+    ) S
+    LEFT JOIN dbo.SubscriptionPlans SP
+        ON SP.SubscriptionPlanId = S.SubscriptionPlanId
+    WHERE UR.UserId = @UserId
+      AND UR.IsDeleted = 0
+      AND RS.IsDeleted = 0
+    ORDER BY UR.IsDefaultRestaurant DESC, RS.RestaurantName;
+END;
+GO
+
+/* ---------------------------------------------------------------------------
+   4. PROCEDURE INSTALLATION CHECK
+--------------------------------------------------------------------------- */
+SELECT
+    SCHEMA_NAME(schema_id) AS SchemaName,
+    name AS ProcedureName,
+    create_date,
+    modify_date
+FROM sys.procedures
+WHERE name IN
+(
+    N'usp_Auth_RegisterOwner',
+    N'usp_Auth_LoginUser',
+    N'usp_Auth_GetUserRestaurants'
+)
+ORDER BY name;
+GO
