@@ -1,6 +1,6 @@
 namespace RestaurantManagement.API.Models;
 
-public sealed record OwnerRegistration(string FullName, string Email, string MobileNumber, string Password);
+public sealed record OwnerRegistration(string FullName, string Email, string MobileNumber, string Password, string RestaurantName);
 public sealed record LoginRequest(string EmailOrMobile, string Password);
 public sealed record RefreshTokenRequest(string RefreshToken);
 public sealed record ForgotPasswordRequest(string Email);
