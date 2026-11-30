@@ -8,6 +8,7 @@ public partial class StoreGodownView : ContentView
 {
     private readonly InventoryApiService _service = new();
     public ObservableCollection<InventoryItemDto> Items { get; } = [];
+    public ObservableCollection<StockMovementDto> RecentMovements { get; } = [];
 
     public StoreGodownView()
     {
@@ -15,10 +16,7 @@ public partial class StoreGodownView : ContentView
         BindingContext = this;
     }
 
-    public async Task LoadAsync()
-    {
-        await LoadItemsAsync();
-    }
+    public async Task LoadAsync() => await LoadItemsAsync();
 
     private async Task LoadItemsAsync(string? search = null)
     {
@@ -32,13 +30,33 @@ public partial class StoreGodownView : ContentView
 
             TotalItemsLabel.Text = Items.Count.ToString();
             LowStockLabel.Text = Items.Count(x => x.IsActive && x.CurrentStock <= x.ReorderLevel).ToString();
-            StockValueLabel.Text = Items.Where(x => x.IsActive).Sum(x => x.CurrentStock * x.CostPrice).ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("en-IN"));
-            StatusLabel.Text = $"Live data loaded. Showing {Items.Count} item(s).";
+            StockValueLabel.Text = Items.Where(x => x.IsActive)
+                .Sum(x => x.CurrentStock * x.CostPrice)
+                .ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("en-IN"));
+
+            await LoadRecentMovementsAsync();
+            StatusLabel.Text = $"Live API data loaded. Showing {Items.Count} item(s).";
         }
         catch (Exception ex)
         {
             StatusLabel.Text = $"Could not load inventory: {ex.Message}";
             await ShowAlertAsync("Inventory load failed", ex.Message);
+        }
+    }
+
+    private async Task LoadRecentMovementsAsync()
+    {
+        try
+        {
+            var rows = await _service.GetMovementsAsync();
+            RecentMovements.Clear();
+            foreach (var movement in rows.Take(8))
+                RecentMovements.Add(movement);
+        }
+        catch (Exception ex)
+        {
+            RecentMovements.Clear();
+            StatusLabel.Text = $"Inventory loaded; movement history unavailable: {ex.Message}";
         }
     }
 
@@ -131,6 +149,7 @@ public partial class StoreGodownView : ContentView
     }
 
     private async void MovementHistoryClicked(object sender, EventArgs e) => await ShowMovementHistoryAsync(null);
+
     private async void ItemHistoryClicked(object sender, EventArgs e)
     {
         if (sender is Button { BindingContext: InventoryItemDto item })
@@ -142,13 +161,15 @@ public partial class StoreGodownView : ContentView
         try
         {
             var rows = await _service.GetMovementsAsync(item?.ItemId);
-            var recent = rows.Take(15).ToList();
+            var recent = rows.Take(20).ToList();
             if (recent.Count == 0)
             {
                 await ShowAlertAsync("Movement history", "No stock movements found.");
                 return;
             }
-            var lines = recent.Select(x => $"{x.CreatedAt.ToLocalTime():dd MMM, hh:mm tt}  {x.MovementType} {x.Quantity:0.###}  {x.ItemName}\n{x.Reference} {x.Notes}".Trim());
+
+            var lines = recent.Select(x =>
+                $"{x.CreatedAt.ToLocalTime():dd MMM, hh:mm tt}  {x.MovementType} {x.Quantity:0.###}  {x.ItemName}\n{x.Reference} {x.Notes}".Trim());
             await ShowAlertAsync(item is null ? "Recent stock movements" : $"History: {item.Name}", string.Join("\n\n", lines));
         }
         catch (Exception ex) { await ShowAlertAsync("History unavailable", ex.Message); }
