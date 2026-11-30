@@ -14,7 +14,7 @@ public sealed class AuthDataAccess(
     ILogger<AuthDataAccess> logger)
 {
     public async Task<AuthOwnerRegistrationDbResult> RegisterOwnerAsync(
-        Guid userId, string fullName, string email, string mobileNumber, string passwordHash,
+        Guid userId, string fullName, string email, string mobileNumber, string passwordHash, string restaurantName,
         CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(userId, Guid.Empty);
@@ -22,6 +22,7 @@ public sealed class AuthDataAccess(
         ValidateText(email, AuthConstants.EmailMaxLength, nameof(email));
         ValidateText(mobileNumber, AuthConstants.MobileMaxLength, nameof(mobileNumber));
         ValidateText(passwordHash, AuthConstants.PasswordHashMaxLength, nameof(passwordHash));
+        ValidateText(restaurantName, AuthConstants.RestaurantNameMaxLength, nameof(restaurantName));
 
         var rows = await Query(
             "dbo.usp_Auth_RegisterOwner",
@@ -30,7 +31,8 @@ public sealed class AuthDataAccess(
             NVarCharParameter("@FullName", fullName, AuthConstants.FullNameMaxLength),
             NVarCharParameter("@Email", email, AuthConstants.EmailMaxLength),
             NVarCharParameter("@MobileNumber", mobileNumber, AuthConstants.MobileMaxLength),
-            NVarCharParameter("@PasswordHash", passwordHash, AuthConstants.PasswordHashMaxLength));
+            NVarCharParameter("@PasswordHash", passwordHash, AuthConstants.PasswordHashMaxLength),
+            NVarCharParameter("@RestaurantName", restaurantName, AuthConstants.RestaurantNameMaxLength));
 
         if (rows.Count == 0)
             throw new DataException("Owner registration procedure returned no result.");
