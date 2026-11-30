@@ -10,6 +10,7 @@ public static class AuthConstants
     public const int EmailMaxLength = 256;
     public const int MobileMaxLength = 25;
     public const int FullNameMaxLength = 150;
+    public const int RestaurantNameMaxLength = 180;
     public const int PasswordHashMaxLength = 500;
     public const int TokenHashLength = 64;
 }
