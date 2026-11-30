@@ -128,7 +128,7 @@ CREATE TABLE dbo.Restaurants
     UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
     IsDeleted BIT NOT NULL CONSTRAINT DF_Restaurants_IsDeleted DEFAULT(0),
     DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
-    CONSTRAINT UQ_Restaurants_RestaurantCode UNIQUE(RestaurantCode)
+    CONSTRAINT CK_Restaurants_RestaurantName CHECK(LEN(LTRIM(RTRIM(RestaurantName)))>0)
 );
 GO
 
@@ -717,6 +717,7 @@ GO
 ============================================================================ */
 
 CREATE UNIQUE INDEX UX_Users_Email_Active ON dbo.Users(Email) WHERE IsDeleted=0;
+CREATE UNIQUE INDEX UX_Restaurants_RestaurantCode_Active ON dbo.Restaurants(RestaurantCode) WHERE RestaurantCode IS NOT NULL AND IsDeleted=0;
 CREATE UNIQUE INDEX UX_Users_Mobile_Active ON dbo.Users(MobileNumber) WHERE MobileNumber IS NOT NULL AND IsDeleted=0;
 
 CREATE INDEX IX_UserRestaurants_UserId ON dbo.UserRestaurants(UserId, IsDeleted) INCLUDE(RestaurantId, RoleId, IsDefaultRestaurant);
