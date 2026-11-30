@@ -56,6 +56,7 @@ jobs:
           done
           # All database modules are consolidated into this single installer.
           sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/Scripts/01_Tables_And_Seed_Data.txt
+          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/Scripts/03_Floor_Table_Dynamic_Integration.txt
 
       - name: Run API and test register, login, restaurant creation, selection and dashboard
         shell: bash
@@ -65,15 +66,28 @@ jobs:
           export App__Jwt__SigningKey="SwapDigit-CI-Only-Signing-Key-2026-Not-For-Production"
           export App__Jwt__Issuer="swapDigit"
           export App__Jwt__Audience="swapDigit.Clients"
-          dotnet run --project RestaurantManagement.API/RestaurantManagement.API.csproj --configuration Release --no-build --no-launch-profile -- --urls http://127.0.0.1:5080 > /tmp/swapdigit-api.log 2>&1 &
+          export ASPNETCORE_URLS="http://127.0.0.1:5080"
+          dotnet RestaurantManagement.API/bin/Release/net10.0/RestaurantManagement.API.dll > /tmp/swapdigit-api.log 2>&1 &
           API_PID=$!
           trap 'kill "$API_PID" 2>/dev/null || true' EXIT
 
-          for i in $(seq 1 30); do
-            curl -fsS http://127.0.0.1:5080/health >/dev/null && break
+          API_READY=false
+          for i in $(seq 1 60); do
+            if curl --connect-timeout 2 --max-time 5 -sS http://127.0.0.1:5080/health -o /tmp/swapdigit-health.json; then
+              if jq -e '.success == true' /tmp/swapdigit-health.json >/dev/null; then API_READY=true; break; fi
+            fi
+            if ! kill -0 "$API_PID" 2>/dev/null; then
+              echo "API process exited before health check became ready."
+              cat /tmp/swapdigit-api.log
+              exit 1
+            fi
             sleep 2
           done
-          if ! curl --max-time 10 -fsS http://127.0.0.1:5080/health | jq -e '.success == true' >/dev/null; then cat /tmp/swapdigit-api.log; exit 1; fi
+          if [ "$API_READY" != true ]; then
+            echo "API did not become healthy within 120 seconds."
+            cat /tmp/swapdigit-api.log
+            exit 1
+          fi
 
           REGISTER=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/auth/register \
             -H 'Content-Type: application/json' \
@@ -111,16 +125,51 @@ jobs:
             -H "Authorization: Bearer $ACCESS_TOKEN")
           echo "$LIST" | jq -e --arg first "$RESTAURANT_ID" --arg second "$SECOND_RESTAURANT_ID" '.success == true and (.data | length == 2) and ((.data[0].restaurantId // .data[0].RestaurantId) == $first) and ((.data[1].restaurantId // .data[1].RestaurantId) == $second)' >/dev/null
 
-          SELECTED=$(curl -fsS -X POST "http://127.0.0.1:5080/api/v1/restaurants/$RESTAURANT_ID/select" \
-            -H "Authorization: Bearer $ACCESS_TOKEN")
-          FIRST_SCOPED_TOKEN=$(echo "$SELECTED" | jq -r '.data.accessToken')
-          test -n "$FIRST_SCOPED_TOKEN" && test "$FIRST_SCOPED_TOKEN" != "null"
+          SELECTED=$(curl -sS --connect-timeout 5 --max-time 20 -X POST "http://127.0.0.1:5080/api/v1/restaurants/$RESTAURANT_ID/select" \
+            -H "Authorization: Bearer $ACCESS_TOKEN" -w '\nHTTP_STATUS:%{http_code}')
+          SELECT_STATUS=$(echo "$SELECTED" | sed -n 's/^HTTP_STATUS://p')
+          SELECT_BODY=$(echo "$SELECTED" | sed '/^HTTP_STATUS:/d')
+          if [ "$SELECT_STATUS" != "200" ] || ! echo "$SELECT_BODY" | jq -e '.success == true and (.data.accessToken | type == "string" and length > 0)' >/dev/null; then
+            echo "Restaurant selection failed. HTTP status: $SELECT_STATUS"
+            echo "$SELECT_BODY" | jq . || echo "$SELECT_BODY"
+            cat /tmp/swapdigit-api.log
+            exit 1
+          fi
+          FIRST_SCOPED_TOKEN=$(echo "$SELECT_BODY" | jq -r '.data.accessToken')
 
-          SWITCHED=$(curl -fsS -X POST "http://127.0.0.1:5080/api/v1/restaurants/$SECOND_RESTAURANT_ID/select" \
-            -H "Authorization: Bearer $FIRST_SCOPED_TOKEN")
-          SCOPED_TOKEN=$(echo "$SWITCHED" | jq -r '.data.accessToken')
-          RESTAURANT_REFRESH=$(echo "$SWITCHED" | jq -r '.data.refreshToken')
-          test -n "$SCOPED_TOKEN" && test "$SCOPED_TOKEN" != "null"
+          SWITCHED=$(curl -sS --connect-timeout 5 --max-time 20 -X POST "http://127.0.0.1:5080/api/v1/restaurants/$SECOND_RESTAURANT_ID/select" \
+            -H "Authorization: Bearer $FIRST_SCOPED_TOKEN" -w '\nHTTP_STATUS:%{http_code}')
+          SWITCH_STATUS=$(echo "$SWITCHED" | sed -n 's/^HTTP_STATUS://p')
+          SWITCH_BODY=$(echo "$SWITCHED" | sed '/^HTTP_STATUS:/d')
+          if [ "$SWITCH_STATUS" != "200" ] || ! echo "$SWITCH_BODY" | jq -e '.success == true and (.data.accessToken | type == "string" and length > 0) and (.data.refreshToken | type == "string" and length > 0)' >/dev/null; then
+            echo "Restaurant switch failed. HTTP status: $SWITCH_STATUS"
+            echo "$SWITCH_BODY" | jq . || echo "$SWITCH_BODY"
+            cat /tmp/swapdigit-api.log
+            exit 1
+          fi
+          SCOPED_TOKEN=$(echo "$SWITCH_BODY" | jq -r '.data.accessToken')
+          RESTAURANT_REFRESH=$(echo "$SWITCH_BODY" | jq -r '.data.refreshToken')
+
+          # Exercise the complete Floor and Table API CRUD/status flow for the selected restaurant.
+          FLOOR_LIST=$(curl -fsS http://127.0.0.1:5080/api/v1/floors -H "Authorization: Bearer $SCOPED_TOKEN")
+          echo "$FLOOR_LIST" | jq -e '.success == true and (.data | length >= 1)' >/dev/null
+          CREATED_FLOOR=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/floors \
+            -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' -d '{"name":"CI Floor Temp"}')
+          FLOOR_ID=$(echo "$CREATED_FLOOR" | jq -r '.data.floorId // .data.FloorId')
+          test -n "$FLOOR_ID" && test "$FLOOR_ID" != "null"
+          curl -fsS -X PUT "http://127.0.0.1:5080/api/v1/floors/$FLOOR_ID" \
+            -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' -d '{"name":"CI Floor Updated"}' | jq -e '.success == true' >/dev/null
+          CREATED_TABLE=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/tables \
+            -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' \
+            -d "$(jq -n --arg floorId "$FLOOR_ID" '{name:"CI Table Temp",seats:4,floorId:$floorId}')")
+          TABLE_ID=$(echo "$CREATED_TABLE" | jq -r '.data.tableId // .data.TableId')
+          test -n "$TABLE_ID" && test "$TABLE_ID" != "null"
+          curl -fsS -X PUT "http://127.0.0.1:5080/api/v1/tables/$TABLE_ID/status" \
+            -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' -d '{"status":"Order Placed"}' | jq -e '.success == true' >/dev/null
+          TABLE_LIST=$(curl -fsS http://127.0.0.1:5080/api/v1/tables -H "Authorization: Bearer $SCOPED_TOKEN")
+          echo "$TABLE_LIST" | jq -e --arg id "$TABLE_ID" 'any(.data[]; (.tableId // .TableId) == $id and (.status // .Status) == "Order Placed")' >/dev/null
+          curl -fsS -X DELETE "http://127.0.0.1:5080/api/v1/tables/$TABLE_ID" -H "Authorization: Bearer $SCOPED_TOKEN" | jq -e '.success == true' >/dev/null
+          curl -fsS -X DELETE "http://127.0.0.1:5080/api/v1/floors/$FLOOR_ID" -H "Authorization: Bearer $SCOPED_TOKEN" | jq -e '.success == true' >/dev/null
 
           DASHBOARD=$(curl -fsS http://127.0.0.1:5080/api/v1/reports/dashboard \
             -H "Authorization: Bearer $SCOPED_TOKEN")
