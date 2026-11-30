@@ -620,10 +620,10 @@ public partial class DashboardPage : ContentPage
         }
         finally
         {
-            if (sender is Button button)
+            if (sender is Button refreshButton)
             {
-                button.IsEnabled = true;
-                button.Text = "↻ Refresh";
+                refreshButton.IsEnabled = true;
+                refreshButton.Text = "↻ Refresh";
             }
         }
     }
