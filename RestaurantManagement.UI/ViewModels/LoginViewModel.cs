@@ -78,7 +78,6 @@ public sealed class LoginViewModel : BaseViewModel
             var selected = restaurants[0];
             await _authService.SelectRestaurantAsync(selected);
             RestaurantSession.Set(user, restaurants, selected);
-            TrialAccessService.StartTrialIfNeeded();
             await Shell.Current.GoToAsync(nameof(DashboardPage));
         }
         catch (ApiException ex)
