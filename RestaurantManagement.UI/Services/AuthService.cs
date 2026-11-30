@@ -164,6 +164,12 @@ public sealed class AuthService : IAuthService
             authorized: true, cancellationToken: cancellationToken);
     }
 
+    public async Task UpdateTableStatusAsync(Guid tableId, string status, CancellationToken cancellationToken = default)
+    {
+        await Api.PutAsync<object>(string.Format(AppConfig.Routes.UpdateTableStatus, tableId),
+            new { Status = status }, authorized: true, cancellationToken: cancellationToken);
+    }
+
     public async Task SignOutAsync(CancellationToken cancellationToken = default)
     {
         try { await Api.PostAsync<object>(AppConfig.Routes.SignOut, authorized: true, cancellationToken: cancellationToken); }
