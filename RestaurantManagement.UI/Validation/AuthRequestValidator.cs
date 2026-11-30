@@ -8,6 +8,7 @@ public static class AuthRequestValidator
     public static string? ValidateOwner(OwnerRegistrationRequest request, string confirmPassword)
     {
         if (string.IsNullOrWhiteSpace(request.FullName)) return "Enter your full name.";
+        if (string.IsNullOrWhiteSpace(request.RestaurantName)) return "Enter your restaurant name.";
         if (!IsValidEmail(request.Email)) return "Enter a valid email address.";
         var mobile = request.MobileNumber?.Trim() ?? string.Empty;
         var normalized = mobile.StartsWith("+", StringComparison.Ordinal) ? mobile[1..] : mobile;
