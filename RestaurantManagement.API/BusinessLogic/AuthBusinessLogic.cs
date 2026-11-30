@@ -22,13 +22,14 @@ public sealed class AuthBusinessLogic(
 
     private async Task<AuthResult> RegisterOwnerCoreAsync(OwnerRegistration request)
     {
-        var name=request.FullName?.Trim(); var mail=request.Email?.Trim().ToLowerInvariant(); var mobile=request.MobileNumber?.Trim();
-        if(string.IsNullOrWhiteSpace(name)||name.Length>150)return Bad(400,"Full name is required and must be 150 characters or fewer.");
+        var name=request.FullName?.Trim(); var mail=request.Email?.Trim().ToLowerInvariant(); var mobile=request.MobileNumber?.Trim(); var restaurantName=request.RestaurantName?.Trim();
+        if(string.IsNullOrWhiteSpace(name)||name.Length>AuthConstants.FullNameMaxLength)return Bad(400,$"Full name is required and must be {AuthConstants.FullNameMaxLength} characters or fewer.");
+        if(string.IsNullOrWhiteSpace(restaurantName)||restaurantName.Length>AuthConstants.RestaurantNameMaxLength)return Bad(400,$"Restaurant name is required and must be {AuthConstants.RestaurantNameMaxLength} characters or fewer.");
         if(string.IsNullOrWhiteSpace(mail)||!System.Net.Mail.MailAddress.TryCreate(mail,out _))return Bad(400,"Enter a valid email address.");
         if(!ValidMobile(mobile))return Bad(400,"Enter a valid mobile number.");
         if(!StrongPassword(request.Password))return Bad(400,PasswordMessage());
         var id=Guid.NewGuid(); var hash=hasher.HashPassword(id.ToString(),request.Password);
-        var stored=await data.RegisterOwnerAsync(id,name,mail,mobile!,hash);
+        var stored=await data.RegisterOwnerAsync(id,name,mail,mobile!,hash,restaurantName);
         if(!stored.Success)return Bad(409,"Email or mobile number is already registered.");
         logger.LogInformation("Owner registration completed. UserId={UserId}",id);
         return new(true,201,new{userId=id,role="Owner"},"Owner account created. Add your first restaurant after signing in.");
