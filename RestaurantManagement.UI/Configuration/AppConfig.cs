@@ -55,6 +55,7 @@ public static class AppConfig
         public const string CreateTable = "api/v1/tables";
         public const string UpdateTable = "api/v1/tables/{0}";
         public const string DeleteTable = "api/v1/tables/{0}";
+        public const string UpdateTableStatus = "api/v1/tables/{0}/status";
         public const string PosCheckout = "api/v1/pos/checkout";
         public const string CreateBill = "api/v1/bills";
         public const string KitchenTickets = "api/v1/kots?pageNumber=1&pageSize=100";
