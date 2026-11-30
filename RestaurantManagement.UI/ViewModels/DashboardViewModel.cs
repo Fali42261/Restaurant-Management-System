@@ -697,36 +697,24 @@ public sealed class DashboardViewModel : BaseViewModel
         foreach (var table in Tables) table.RefreshElapsed();
     }
 
-    public void AdvanceTable(TableRecord table)
+    public string GetNextTableStatus(TableRecord table) => table.Status switch
     {
-        switch (table.Status)
-        {
-            case "Available":
-            case "Reserved":
-                table.SetStatus("Order Placed");
-                break;
-            case "Order Placed":
-                table.SetStatus("Preparing");
-                break;
-            case "Preparing":
-                table.SetStatus("Ready");
-                break;
-            case "Ready":
-                table.SetStatus("Served");
-                break;
-            case "Served":
-                table.SetStatus("Dining");
-                break;
-            case "Dining":
-                table.SetStatus("Bill Pending");
-                break;
-            case "Bill Pending":
-                table.SetStatus("Available");
-                break;
-            default:
-                table.SetStatus("Available");
-                break;
-        }
+        "Available" or "Reserved" => "Order Placed",
+        "Order Placed" => "Preparing",
+        "Preparing" => "Ready",
+        "Ready" => "Served",
+        "Served" => "Dining",
+        "Dining" => "Bill Pending",
+        "Bill Pending" => "Available",
+        "Cleaning" => "Available",
+        "OutOfService" => "Available",
+        "Occupied" => "Bill Pending",
+        _ => "Available"
+    };
+
+    public void SetTableStatus(TableRecord table, string status)
+    {
+        table.SetStatus(status);
         NotifyTableCounts();
     }
 
