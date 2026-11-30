@@ -31,6 +31,10 @@
                                 
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="5">
+                                <Label Text="Restaurant name" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#DCE6FF}" />
+                                <Entry BackgroundColor="Transparent" Placeholder="Enter your restaurant name" Text="{Binding RestaurantName}" TextColor="#172554" PlaceholderColor="#94A3B8" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Spacing="5">
                                 <Label Text="Email address" FontSize="13" FontAttributes="Bold" TextColor="#1E3A8A" />
                                 <Entry BackgroundColor="Transparent" Placeholder="name@example.com" Keyboard="Email" Text="{Binding Email}" TextColor="#172554" PlaceholderColor="#94A3B8" />
                                 
