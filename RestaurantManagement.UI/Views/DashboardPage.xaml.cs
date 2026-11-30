@@ -127,6 +127,8 @@ public partial class DashboardPage : ContentPage
                     _ = LoadProductsAsync(vm);
                 else if (vm.SelectedSection.Equals("Sales / Bills", StringComparison.OrdinalIgnoreCase))
                     _ = LoadBillsAsync(vm);
+                else if (vm.SelectedSection.Equals("Store / Godown", StringComparison.OrdinalIgnoreCase))
+                    _ = StoreGodownModule.LoadAsync();
                 else if (vm.SelectedSection.Equals("Subscription", StringComparison.OrdinalIgnoreCase))
                     _ = LoadSubscriptionDataAsync();
                 ((Border)FindByName("UserMenu")).IsVisible = false;
