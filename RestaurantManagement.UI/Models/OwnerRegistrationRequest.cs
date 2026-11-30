@@ -4,4 +4,5 @@ public sealed record OwnerRegistrationRequest(
     string FullName,
     string Email,
     string MobileNumber,
-    string Password);
+    string Password,
+    string RestaurantName);
