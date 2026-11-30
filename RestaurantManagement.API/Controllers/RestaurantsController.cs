@@ -74,7 +74,7 @@ public sealed class RestaurantsController(SqlDataAccess db, IOptions<AppSettings
     {
         var now = DateTime.UtcNow;
         var refreshToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
-        var refreshHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
+        var refreshHash = Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(_settings.Jwt.SigningKey), Encoding.UTF8.GetBytes(refreshToken)));
         List<Dictionary<string, object?>> rows;
         try
         {
