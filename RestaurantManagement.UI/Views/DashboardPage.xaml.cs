@@ -174,6 +174,7 @@ public partial class DashboardPage : ContentPage
             _billIds.Clear();
             _tables.Clear();
             _ = LoadProductsAsync(refreshed);
+            _ = LoadFloorTablesAsync(refreshed);
             _ = LoadOrdersAsync(refreshed);
             _ = LoadBillsAsync(refreshed);
             UpdateNavigationSelection(refreshed.SelectedSection);
@@ -593,6 +594,37 @@ public partial class DashboardPage : ContentPage
         catch (Exception ex)
         {
             await DisplayAlert("Floor & Tables", $"Could not load floor and table data. {ex.Message}", "OK");
+        }
+    }
+
+    private async void RefreshFloorTablesClicked(object sender, EventArgs e)
+    {
+        if (BindingContext is not DashboardViewModel vm) return;
+
+        if (sender is Button button)
+        {
+            button.IsEnabled = false;
+            button.Text = "Loading…";
+        }
+
+        try
+        {
+            var service = new AuthService();
+            var floors = await service.GetFloorsAsync();
+            var tables = await service.GetTablesAsync();
+            vm.LoadFloorTableData(floors, tables);
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Floor & Tables", $"Could not refresh floor and table data. {ex.Message}", "OK");
+        }
+        finally
+        {
+            if (sender is Button button)
+            {
+                button.IsEnabled = true;
+                button.Text = "↻ Refresh";
+            }
         }
     }
 
