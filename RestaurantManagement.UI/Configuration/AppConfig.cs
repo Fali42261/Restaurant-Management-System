@@ -47,7 +47,14 @@ public static class AppConfig
         public const string Products = "api/v1/products?pageNumber=1&pageSize=100";
         public const string Orders = "api/v1/orders?pageNumber=1&pageSize=100";
         public const string Bills = "api/v1/bills?pageNumber=1&pageSize=100";
+        public const string Floors = "api/v1/floors";
+        public const string CreateFloor = "api/v1/floors";
+        public const string UpdateFloor = "api/v1/floors/{0}";
+        public const string DeleteFloor = "api/v1/floors/{0}";
         public const string Tables = "api/v1/tables";
+        public const string CreateTable = "api/v1/tables";
+        public const string UpdateTable = "api/v1/tables/{0}";
+        public const string DeleteTable = "api/v1/tables/{0}";
         public const string PosCheckout = "api/v1/pos/checkout";
         public const string CreateBill = "api/v1/bills";
         public const string KitchenTickets = "api/v1/kots?pageNumber=1&pageSize=100";
