@@ -38,7 +38,7 @@ public sealed class SettingsController(SqlDataAccess db) : ApiControllerBase(db)
     [HttpGet("subscriptions/current")]
     public async Task<IActionResult> CurrentSubscription()
     {
-        if (CurrentRestaurantId == Guid.Empty || CurrentUserId == Guid.Empty)
+        if (CurrentRestaurantId <= 0 || CurrentUserId <= 0)
             return BadRequest(new { success = false, message = "Sign in and select a restaurant first." });
 
         var rows = await Db.QueryAsync(
@@ -108,7 +108,7 @@ public sealed class SettingsController(SqlDataAccess db) : ApiControllerBase(db)
     [HttpPost("subscriptions/request"), Authorize(Roles = "Owner")]
     public async Task<IActionResult> RequestSubscription([FromBody] SubscriptionRequest request)
     {
-        if (CurrentRestaurantId == Guid.Empty || CurrentUserId == Guid.Empty)
+        if (CurrentRestaurantId <= 0 || CurrentUserId <= 0)
             return BadRequest(new { success = false, message = "Sign in and select a restaurant first." });
 
         var planCode = request.PlanCode?.Trim().ToUpperInvariant();
