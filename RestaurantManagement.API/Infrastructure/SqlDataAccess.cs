@@ -41,16 +41,16 @@ public sealed class SqlDataAccess(
                 CommandTimeout = _timeout
             };
 
-            command.Parameters.Add(new SqlParameter("@RestaurantId", SqlDbType.UniqueIdentifier)
+            command.Parameters.Add(new SqlParameter("@RestaurantId", SqlDbType.Int)
             {
-                Value = Guid.TryParse(restaurantId, out var restaurantGuid)
-                    ? restaurantGuid
+                Value = int.TryParse(restaurantId, out var restaurantKey)
+                    ? restaurantKey
                     : DBNull.Value
             });
-            command.Parameters.Add(new SqlParameter("@UserId", SqlDbType.UniqueIdentifier)
+            command.Parameters.Add(new SqlParameter("@UserId", SqlDbType.Int)
             {
-                Value = Guid.TryParse(userId, out var userGuid)
-                    ? userGuid
+                Value = int.TryParse(userId, out var userKey)
+                    ? userKey
                     : DBNull.Value
             });
 
