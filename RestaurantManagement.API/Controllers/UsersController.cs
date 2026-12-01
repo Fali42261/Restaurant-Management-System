@@ -12,7 +12,7 @@ public sealed class UsersController(SqlDataAccess db, IPasswordHasher<string> ha
     [HttpGet("staff")]
     public async Task<IActionResult> Staff([FromQuery]int pageNumber=1,[FromQuery]int pageSize=25,[FromQuery]string? search=null)
     {
-        if(CurrentRestaurantId==Guid.Empty) return BadRequest(new {success=false,message="Select a restaurant first."});
+        if(CurrentRestaurantId <= 0) return BadRequest(new {success=false,message="Select a restaurant first."});
         var page=Math.Max(1,pageNumber); var size=Math.Clamp(pageSize,1,100);
         var rows=await Db.QueryProcedureAsync("dbo.usp_Staff_ListPaged",P("@PageNumber",page),P("@PageSize",size+1),P("@Search",string.IsNullOrWhiteSpace(search)?null:search.Trim()),P("@RestaurantId",CurrentRestaurantId));
         var hasMore=rows.Count>size; if(hasMore) rows.RemoveAt(size);
@@ -22,7 +22,7 @@ public sealed class UsersController(SqlDataAccess db, IPasswordHasher<string> ha
     [HttpPost("staff")]
     public async Task<IActionResult> CreateStaff(OwnerRegistration r)
     {
-        if(CurrentRestaurantId==Guid.Empty) return BadRequest(new {success=false,message="Select a restaurant first."});
+        if(CurrentRestaurantId <= 0) return BadRequest(new {success=false,message="Select a restaurant first."});
         if(string.IsNullOrWhiteSpace(r.FullName)||r.FullName.Trim().Length>150||!System.Net.Mail.MailAddress.TryCreate(r.Email,out _)||
            !ValidMobile(r.MobileNumber)||!Strong(r.Password))
             return BadRequest(new {success=false,message="Enter valid staff details and a strong password."});
@@ -47,7 +47,7 @@ END CATCH",P("@Id",id),P("@Name",r.FullName.Trim()),P("@Email",email),P("@Mobile
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> UpdateStaff(Guid id,UpdateStaffRequest r)
     {
-        if(CurrentRestaurantId==Guid.Empty) return BadRequest(new {success=false,message="Select a restaurant first."});
+        if(CurrentRestaurantId <= 0) return BadRequest(new {success=false,message="Select a restaurant first."});
         if(r.Role is not ("Manager" or "Staff")||string.IsNullOrWhiteSpace(r.FullName)||!System.Net.Mail.MailAddress.TryCreate(r.Email,out _)||!ValidMobile(r.MobileNumber))
             return BadRequest(new {success=false,message="Invalid staff details or role."});
         if(User.IsInRole("Manager")&&r.Role=="Manager") return Forbid();
@@ -62,7 +62,7 @@ END CATCH",P("@Id",id),P("@Name",r.FullName.Trim()),P("@Email",email),P("@Mobile
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteStaff(Guid id)
     {
-        if(CurrentRestaurantId==Guid.Empty) return BadRequest(new {success=false,message="Select a restaurant first."});
+        if(CurrentRestaurantId <= 0) return BadRequest(new {success=false,message="Select a restaurant first."});
         var actorRole=User.IsInRole("Owner")?"Owner":"Manager";
         var n=await Db.ExecuteAsync("UPDATE dbo.UserRestaurants SET IsActive=0 WHERE UserId=@Id AND RestaurantId=@RestaurantId AND IsActive=1 AND (@ActorRole='Owner' OR Role='Staff'); UPDATE dbo.Users SET IsActive=0,IsDeleted=1,UpdatedAt=SYSUTCDATETIME() WHERE UserId=@Id AND Role IN('Manager','Staff') AND EXISTS(SELECT 1 FROM dbo.UserRestaurants WHERE UserId=@Id AND RestaurantId=@RestaurantId AND Role IN('Manager','Staff') AND (@ActorRole='Owner' OR Role='Staff')) AND NOT EXISTS(SELECT 1 FROM dbo.UserRestaurants WHERE UserId=@Id AND IsActive=1)",
             P("@Id",id),P("@RestaurantId",CurrentRestaurantId),P("@ActorRole",actorRole));
