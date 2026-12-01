@@ -24,8 +24,8 @@ public sealed class RestaurantsController(SqlDataAccess db, IOptions<AppSettings
         return Success(rows, "Restaurants available to this account.");
     }
 
-    [HttpGet("~/api/v1/users/{userId:guid}/restaurants")]
-    public async Task<IActionResult> GetForUser(Guid userId)
+    [HttpGet("~/api/v1/users/{userId:int}/restaurants")]
+    public async Task<IActionResult> GetForUser(int userId)
     {
         if (userId != CurrentUserId) return Forbid();
         var rows = await Db.QueryProcedureAsync("dbo.usp_UserRestaurants_List", P("@UserId", userId));
@@ -56,9 +56,9 @@ public sealed class RestaurantsController(SqlDataAccess db, IOptions<AppSettings
         return CreatedResult(rows[0], "Restaurant created successfully.");
     }
 
-    [HttpPut("{restaurantId:guid}")]
+    [HttpPut("{restaurantId:int}")]
     [Authorize(Roles="Owner")]
-    public async Task<IActionResult> Rename(Guid restaurantId,UpdateRestaurantRequest request)
+    public async Task<IActionResult> Rename(int restaurantId,UpdateRestaurantRequest request)
     {
         if(string.IsNullOrWhiteSpace(request.Name)||request.Name.Trim().Length>160)
             return BadRequest(new {success=false,message="Restaurant name is required and must be 160 characters or fewer."});
@@ -69,8 +69,8 @@ public sealed class RestaurantsController(SqlDataAccess db, IOptions<AppSettings
             : Success(null, "Restaurant name updated.");
     }
 
-    [HttpPost("{restaurantId:guid}/select")]
-    public async Task<IActionResult> Select(Guid restaurantId)
+    [HttpPost("{restaurantId:int}/select")]
+    public async Task<IActionResult> Select(int restaurantId)
     {
         var now = DateTime.UtcNow;
         var refreshToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
