@@ -10,7 +10,7 @@ public sealed class ReportsController(SqlDataAccess db) : ApiControllerBase(db)
     [HttpGet("dashboard")]
     public async Task<IActionResult> Dashboard()
     {
-        if (CurrentRestaurantId == Guid.Empty)
+        if (CurrentRestaurantId <= 0)
             return BadRequest(new { success = false, message = "Select a restaurant first." });
 
         var rows = await Db.QueryProcedureAsync("dbo.usp_Dashboard_Summary");
