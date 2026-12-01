@@ -127,7 +127,7 @@ BEGIN
         VALUES
         (
             @RestaurantId, @FreePlanId, @Now, DATEADD(DAY, @TrialDays, @Now),
-            N'Trialing', N'Trial', 0, 0,
+            N'Trial', N'Trial', 0, 0,
             @UserId, @Now, 0
         );
 
@@ -152,7 +152,7 @@ BEGIN
                     @TrialDays AS trialDays,
                     @Now AS startsDate,
                     DATEADD(DAY, @TrialDays, @Now) AS endDate,
-                    N'Trialing' AS status
+                    N'Trial' AS status
                 FOR JSON PATH, WITHOUT_ARRAY_WRAPPER
             ),
             @Now, @UserId, @Now, 0
@@ -285,5 +285,309 @@ WHERE name IN
     N'usp_Auth_LoginUser',
     N'usp_Auth_GetUserRestaurants'
 )
+ORDER BY name;
+GO
+
+
+/* ---------------------------------------------------------------------------
+   5. CREATE REFRESH TOKEN
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_CreateRefreshToken
+    @UserId INT,
+    @TokenHash CHAR(64),
+    @ExpiresAt DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE UserId=@UserId AND IsActive=1 AND IsDeleted=0)
+        THROW 51010, 'Active user was not found.', 1;
+
+    INSERT dbo.RefreshTokens(UserId,TokenHash,ExpiresDate,CreatedBy,CreatedDate,IsDeleted)
+    VALUES(@UserId,@TokenHash,@ExpiresAt,@UserId,SYSUTCDATETIME(),0);
+
+    SELECT CONVERT(INT,SCOPE_IDENTITY()) AS RefreshTokenId;
+END;
+GO
+
+/* ---------------------------------------------------------------------------
+   6. GET PASSWORD RECORD FOR CURRENT PASSWORD VERIFICATION
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_GetPasswordRecord
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT UserId,PasswordHash
+    FROM dbo.Users
+    WHERE UserId=@UserId AND IsActive=1 AND IsDeleted=0;
+END;
+GO
+
+/* ---------------------------------------------------------------------------
+   7. CHANGE PASSWORD + REVOKE ALL REFRESH SESSIONS
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_ChangePassword
+    @UserId INT,
+    @PasswordHash NVARCHAR(500)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @Changed TABLE(RowsAffected INT);
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        UPDATE dbo.Users
+        SET PasswordHash=@PasswordHash,
+            UpdatedBy=@UserId,
+            UpdatedDate=SYSUTCDATETIME()
+        OUTPUT 1 INTO @Changed(RowsAffected)
+        WHERE UserId=@UserId AND IsActive=1 AND IsDeleted=0;
+
+        UPDATE dbo.RefreshTokens
+        SET RevokedDate=SYSUTCDATETIME(),
+            UpdatedBy=@UserId,
+            UpdatedDate=SYSUTCDATETIME()
+        WHERE UserId=@UserId AND RevokedDate IS NULL AND IsDeleted=0;
+
+        COMMIT TRANSACTION;
+        SELECT ISNULL((SELECT SUM(RowsAffected) FROM @Changed),0) AS RowsAffected;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+/* ---------------------------------------------------------------------------
+   8. GET USER ID BY EMAIL
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_GetUserIdByEmail
+    @Email NVARCHAR(256)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT UserId,Email
+    FROM dbo.Users
+    WHERE Email=LOWER(LTRIM(RTRIM(@Email)))
+      AND IsActive=1 AND IsDeleted=0;
+END;
+GO
+
+/* ---------------------------------------------------------------------------
+   9. START FORGOT-PASSWORD FLOW (10-MINUTE CODE)
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_StartPasswordReset
+    @Email NVARCHAR(256),
+    @CodeHash CHAR(64)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @UserId INT;
+
+    SELECT @UserId=UserId
+    FROM dbo.Users
+    WHERE Email=LOWER(LTRIM(RTRIM(@Email)))
+      AND IsActive=1 AND IsDeleted=0;
+
+    IF @UserId IS NULL
+    BEGIN
+        SELECT CAST(0 AS BIT) AS Found,CAST(0 AS BIT) AS CanSend;
+        RETURN;
+    END;
+
+    UPDATE dbo.PasswordResetCodes
+    SET UsedDate=SYSUTCDATETIME(),UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+    WHERE UserId=@UserId AND UsedDate IS NULL AND IsDeleted=0;
+
+    INSERT dbo.PasswordResetCodes(UserId,CodeHash,ExpiresDate,CreatedBy,CreatedDate,IsDeleted)
+    VALUES(@UserId,@CodeHash,DATEADD(MINUTE,10,SYSUTCDATETIME()),@UserId,SYSUTCDATETIME(),0);
+
+    SELECT CAST(1 AS BIT) AS Found,CAST(1 AS BIT) AS CanSend;
+END;
+GO
+
+/* ---------------------------------------------------------------------------
+   10. RESET PASSWORD USING A VALID UNUSED CODE
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_ResetPassword
+    @Email NVARCHAR(256),
+    @CodeHash CHAR(64),
+    @PasswordHash NVARCHAR(500)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @UserId INT,@ResetId INT;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        SELECT @UserId=UserId
+        FROM dbo.Users WITH (UPDLOCK,HOLDLOCK)
+        WHERE Email=LOWER(LTRIM(RTRIM(@Email)))
+          AND IsActive=1 AND IsDeleted=0;
+
+        IF @UserId IS NOT NULL
+        BEGIN
+            SELECT TOP (1) @ResetId=PasswordResetCodeId
+            FROM dbo.PasswordResetCodes WITH (UPDLOCK,ROWLOCK)
+            WHERE UserId=@UserId AND CodeHash=@CodeHash
+              AND UsedDate IS NULL AND ExpiresDate>SYSUTCDATETIME() AND IsDeleted=0
+            ORDER BY CreatedDate DESC,PasswordResetCodeId DESC;
+        END;
+
+        IF @ResetId IS NULL
+        BEGIN
+            COMMIT TRANSACTION;
+            SELECT CAST(0 AS BIT) AS Success;
+            RETURN;
+        END;
+
+        UPDATE dbo.Users
+        SET PasswordHash=@PasswordHash,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+        WHERE UserId=@UserId;
+
+        UPDATE dbo.PasswordResetCodes
+        SET UsedDate=SYSUTCDATETIME(),UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+        WHERE UserId=@UserId AND UsedDate IS NULL AND IsDeleted=0;
+
+        UPDATE dbo.RefreshTokens
+        SET RevokedDate=SYSUTCDATETIME(),UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+        WHERE UserId=@UserId AND RevokedDate IS NULL AND IsDeleted=0;
+
+        COMMIT TRANSACTION;
+        SELECT CAST(1 AS BIT) AS Success;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+/* ---------------------------------------------------------------------------
+   11. ROTATE REFRESH TOKEN (OLD TOKEN CAN ONLY BE USED ONCE)
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_RotateRefreshToken
+    @OldTokenHash CHAR(64),
+    @NewTokenHash CHAR(64),
+    @ExpiresAt DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @UserId INT,@RefreshTokenId INT;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        SELECT TOP (1) @RefreshTokenId=RefreshTokenId,@UserId=UserId
+        FROM dbo.RefreshTokens WITH (UPDLOCK,ROWLOCK)
+        WHERE TokenHash=@OldTokenHash AND RevokedDate IS NULL
+          AND ExpiresDate>SYSUTCDATETIME() AND IsDeleted=0
+        ORDER BY RefreshTokenId DESC;
+
+        IF @RefreshTokenId IS NULL
+        BEGIN
+            COMMIT TRANSACTION;
+            SELECT CAST(0 AS BIT) AS Success;
+            RETURN;
+        END;
+
+        UPDATE dbo.RefreshTokens
+        SET RevokedDate=SYSUTCDATETIME(),UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+        WHERE RefreshTokenId=@RefreshTokenId;
+
+        INSERT dbo.RefreshTokens(UserId,TokenHash,ExpiresDate,CreatedBy,CreatedDate,IsDeleted)
+        VALUES(@UserId,@NewTokenHash,@ExpiresAt,@UserId,SYSUTCDATETIME(),0);
+
+        COMMIT TRANSACTION;
+
+        SELECT CAST(1 AS BIT) AS Success,
+               U.UserId,U.FullName,U.Email,
+               COALESCE(R.RoleName,N'Owner') AS Role,
+               UR.RestaurantId,RS.RestaurantName
+        FROM dbo.Users U
+        OUTER APPLY
+        (
+            SELECT TOP (1) RestaurantId,RoleId
+            FROM dbo.UserRestaurants
+            WHERE UserId=U.UserId AND IsDeleted=0
+            ORDER BY IsDefaultRestaurant DESC,UserRestaurantId
+        ) UR
+        LEFT JOIN dbo.Restaurants RS ON RS.RestaurantId=UR.RestaurantId AND RS.IsDeleted=0
+        LEFT JOIN dbo.Roles R ON R.RoleId=UR.RoleId AND R.IsDeleted=0
+        WHERE U.UserId=@UserId AND U.IsActive=1 AND U.IsDeleted=0;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+/* ---------------------------------------------------------------------------
+   12. GET CURRENT USER PROFILE
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_GetMe
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT U.UserId,U.FullName,U.Email,U.MobileNumber,
+           U.IsEmailVerified,U.IsActive,
+           RS.RestaurantId,RS.RestaurantName,R.RoleName AS Role,
+           UR.IsDefaultRestaurant,
+           S.Status AS SubscriptionStatus,S.EndDate AS SubscriptionEndDate
+    FROM dbo.Users U
+    OUTER APPLY
+    (
+        SELECT TOP (1) RestaurantId,RoleId,IsDefaultRestaurant
+        FROM dbo.UserRestaurants
+        WHERE UserId=U.UserId AND IsDeleted=0
+        ORDER BY IsDefaultRestaurant DESC,UserRestaurantId
+    ) UR
+    LEFT JOIN dbo.Restaurants RS ON RS.RestaurantId=UR.RestaurantId AND RS.IsDeleted=0
+    LEFT JOIN dbo.Roles R ON R.RoleId=UR.RoleId AND R.IsDeleted=0
+    OUTER APPLY
+    (
+        SELECT TOP (1) Status,EndDate
+        FROM dbo.Subscriptions
+        WHERE RestaurantId=UR.RestaurantId AND IsDeleted=0
+        ORDER BY CreatedDate DESC,SubscriptionId DESC
+    ) S
+    WHERE U.UserId=@UserId AND U.IsDeleted=0;
+END;
+GO
+
+/* ---------------------------------------------------------------------------
+   13. LOGOUT - REVOKE ALL ACTIVE REFRESH TOKENS
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_Logout
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    UPDATE dbo.RefreshTokens
+    SET RevokedDate=SYSUTCDATETIME(),
+        UpdatedBy=@UserId,
+        UpdatedDate=SYSUTCDATETIME()
+    WHERE UserId=@UserId AND RevokedDate IS NULL AND IsDeleted=0;
+
+    SELECT @@ROWCOUNT AS RowsAffected;
+END;
+GO
+
+/* ---------------------------------------------------------------------------
+   AUTH PROCEDURE INSTALLATION VERIFICATION
+--------------------------------------------------------------------------- */
+SELECT SCHEMA_NAME(schema_id) AS SchemaName,name AS ProcedureName,modify_date
+FROM sys.procedures
+WHERE name LIKE N'usp_Auth_%'
 ORDER BY name;
 GO
