@@ -395,10 +395,16 @@
                     </VerticalStackLayout>
 
                     <VerticalStackLayout IsVisible="{Binding IsSalesBillsSection}" Spacing="14">
-                        <VerticalStackLayout Spacing="3">
-                            <Label Text="Sales &amp; Bills" FontSize="25" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />
-                            <Label Text="Review invoices, track payment status and record sales." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
-                        </VerticalStackLayout>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="Sale/Billing" FontSize="25" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />
+                                <Label Text="Review invoices, track payment status and record sales." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Text="＋ Create Bill" Clicked="OpenBillPopup" BackgroundColor="#2563EB" TextColor="White" FontAttributes="Bold" FontSize="12" Padding="12,8" VerticalOptions="Center"/>
+                        </Grid>
+                        <Border BackgroundColor="{AppThemeBinding Light=#EEF4FF, Dark=#1A2B4A}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10">
+                            <Label Text="Demo mode • Sample invoices and payment status changes stay local in this app session. No real payment or API/database save." FontSize="11" TextColor="{AppThemeBinding Light=#1E40AF, Dark=#B9C5BF}"/>
+                        </Border>
                         <Border BackgroundColor="{AppThemeBinding Light=#EAF0FF, Dark=#1A2B4A}" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="14">
                             <Grid ColumnDefinitions="*,Auto">
                                 <VerticalStackLayout Spacing="3">
@@ -411,9 +417,13 @@
                                 </VerticalStackLayout>
                             </Grid>
                         </Border>
-                        <Button Text="+ Create Bill" Clicked="CreateBillClicked" BackgroundColor="#2563EB" TextColor="White" FontAttributes="Bold" HeightRequest="46"/>
                         <Label Text="Invoices &amp; Transactions" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
-                        <CollectionView ItemsSource="{Binding Bills}" SelectionMode="None" HeightRequest="430">
+                        <CollectionView ItemsSource="{Binding Bills}" SelectionMode="None" HeightRequest="470">
+                            <CollectionView.EmptyView>
+                                <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Padding="20" StrokeThickness="0">
+                                    <Label Text="No invoices yet. Select Create Bill to add a demo invoice." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" HorizontalTextAlignment="Center"/>
+                                </Border>
+                            </CollectionView.EmptyView>
                             <CollectionView.ItemTemplate>
                                 <DataTemplate>
                                     <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="13" Margin="0,0,0,9">
@@ -1118,6 +1128,28 @@
                             <Button Grid.Column="2" Text="Save Item" Clicked="SaveMenuItemPopup" BackgroundColor="#2563EB" TextColor="White" WidthRequest="115"/>
                         </Grid>
                     </VerticalStackLayout>
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+    <Grid x:Name="BillPopup" IsVisible="False" BackgroundColor="#77000000" ZIndex="125" Grid.ColumnSpan="2">
+        <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 18" Padding="20" WidthRequest="420" MaximumWidthRequest="520" HorizontalOptions="Center" VerticalOptions="Center">
+            <VerticalStackLayout Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <VerticalStackLayout Spacing="3">
+                        <Label Text="Create Demo Bill" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}"/>
+                        <Label Text="Enter customer and invoice amount" FontSize="12" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}"/>
+                    </VerticalStackLayout>
+                    <Button Grid.Column="1" Text="✕" Clicked="CancelBillPopup" BackgroundColor="{AppThemeBinding Light=#EEF2FF, Dark=#172554}" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#DCE6FF}" WidthRequest="34" HeightRequest="34" Padding="0"/>
+                </Grid>
+                <BoxView HeightRequest="1" BackgroundColor="{AppThemeBinding Light=#E2E8F0, Dark=#263A5E}"/>
+                <Entry x:Name="BillCustomerEntry" Placeholder="Customer name"/>
+                <Entry x:Name="BillTableEntry" Placeholder="Table / order type (e.g. T01, Takeaway)"/>
+                <Entry x:Name="BillAmountEntry" Placeholder="Bill amount (₹)" Keyboard="Numeric"/>
+                <Label Text="New demo bills are created with Unpaid status. Mark Paid only records a sample status change." FontSize="11" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}"/>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Text="Cancel" Clicked="CancelBillPopup" BackgroundColor="#E8EEFF" TextColor="#1E40AF"/>
+                    <Button Grid.Column="1" Text="Create Bill" Clicked="SaveBillPopup" BackgroundColor="#2563EB" TextColor="White"/>
                 </Grid>
             </VerticalStackLayout>
         </Border>
