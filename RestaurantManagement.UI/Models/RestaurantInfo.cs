@@ -2,7 +2,7 @@ namespace RestaurantManagement.UI.Models;
 
 public sealed class RestaurantInfo
 {
-    public Guid RestaurantId { get; set; }
+    public int RestaurantId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? MobileNumber { get; set; }
     public string? Address { get; set; }
