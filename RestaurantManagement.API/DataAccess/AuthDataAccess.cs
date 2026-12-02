@@ -20,12 +20,25 @@ public sealed class AuthDataAccess(SqlDataAccess sqlDataAccess, ILogger<AuthData
         ValidateText(passwordHash, AuthConstants.PasswordHashMaxLength, nameof(passwordHash));
         ValidateText(restaurantName, AuthConstants.RestaurantNameMaxLength, nameof(restaurantName));
 
-        var rows = await Query("dbo.usp_Auth_RegisterOwner", cancellationToken,
-            NVarCharParameter("@FullName", fullName, AuthConstants.FullNameMaxLength),
-            NVarCharParameter("@Email", email, AuthConstants.EmailMaxLength),
-            NVarCharParameter("@MobileNumber", mobileNumber, AuthConstants.MobileMaxLength),
-            NVarCharParameter("@PasswordHash", passwordHash, AuthConstants.PasswordHashMaxLength),
-            NVarCharParameter("@RestaurantName", restaurantName, AuthConstants.RestaurantNameMaxLength));
+        List<Dictionary<string, object?>> rows;
+        try
+        {
+            rows = await Query("dbo.usp_Auth_RegisterOwner", cancellationToken,
+                NVarCharParameter("@FullName", fullName, AuthConstants.FullNameMaxLength),
+                NVarCharParameter("@Email", email, AuthConstants.EmailMaxLength),
+                NVarCharParameter("@MobileNumber", mobileNumber, AuthConstants.MobileMaxLength),
+                NVarCharParameter("@PasswordHash", passwordHash, AuthConstants.PasswordHashMaxLength),
+                NVarCharParameter("@RestaurantName", restaurantName, AuthConstants.RestaurantNameMaxLength));
+        }
+        catch (SqlException ex) when (ex.Number is 2601 or 2627)
+        {
+            // The filtered unique indexes are the final concurrency-safe guard.
+            // Return a conflict response rather than an unhandled HTTP 500.
+            var duplicateMessage = ex.Message.Contains("UX_Users_Mobile_Active", StringComparison.OrdinalIgnoreCase)
+                ? "This mobile number is already registered."
+                : "This email address is already registered.";
+            return new AuthOwnerRegistrationDbResult(false, 0, 0, 0, duplicateMessage);
+        }
 
         if (rows.Count == 0)
             throw new DataException("Owner registration procedure returned no result.");
@@ -35,7 +48,7 @@ public sealed class AuthDataAccess(SqlDataAccess sqlDataAccess, ILogger<AuthData
             ReadBoolean(row, "Success"),
             ReadInt32(row, "UserId"),
             ReadInt32(row, "RestaurantId"),
-            ReadInt32(row, "SubscriptionId"));
+            ReadInt32(row, "SubscriptionId"),\n            row.TryGetValue("Message", out var message) ? message?.ToString() ?? string.Empty : string.Empty);
     }
 
     public Task<List<Dictionary<string, object?>>> LoginUserAsync(string identifier, CancellationToken cancellationToken = default)
@@ -162,4 +175,4 @@ public sealed class AuthDataAccess(SqlDataAccess sqlDataAccess, ILogger<AuthData
     private static SqlParameter DateTimeParameter(string name, DateTime value) => new(name, SqlDbType.DateTime2) { Value = value };
 }
 
-public sealed record AuthOwnerRegistrationDbResult(bool Success, int UserId, int RestaurantId, int SubscriptionId);
+public sealed record AuthOwnerRegistrationDbResult(bool Success, int UserId, int RestaurantId, int SubscriptionId, string Message);
