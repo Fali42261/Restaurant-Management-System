@@ -415,6 +415,17 @@ public partial class DashboardPage : ContentPage
     private void SettingsMenuClicked(object sender, EventArgs e) { ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Settings"); ((Border)FindByName("UserMenu")).IsVisible = false; }
     private void SubscriptionMenuClicked(object sender, EventArgs e) { ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Subscription"); ((Border)FindByName("UserMenu")).IsVisible = false; }
     private void SettingsMenuTapped(object sender, TappedEventArgs e) => SettingsMenuClicked(sender, EventArgs.Empty);
+    private async void ChangePasswordMenuClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            await Shell.Current.GoToAsync(nameof(ChangePasswordPage));
+        }
+        catch (Exception ex)
+        {
+            ToastService.Error($"Unable to open change password: {ex.Message}");
+        }
+    }
     private void SubscriptionMenuTapped(object sender, TappedEventArgs e) => SubscriptionMenuClicked(sender, EventArgs.Empty);
     private void LogoutMenuTapped(object sender, TappedEventArgs e) => LogoutMenuClicked(sender, EventArgs.Empty);
     private async void SubscriptionPlanClicked(object? sender, EventArgs e)
