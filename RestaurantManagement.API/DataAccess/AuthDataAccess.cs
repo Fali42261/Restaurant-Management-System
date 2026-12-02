@@ -34,9 +34,11 @@ public sealed class AuthDataAccess(SqlDataAccess sqlDataAccess, ILogger<AuthData
         {
             // The filtered unique indexes are the final concurrency-safe guard.
             // Return a conflict response rather than an unhandled HTTP 500.
-            var duplicateMessage = ex.Message.Contains("UX_Users_Mobile_Active", StringComparison.OrdinalIgnoreCase)
-                ? "This mobile number is already registered."
-                : "This email address is already registered.";
+            var duplicateMessage = ex.Message.Contains("UX_Restaurants_Name_Active", StringComparison.OrdinalIgnoreCase)
+                ? "This restaurant name is already registered. Please use a different name."
+                : ex.Message.Contains("UX_Users_Mobile_Active", StringComparison.OrdinalIgnoreCase)
+                    ? "This mobile number is already registered."
+                    : "This email address is already registered.";
             return new AuthOwnerRegistrationDbResult(false, 0, 0, 0, duplicateMessage);
         }
 
