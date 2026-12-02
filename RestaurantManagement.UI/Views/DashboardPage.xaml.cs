@@ -212,7 +212,7 @@ public partial class DashboardPage : ContentPage
                     _ = LoadSubscriptionDataAsync();
                 ((Border)FindByName("UserMenu")).IsVisible = false;
                 ((Border)FindByName("NotificationPopup")).IsVisible = false;
-                ConfigureResponsiveLayout(Width);
+                ConfigureResponsiveLayout(Width, Height);
             }
         };
     }
