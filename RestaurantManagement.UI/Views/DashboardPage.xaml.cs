@@ -210,11 +210,24 @@ public partial class DashboardPage : ContentPage
                     _ = StoreGodownModule.LoadAsync();
                 else if (vm.SelectedSection.Equals("Subscription", StringComparison.OrdinalIgnoreCase))
                     _ = LoadSubscriptionDataAsync();
-                ((Border)FindByName("UserMenu")).IsVisible = false;
-                ((Border)FindByName("NotificationPopup")).IsVisible = false;
+                CloseTransientPopups();
                 ConfigureResponsiveLayout(Width, Height);
             }
         };
+    }
+
+    private void CloseTransientPopups()
+    {
+        // A modal opened on one module must never remain over another module.
+        foreach (var popupName in new[]
+        {
+            "UserMenu", "NotificationPopup", "MenuItemPopup",
+            "BillPopup", "ManagementPopup", "ReservationPopup"
+        })
+        {
+            if (FindByName(popupName) is VisualElement popup)
+                popup.IsVisible = false;
+        }
     }
 
     private void ConfigureRestaurantHeader()
