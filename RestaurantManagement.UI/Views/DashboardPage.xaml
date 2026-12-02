@@ -94,7 +94,7 @@
                     </Border>
                     <Border x:Name="NavStoreGodown" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="Store / Godown" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▣" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Store/Godown" FontSize="13" TextColor="#DCE6FF" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
+                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▣" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Stock &amp; Inventory" FontSize="13" TextColor="#DCE6FF" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
                     </Border>
                     <Border x:Name="NavReports" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="Reports" /></Border.GestureRecognizers>
@@ -138,7 +138,7 @@
                     <Button Text="KOT (Kitchen)" Command="{Binding NavigateCommand}" CommandParameter="KOT" Style="{StaticResource NavChipStyle}" />
                     <Button Text="Reservation" Command="{Binding NavigateCommand}" CommandParameter="Reservations" Style="{StaticResource NavChipStyle}" />
                     <Button Text="Sale/Billing" Command="{Binding NavigateCommand}" CommandParameter="Sales / Bills" Style="{StaticResource NavChipStyle}" />
-                    <Button Text="Store/Godown" Command="{Binding NavigateCommand}" CommandParameter="Store / Godown" Style="{StaticResource NavChipStyle}" />
+                    <Button Text="Stock &amp; Inventory" Command="{Binding NavigateCommand}" CommandParameter="Store / Godown" Style="{StaticResource NavChipStyle}" />
                     <Button Text="Reports" Command="{Binding NavigateCommand}" CommandParameter="Reports" Style="{StaticResource NavChipStyle}" />
                     <Button Text="Floor &amp; Tables" Command="{Binding NavigateCommand}" CommandParameter="Floors and Tables" Style="{StaticResource NavChipStyle}" />
                 </HorizontalStackLayout>
@@ -146,7 +146,6 @@
 
             <ScrollView Grid.Row="2" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#0B1220}">
                 <VerticalStackLayout x:Name="MainContentStack" Padding="16" Spacing="13" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#0B1220}">
-                    <Label Text="{Binding SectionTitle}" IsVisible="{Binding IsOtherSection}" FontSize="26" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />
                     <VerticalStackLayout IsVisible="{Binding IsPosBillingSection}" Spacing="14">
                         <VerticalStackLayout Spacing="3">
                             <Label Text="POS Billing" FontSize="25" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />
