@@ -435,6 +435,7 @@ public sealed class DashboardViewModel : BaseViewModel
                 OnPropertyChanged(nameof(IsDashboardSection));
                 OnPropertyChanged(nameof(IsOtherSection));
                 OnPropertyChanged(nameof(IsTablesSection));
+                OnPropertyChanged(nameof(IsFloorTablesSection));
                 OnPropertyChanged(nameof(IsOrdersSection));
                 OnPropertyChanged(nameof(IsSettingsSection));
                 OnPropertyChanged(nameof(IsSubscriptionSection));
@@ -465,7 +466,8 @@ public sealed class DashboardViewModel : BaseViewModel
     };
     public string SectionDescription => Descriptions.TryGetValue(SelectedSection, out var value) ? value : "Restaurant workspace";
     public bool IsDashboardSection => SelectedSection.Equals("Dashboard", StringComparison.OrdinalIgnoreCase);
-    public bool IsTablesSection => SelectedSection.Equals("Tables", StringComparison.OrdinalIgnoreCase) || SelectedSection.Equals("Floors and Tables", StringComparison.OrdinalIgnoreCase);
+    public bool IsTablesSection => SelectedSection.Equals("Tables", StringComparison.OrdinalIgnoreCase);
+    public bool IsFloorTablesSection => SelectedSection.Equals("Floors and Tables", StringComparison.OrdinalIgnoreCase);
     public bool IsOrdersSection => SelectedSection.Equals("Orders", StringComparison.OrdinalIgnoreCase);
     public bool IsSettingsSection => SelectedSection.Equals("Settings", StringComparison.OrdinalIgnoreCase);
     public bool IsSubscriptionSection => SelectedSection.Equals("Subscription", StringComparison.OrdinalIgnoreCase);
@@ -478,8 +480,11 @@ public sealed class DashboardViewModel : BaseViewModel
     public bool IsPosBillingSection => SelectedSection.Equals("POS Billing", StringComparison.OrdinalIgnoreCase);
     public bool IsMenuManagementSection => SelectedSection.Equals("Menu Management", StringComparison.OrdinalIgnoreCase);
     public bool IsStoreGodownSection => SelectedSection.Equals("Store / Godown", StringComparison.OrdinalIgnoreCase);
-    public bool IsOtherSection => !IsDashboardSection && !IsTablesSection && !IsOrdersSection && !IsSettingsSection && !IsSubscriptionSection && !IsHelpSupportSection && !IsSelfServiceSection && !IsKotSection && !IsReservationsSection && !IsSalesBillsSection && !IsReportsSection && !IsPosBillingSection && !IsMenuManagementSection && !IsStoreGodownSection;
+    public bool IsOtherSection => !IsDashboardSection && !IsTablesSection && !IsFloorTablesSection && !IsOrdersSection && !IsSettingsSection && !IsSubscriptionSection && !IsHelpSupportSection && !IsSelfServiceSection && !IsKotSection && !IsReservationsSection && !IsSalesBillsSection && !IsReportsSection && !IsPosBillingSection && !IsMenuManagementSection && !IsStoreGodownSection;
 
+    public int TotalFloorCount => Floors.Count;
+    public int TotalManagedTableCount => Tables.Count;
+    public int TotalSeatCapacity => Tables.Sum(t => t.Seats);
     public int AvailableTableCount => Tables.Count(t => t.Status == "Available");
     public int ReservedTableCount => Tables.Count(t => t.Status == "Reserved");
     public int ActiveTableCount => Tables.Count(t => t.Status is "Occupied" or "Order Placed" or "Preparing" or "Ready" or "Served" or "Dining" or "Bill Pending");
