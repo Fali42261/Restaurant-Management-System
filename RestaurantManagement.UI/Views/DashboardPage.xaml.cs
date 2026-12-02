@@ -32,7 +32,6 @@ public partial class DashboardPage : ContentPage
             ConfigureRestaurantHeader();
             ConfigureResponsiveLayout(Width);
             vm.RefreshTableTimers();
-            _ = LoadProductsAsync(vm);
             _ = LoadOrdersAsync(vm);
             _ = LoadBillsAsync(vm);
             // Subscription endpoints are intentionally called only when the user
