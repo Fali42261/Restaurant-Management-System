@@ -643,6 +643,7 @@
                             <VerticalStackLayout Spacing="5">
                                 <Label Text="Account &amp; Security" FontSize="17" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}" />
                                 <Label Text="Account information, password and staff access settings." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
+                                <Button Text="Change password" Clicked="ChangePasswordMenuClicked" BackgroundColor="#2563EB" TextColor="White" FontSize="12" Padding="14,8" HorizontalOptions="Start" />
                             </VerticalStackLayout>
                         </Border>
                         <Border BackgroundColor="{AppThemeBinding Light=#EAF0FF, Dark=#1A2B4A}" Stroke="{AppThemeBinding Light=#CFE2DC, Dark=#35575A}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="16">
