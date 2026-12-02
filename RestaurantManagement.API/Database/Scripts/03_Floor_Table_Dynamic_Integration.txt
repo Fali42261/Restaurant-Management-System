@@ -127,10 +127,26 @@ BEGIN
 END;
 GO
 
-/* Ensure every active restaurant has at least one active floor to start with. */
-INSERT dbo.Floors(FloorId, Name, IsActive, IsDeleted, RestaurantId)
-SELECT NEWID(), N'Main Floor', 1, 0, r.RestaurantId
+/* Ensure every active restaurant has a default floor without bypassing tenant RLS.
+   The block predicate requires a valid UserId + RestaurantId session context.
+   Seed one restaurant at a time using an active membership. */
+DECLARE @SeedRestaurantId UNIQUEIDENTIFIER;
+DECLARE @SeedUserId UNIQUEIDENTIFIER;
+
+DECLARE FloorSeedCursor CURSOR LOCAL FAST_FORWARD FOR
+SELECT r.RestaurantId, ur.UserId
 FROM dbo.Restaurants r
+CROSS APPLY
+(
+    SELECT TOP (1) m.UserId
+    FROM dbo.UserRestaurants m
+    INNER JOIN dbo.Users u ON u.UserId = m.UserId
+    WHERE m.RestaurantId = r.RestaurantId
+      AND m.IsActive = 1
+      AND u.IsActive = 1
+      AND u.IsDeleted = 0
+    ORDER BY CASE WHEN m.Role = N'Owner' THEN 0 ELSE 1 END, m.UserId
+) ur
 WHERE r.IsActive = 1
   AND NOT EXISTS
   (
@@ -140,6 +156,34 @@ WHERE r.IsActive = 1
         AND f.IsActive = 1
         AND f.IsDeleted = 0
   );
+
+OPEN FloorSeedCursor;
+FETCH NEXT FROM FloorSeedCursor INTO @SeedRestaurantId, @SeedUserId;
+
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    EXEC sys.sp_set_session_context @key = N'UserId', @value = @SeedUserId;
+    EXEC sys.sp_set_session_context @key = N'RestaurantId', @value = @SeedRestaurantId;
+
+    INSERT dbo.Floors(FloorId, Name, IsActive, IsDeleted, RestaurantId)
+    SELECT NEWID(), N'Main Floor', 1, 0, @SeedRestaurantId
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM dbo.Floors
+        WHERE RestaurantId = @SeedRestaurantId
+          AND IsActive = 1
+          AND IsDeleted = 0
+    );
+
+    FETCH NEXT FROM FloorSeedCursor INTO @SeedRestaurantId, @SeedUserId;
+END;
+
+CLOSE FloorSeedCursor;
+DEALLOCATE FloorSeedCursor;
+
+EXEC sys.sp_set_session_context @key = N'UserId', @value = NULL;
+EXEC sys.sp_set_session_context @key = N'RestaurantId', @value = NULL;
 GO
 
 /* Verification: these results should show the floor/table totals per restaurant. */
