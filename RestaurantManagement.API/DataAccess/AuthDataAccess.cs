@@ -48,7 +48,8 @@ public sealed class AuthDataAccess(SqlDataAccess sqlDataAccess, ILogger<AuthData
             ReadBoolean(row, "Success"),
             ReadInt32(row, "UserId"),
             ReadInt32(row, "RestaurantId"),
-            ReadInt32(row, "SubscriptionId"),\n            row.TryGetValue("Message", out var message) ? message?.ToString() ?? string.Empty : string.Empty);
+            ReadInt32(row, "SubscriptionId"),
+            row.TryGetValue("Message", out var message) ? message?.ToString() ?? string.Empty : string.Empty);
     }
 
     public Task<List<Dictionary<string, object?>>> LoginUserAsync(string identifier, CancellationToken cancellationToken = default)
