@@ -85,8 +85,8 @@ public sealed class DashboardViewModel : BaseViewModel
         VisibleTables = new ObservableCollection<TableRecord>(Tables);
         FloorFilterOptions = new ObservableCollection<string> { "All Floors" };
         foreach (var floor in Floors) FloorFilterOptions.Add(floor.Name);
-        Floors.CollectionChanged += (_, _) => RefreshFloorFilterOptions();
-        Tables.CollectionChanged += (_, _) => { RefreshVisibleTables(); NotifyTableCounts(); };
+        Floors.CollectionChanged += (_, _) => { RefreshFloorFilterOptions(); OnPropertyChanged(nameof(TotalFloorCount)); };
+        Tables.CollectionChanged += (_, _) => { RefreshVisibleTables(); NotifyTableCounts(); OnPropertyChanged(nameof(TotalManagedTableCount)); OnPropertyChanged(nameof(TotalSeatCapacity)); };
 
         Orders = new ObservableCollection<OrderRecord>
         {
@@ -390,6 +390,7 @@ public sealed class DashboardViewModel : BaseViewModel
             Tables.Any(t => !ReferenceEquals(t, table) && t.Name.Equals(normalized, StringComparison.OrdinalIgnoreCase)) ||
             !Floors.Any(f => f.Name == floor)) return false;
         table.UpdateDetails(normalized, seats, floor);
+        OnPropertyChanged(nameof(TotalSeatCapacity));
         RefreshVisibleTables();
         return true;
     }
