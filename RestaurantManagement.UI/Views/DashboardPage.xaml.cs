@@ -103,6 +103,37 @@ public partial class DashboardPage : ContentPage
         SetPopupBounds("ManagementPopupCard", width, height, 360);
         SetPopupBounds("NotificationPopup", width, height, 320);
         SetPopupBounds("UserMenu", width, height, 300);
+        ConfigureTableOrderWorkspaceLayout(width);
+    }
+
+    private void ConfigureTableOrderWorkspaceLayout(double width)
+    {
+        if (FindByName("TableOrderWorkspace") is not Grid workspace ||
+            FindByName("TableCardsFlex") is not FlexLayout tableCards ||
+            FindByName("TableOrderPanel") is not Border orderPanel) return;
+
+        workspace.ColumnDefinitions.Clear();
+        workspace.RowDefinitions.Clear();
+        if (width >= 1100)
+        {
+            workspace.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            workspace.ColumnDefinitions.Add(new ColumnDefinition(orderPanel.IsVisible ? 390 : 0));
+            workspace.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Grid.SetColumn(tableCards, 0); Grid.SetRow(tableCards, 0);
+            Grid.SetColumn(orderPanel, 1); Grid.SetRow(orderPanel, 0);
+            orderPanel.WidthRequest = 380;
+            orderPanel.Margin = new Thickness(10, 0, 0, 10);
+        }
+        else
+        {
+            workspace.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            workspace.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            workspace.RowDefinitions.Add(new RowDefinition(orderPanel.IsVisible ? GridLength.Auto : new GridLength(0)));
+            Grid.SetColumn(tableCards, 0); Grid.SetRow(tableCards, 0);
+            Grid.SetColumn(orderPanel, 0); Grid.SetRow(orderPanel, 1);
+            orderPanel.WidthRequest = -1;
+            orderPanel.Margin = new Thickness(0, 10, 0, 10);
+        }
     }
 
     private void SetPopupBounds(string name, double viewportWidth, double viewportHeight, double maxWidth)
@@ -283,6 +314,106 @@ public partial class DashboardPage : ContentPage
         finally
         {
             RestaurantPicker.IsEnabled = true;
+        }
+    }
+
+    private async void TableCardTapped(object sender, TappedEventArgs e)
+    {
+        if (sender is not Border { BindingContext: TableRecord table } || BindingContext is not DashboardViewModel vm) return;
+        if (vm.SelectedTable is not null && vm.SelectedTable.Id != table.Id && vm.TableOrderCart.Count > 0)
+        {
+            var discard = await DisplayAlert("Change table?", "The current table has unsent items. Clear them and switch to this table?", "Switch table", "Stay");
+            if (!discard) return;
+            vm.ClearTableOrderCart();
+        }
+        vm.SelectTable(table);
+        ConfigureTableOrderWorkspaceLayout(Width);
+        await LoadProductsAsync(vm);
+        if (vm.SelfServiceProducts.Count == 0)
+            await DisplayAlert("Menu unavailable", "Menu items could not be loaded. Please check the menu API and try again.", "OK");
+    }
+
+    private void CloseTableOrderPanelClicked(object sender, EventArgs e)
+    {
+        if (BindingContext is DashboardViewModel vm) vm.IsTableOrderPanelVisible = false;
+        ConfigureTableOrderWorkspaceLayout(Width);
+    }
+
+    private void AddTableOrderItemClicked(object sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: MenuProduct product } && BindingContext is DashboardViewModel vm)
+            vm.AddTableOrderItem(product);
+    }
+
+    private void IncreaseTableOrderQuantityClicked(object sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: CartLine line } && BindingContext is DashboardViewModel vm)
+            vm.ChangeTableOrderQuantity(line, 1);
+    }
+
+    private void DecreaseTableOrderQuantityClicked(object sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: CartLine line } && BindingContext is DashboardViewModel vm)
+            vm.ChangeTableOrderQuantity(line, -1);
+    }
+
+    private void RemoveTableOrderItemClicked(object sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: CartLine line } && BindingContext is DashboardViewModel vm)
+            vm.RemoveTableOrderItem(line);
+    }
+
+    private void ClearTableOrderClicked(object sender, EventArgs e)
+    {
+        if (BindingContext is DashboardViewModel vm) vm.ClearTableOrderCart();
+    }
+
+    private async void SendTableOrderToKotClicked(object sender, EventArgs e)
+    {
+        if (BindingContext is not DashboardViewModel vm || vm.SelectedTable is null) return;
+        if (vm.TableOrderCart.Count == 0)
+        {
+            await DisplayAlert("Empty order", "Please add at least one menu item before sending to KOT.", "OK");
+            return;
+        }
+        try
+        {
+            var service = new OrdersPosApiService();
+            if (_tables.Count == 0)
+            {
+                var rows = await service.GetTablesAsync();
+                if (rows is not null) _tables.AddRange(rows);
+            }
+            var selectedName = vm.SelectedTable.Name;
+            var table = _tables.FirstOrDefault(t => string.Equals(t.Name?.Trim(), selectedName.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (table is null)
+            {
+                var digits = new string(selectedName.Where(char.IsDigit).ToArray());
+                if (!string.IsNullOrWhiteSpace(digits))
+                    table = _tables.FirstOrDefault(t => new string((t.Name ?? "").Where(char.IsDigit).ToArray()) == digits);
+            }
+            if (table is null)
+            {
+                await DisplayAlert("Table not linked", $"'{selectedName}' is not available in the restaurant's live table list. Refresh Floor & Tables and try again.", "OK");
+                return;
+            }
+            var items = vm.TableOrderCart
+                .Where(line => line.Quantity > 0 && _productIds.ContainsKey(line.ProductName))
+                .Select(line => new PosCheckoutItem(_productIds[line.ProductName], line.Quantity, null)).ToList();
+            if (items.Count == 0 || items.Count != vm.TableOrderCart.Count)
+            {
+                await DisplayAlert("Menu item unavailable", "One or more selected menu items are no longer available. Refresh the menu and try again.", "OK");
+                return;
+            }
+            var result = await service.CheckoutAsync(new PosCheckoutRequest("Walk-in Guest", "Dine In", table.TableId, 0m, 0m, "Unpaid", 0m, items));
+            vm.SetTableStatus(vm.SelectedTable, "Order Placed");
+            vm.ClearTableOrderCart();
+            await LoadOrdersAsync(vm);
+            await DisplayAlert("Order sent to kitchen", $"Order {result?.OrderNumber} was saved successfully and sent to the KOT queue for {selectedName}.", "OK");
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Order not sent", ex.Message, "OK");
         }
     }
 
