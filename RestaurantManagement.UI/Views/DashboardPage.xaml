@@ -120,7 +120,7 @@
                         BackgroundColor="Transparent" TextColor="#475569" FontSize="19"
                         Padding="7,0" VerticalOptions="Center" />
                 <Picker x:Name="RestaurantPicker" Grid.Column="3" Title="Select restaurant" WidthRequest="190" FontSize="13" TextColor="#2563EB" VerticalOptions="Center" IsVisible="False" SelectedIndexChanged="RestaurantPickerChanged" />
-                <Border x:Name="ProfilePanel" Grid.Column="3" StrokeThickness="0" BackgroundColor="{AppThemeBinding Light=#EEF2FF, Dark=#172554}" StrokeShape="RoundRectangle 11" Padding="6,4" VerticalOptions="Center">
+                <Border x:Name="ProfilePanel" Grid.Column="4" StrokeThickness="0" BackgroundColor="{AppThemeBinding Light=#EEF2FF, Dark=#172554}" StrokeShape="RoundRectangle 11" Padding="6,4" VerticalOptions="Center">
                     <Border.GestureRecognizers><TapGestureRecognizer Tapped="ToggleUserMenu" /></Border.GestureRecognizers>
                     <HorizontalStackLayout Spacing="7" VerticalOptions="Center">
                         <Border BackgroundColor="#DBEAFE" StrokeThickness="0" StrokeShape="RoundRectangle 16" WidthRequest="32" HeightRequest="32">
