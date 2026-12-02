@@ -60,11 +60,13 @@ public sealed class AuthDataAccess(SqlDataAccess sqlDataAccess, ILogger<AuthData
     public Task<List<Dictionary<string, object?>>> GetPasswordRecordAsync(int userId, CancellationToken cancellationToken = default) =>
         Query("dbo.usp_Auth_GetPasswordRecord", cancellationToken, IntParameter("@UserId", userId));
 
-    public Task<List<Dictionary<string, object?>>> ChangePasswordAsync(int userId, string passwordHash, CancellationToken cancellationToken = default)
+    public Task<List<Dictionary<string, object?>>> ChangePasswordAsync(int userId, string email, string passwordHash, CancellationToken cancellationToken = default)
     {
+        ValidateText(email, AuthConstants.EmailMaxLength, nameof(email));
         ValidateText(passwordHash, AuthConstants.PasswordHashMaxLength, nameof(passwordHash));
         return Query("dbo.usp_Auth_ChangePassword", cancellationToken,
             IntParameter("@UserId", userId),
+            NVarCharParameter("@Email", email, AuthConstants.EmailMaxLength),
             NVarCharParameter("@PasswordHash", passwordHash, AuthConstants.PasswordHashMaxLength));
     }
 
