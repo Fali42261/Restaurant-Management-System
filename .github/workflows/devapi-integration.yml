@@ -136,6 +136,21 @@ jobs:
           fi
           FIRST_SCOPED_TOKEN=$(echo "$SELECT_BODY" | jq -r '.data.accessToken')
 
+          # Subscription plans, trial lookup, paid-plan selection and audit history.
+          PLANS=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/plans)
+          echo "$PLANS" | jq -e '.success == true and (.data | length >= 4) and any(.data[]; (.planCode // .PlanCode) == "PRO")' >/dev/null
+          TRIAL=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/current -H "Authorization: Bearer $FIRST_SCOPED_TOKEN")
+          echo "$TRIAL" | jq -e '.success == true and ((.data.status // .data.Status) == "Trial") and ((.data.planCode // .data.PlanCode) == "FREE")' >/dev/null
+          ACTIVATED=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/subscriptions/request \
+            -H "Authorization: Bearer $FIRST_SCOPED_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"planCode":"PRO","billingCycle":"Monthly"}')
+          echo "$ACTIVATED" | jq -e '.success == true and ((.data.status // .data.Status) == "Active") and ((.data.planCode // .data.PlanCode) == "PRO")' >/dev/null
+          CURRENT=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/current -H "Authorization: Bearer $FIRST_SCOPED_TOKEN")
+          echo "$CURRENT" | jq -e '.success == true and ((.data.status // .data.Status) == "Active") and ((.data.planCode // .data.PlanCode) == "PRO")' >/dev/null
+          AUDIT_COUNT=$(sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.SubscriptionAudit WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0 AND ActionType IN (N'Created',N'Replaced',N'Activated');")
+          test "$AUDIT_COUNT" -ge 3
+
+
           SWITCHED=$(curl -sS --connect-timeout 5 --max-time 20 -X POST "http://127.0.0.1:5080/api/v1/restaurants/$SECOND_RESTAURANT_ID/select" \
             -H "Authorization: Bearer $FIRST_SCOPED_TOKEN" -w '\nHTTP_STATUS:%{http_code}')
           SWITCH_STATUS=$(echo "$SWITCHED" | sed -n 's/^HTTP_STATUS://p')
@@ -150,20 +165,6 @@ jobs:
           RESTAURANT_REFRESH=$(echo "$SWITCH_BODY" | jq -r '.data.refreshToken')
 
           # Exercise the complete Floor and Table API CRUD/status flow for the selected restaurant.
-          # Subscription plans, trial lookup, paid-plan selection and audit history.
-          PLANS=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/plans)
-          echo "$PLANS" | jq -e '.success == true and (.data | length >= 4) and any(.data[]; (.planCode // .PlanCode) == "PRO")' >/dev/null
-          TRIAL=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/current -H "Authorization: Bearer $SCOPED_TOKEN")
-          echo "$TRIAL" | jq -e '.success == true and ((.data.status // .data.Status) == "Trial") and ((.data.planCode // .data.PlanCode) == "FREE")' >/dev/null
-          ACTIVATED=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/subscriptions/request \
-            -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' \
-            -d '{"planCode":"PRO","billingCycle":"Monthly"}')
-          echo "$ACTIVATED" | jq -e '.success == true and ((.data.status // .data.Status) == "Active") and ((.data.planCode // .data.PlanCode) == "PRO")' >/dev/null
-          CURRENT=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/current -H "Authorization: Bearer $SCOPED_TOKEN")
-          echo "$CURRENT" | jq -e '.success == true and ((.data.status // .data.Status) == "Active") and ((.data.planCode // .data.PlanCode) == "PRO")' >/dev/null
-          AUDIT_COUNT=$(sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.SubscriptionAudit WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0 AND ActionType IN (N'Created',N'Replaced',N'Activated');")
-          test "$AUDIT_COUNT" -ge 3
-
           FLOOR_LIST=$(curl -fsS http://127.0.0.1:5080/api/v1/floors -H "Authorization: Bearer $SCOPED_TOKEN")
           echo "$FLOOR_LIST" | jq -e '.success == true' >/dev/null
           CREATED_FLOOR=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/floors \
