@@ -42,7 +42,9 @@ public sealed class AuthBusinessLogic(
         var hash = hasher.HashPassword(mail, request.Password);
         var stored = await data.RegisterOwnerAsync(name, mail, mobile!, hash, restaurantName);
         if (!stored.Success)
-            return Bad(409, "Email or mobile number is already registered.");
+            return Bad(409, string.IsNullOrWhiteSpace(stored.Message)
+                ? "Email or mobile number is already registered."
+                : stored.Message);
 
         logger.LogInformation("Owner registration completed. UserId={UserId}", stored.UserId);
         return new(true, 201,
