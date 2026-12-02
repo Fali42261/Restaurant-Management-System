@@ -472,7 +472,7 @@
                                 <Label Text="Biryani" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}"/>
                                 <Label Grid.Column="1" Text="Total 5 items" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
                             </Grid>
-                            <FlexLayout Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Start">
+                            <FlexLayout x:Name="SelfServiceMenuFlexOne" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Start">
                                 <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
                                     <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
                                         <Image Source="https://images.unsplash.com/photo-1563379091339-03246963d96c?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
@@ -546,7 +546,7 @@
                                 <Label Text="Dal" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}"/>
                                 <Label Grid.Column="1" Text="Total 5 items" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
                             </Grid>
-                            <FlexLayout Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Start">
+                            <FlexLayout x:Name="SelfServiceMenuFlexTwo" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Start">
                                 <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
                                     <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
                                         <Image Source="https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
@@ -590,7 +590,7 @@
                                 <Label Text="Roti" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}"/>
                                 <Label Grid.Column="1" Text="Total 3 items" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
                             </Grid>
-                            <FlexLayout Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Start">
+                            <FlexLayout x:Name="SelfServiceMenuFlexThree" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Start">
                                 <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
                                     <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
                                         <Image Source="https://images.unsplash.com/photo-1601050690597-df0568f70950?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
