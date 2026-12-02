@@ -113,7 +113,6 @@
                   ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                 <Label x:Name="WelcomeLabel" Text="Welcome back, Here's what's happening today."
                        FontSize="15" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center" />
-                <Label x:Name="RestaurantSingleName" Grid.Column="2" Text="Restaurant" FontSize="13" FontAttributes="Bold" TextColor="#2563EB" VerticalTextAlignment="Center" IsVisible="False" />
                 <Picker x:Name="RestaurantPicker" Grid.Column="2" Title="Select restaurant" WidthRequest="190" FontSize="13" TextColor="#2563EB" VerticalOptions="Center" IsVisible="False" SelectedIndexChanged="RestaurantPickerChanged" />
                 <Button x:Name="NotificationButton" Grid.Column="1" Text="🔔" Clicked="ToggleNotificationPopup"
                         BackgroundColor="Transparent" TextColor="#475569" FontSize="19"
