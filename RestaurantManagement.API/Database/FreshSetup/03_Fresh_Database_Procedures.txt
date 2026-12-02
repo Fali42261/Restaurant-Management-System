@@ -328,12 +328,15 @@ GO
 --------------------------------------------------------------------------- */
 CREATE OR ALTER PROCEDURE dbo.usp_Auth_ChangePassword
     @UserId INT,
+    @Email NVARCHAR(256),
     @PasswordHash NVARCHAR(500)
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
-    DECLARE @Changed TABLE(RowsAffected INT);
+    DECLARE @RowsAffected INT = 0;
+
+    SET @Email = LOWER(LTRIM(RTRIM(@Email)));
 
     BEGIN TRY
         BEGIN TRANSACTION;
@@ -342,17 +345,24 @@ BEGIN
         SET PasswordHash=@PasswordHash,
             UpdatedBy=@UserId,
             UpdatedDate=SYSUTCDATETIME()
-        OUTPUT 1 INTO @Changed(RowsAffected)
-        WHERE UserId=@UserId AND IsActive=1 AND IsDeleted=0;
+        WHERE UserId=@UserId
+          AND Email=@Email
+          AND IsActive=1
+          AND IsDeleted=0;
 
-        UPDATE dbo.RefreshTokens
-        SET RevokedDate=SYSUTCDATETIME(),
-            UpdatedBy=@UserId,
-            UpdatedDate=SYSUTCDATETIME()
-        WHERE UserId=@UserId AND RevokedDate IS NULL AND IsDeleted=0;
+        SET @RowsAffected = @@ROWCOUNT;
+
+        IF @RowsAffected = 1
+        BEGIN
+            UPDATE dbo.RefreshTokens
+            SET RevokedDate=SYSUTCDATETIME(),
+                UpdatedBy=@UserId,
+                UpdatedDate=SYSUTCDATETIME()
+            WHERE UserId=@UserId AND RevokedDate IS NULL AND IsDeleted=0;
+        END;
 
         COMMIT TRANSACTION;
-        SELECT ISNULL((SELECT SUM(RowsAffected) FROM @Changed),0) AS RowsAffected;
+        SELECT @RowsAffected AS RowsAffected;
     END TRY
     BEGIN CATCH
         IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
