@@ -727,7 +727,7 @@ public sealed class DashboardViewModel : BaseViewModel
     public void AddBill(string customer, string table, decimal amount)
     {
         if (string.IsNullOrWhiteSpace(customer) || string.IsNullOrWhiteSpace(table) || amount <= 0) return;
-        var number = ++_orderSequence;
+        var number = 3000 + Bills.Count;
         Bills.Insert(0, new BillRecord($"INV-{number}", customer.Trim(), table.Trim(), amount, "Unpaid",
             DateTime.Now, "Unpaid", amount, 0m, 0m, 0m, 0m, "Demo bill created manually"));
         NotifySalesSummary();
