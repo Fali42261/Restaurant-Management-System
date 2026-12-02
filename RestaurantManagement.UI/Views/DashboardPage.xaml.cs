@@ -68,6 +68,7 @@ public partial class DashboardPage : ContentPage
         ((Label)FindByName("ProfileRole")).IsVisible = !narrow;
         ((Border)FindByName("ProfilePanel")).Padding = narrow ? new Thickness(4, 3) : new Thickness(6, 4);
         ((Picker)FindByName("RestaurantPicker")).WidthRequest = narrow ? 112 : width < 900 ? 150 : 190;
+        ((Label)FindByName("RestaurantHeaderName")).WidthRequest = narrow ? 100 : width < 900 ? 150 : 220;
         ((VerticalStackLayout)FindByName("MainContentStack")).Padding =
             narrow ? new Thickness(10) : compact ? new Thickness(12) : new Thickness(20);
 
@@ -238,7 +239,8 @@ public partial class DashboardPage : ContentPage
     {
         var restaurants = RestaurantSession.Restaurants;
         var selected = RestaurantSession.SelectedRestaurant ?? restaurants.FirstOrDefault();
-        ProfileName.Text = selected?.Name ?? "Restaurant";
+        RestaurantHeaderName.Text = selected?.Name ?? "Restaurant";
+        ProfileName.Text = RestaurantSession.User?.FullName ?? "User";
         ProfileRole.Text = selected?.Role ?? RestaurantSession.User?.Role ?? "Staff";
         _changingRestaurant = true;
         RestaurantPicker.IsVisible = restaurants.Count > 1;
@@ -259,7 +261,7 @@ public partial class DashboardPage : ContentPage
             RestaurantPicker.IsEnabled = false;
             await new AuthService().SelectRestaurantAsync(selected);
             RestaurantSession.Select(selected);
-            ProfileName.Text = selected.Name;
+            RestaurantHeaderName.Text = selected.Name;
             ProfileRole.Text = selected.Role ?? RestaurantSession.User?.Role ?? "Staff";
             // Reset the view model so stale values from the previous restaurant are not retained.
             var refreshed = new DashboardViewModel();
