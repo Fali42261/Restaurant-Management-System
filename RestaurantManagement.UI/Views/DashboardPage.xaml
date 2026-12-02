@@ -147,7 +147,7 @@
             </ScrollView>
 
             <ScrollView Grid.Row="2" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#0B1220}">
-                <VerticalStackLayout Padding="16" Spacing="13" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#0B1220}">
+                <VerticalStackLayout x:Name="MainContentStack" Padding="16" Spacing="13" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#0B1220}">
                     <Label Text="{Binding SectionTitle}" IsVisible="{Binding IsOtherSection}" FontSize="26" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />
                     <VerticalStackLayout IsVisible="{Binding IsPosBillingSection}" Spacing="14">
                         <VerticalStackLayout Spacing="3">
@@ -933,7 +933,7 @@
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate>
                                     <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 11" Padding="12">
-                                        <Grid WidthRequest="850" ColumnDefinitions="1.1*,1.2*,0.7*,0.9*,Auto" ColumnSpacing="8">
+                                        <Grid HorizontalOptions="Fill" ColumnDefinitions="1.1*,1.2*,0.7*,0.9*,Auto" ColumnSpacing="8">
                                             <VerticalStackLayout Spacing="2"><Label Text="{Binding OrderNumber}" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/><Label Text="{Binding ItemSummary}" FontSize="11" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}"/></VerticalStackLayout>
                                             <VerticalStackLayout Grid.Column="1" Spacing="2"><Label Text="{Binding TableName}" TextColor="#45534A"/><Label Text="{Binding CreatedText}" FontSize="11" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}"/></VerticalStackLayout>
                                             <Label Grid.Column="2" Text="{Binding QuantityText}" VerticalTextAlignment="Center" TextColor="#45534A"/>
@@ -1126,7 +1126,7 @@
     </Border>
 
     <Grid x:Name="MenuItemPopup" IsVisible="False" BackgroundColor="#77000000" ZIndex="125" Grid.ColumnSpan="2">
-        <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34466B}" StrokeThickness="1" StrokeShape="RoundRectangle 20" Padding="24" WidthRequest="780" MaximumWidthRequest="900" HorizontalOptions="Center" VerticalOptions="Center">
+        <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34466B}" StrokeThickness="1" StrokeShape="RoundRectangle 20" Padding="24" MaximumWidthRequest="900" HorizontalOptions="Center" VerticalOptions="Center">
             <VerticalStackLayout Spacing="16">
                 <Grid ColumnDefinitions="*,Auto">
                     <VerticalStackLayout Spacing="3">
