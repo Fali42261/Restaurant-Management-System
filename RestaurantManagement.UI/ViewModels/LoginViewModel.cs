@@ -60,17 +60,7 @@ public sealed class LoginViewModel : BaseViewModel
             var restaurants = await _authService.GetRestaurantsAsync(user.Id);
             if (restaurants.Count == 0)
             {
-                if (!string.Equals(user.Role, "Owner", StringComparison.OrdinalIgnoreCase))
-                {
-                    ToastService.Error("Your account is not assigned to an active restaurant. Please contact the owner.");
-                    return;
-                }
-
-                // Owners without a restaurant should still enter the dashboard.
-                // Keep the authenticated user session; restaurant-scoped data will remain empty
-                // until a restaurant is created and selected from the dashboard workflow.
-                RestaurantSession.Set(user, restaurants, null);
-                await Shell.Current.GoToAsync(nameof(DashboardPage));
+                ToastService.Error("Login was accepted, but no active restaurant was returned by the API. Dashboard was not opened. Please verify the owner restaurant membership.");
                 return;
             }
 
