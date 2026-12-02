@@ -863,7 +863,7 @@
                         <Label Text="Demo configuration only. Floor and table changes stay local until API/database integration." FontSize="11" TextColor="{AppThemeBinding Light=#87938B, Dark=#A9B9D5}" />
                     </VerticalStackLayout>
 
-                    <views:StoreGodownView x:Name="StoreGodownModule" IsVisible="{Binding IsStoreGodownSection}" />
+                    <views:StoreGodownView x:Name="StoreGodownModule" />
 
                     <Border IsVisible="{Binding IsOtherSection}" BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="22">
                         <VerticalStackLayout Spacing="10">
