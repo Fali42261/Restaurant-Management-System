@@ -59,6 +59,13 @@ public sealed class AuthService : IAuthService
             Role = result.User.Role,
             IsActive = true
         };
+
+        // The login response already contains the user's active restaurant memberships.
+        // Cache them with the authenticated session so the UI does not make a second,
+        // unrelated request before opening the dashboard.
+        var restaurants = result.Restaurants ?? [];
+        var selectedRestaurant = restaurants.FirstOrDefault();
+        RestaurantSession.Set(user, restaurants, selectedRestaurant);
         return user;
     }
 
