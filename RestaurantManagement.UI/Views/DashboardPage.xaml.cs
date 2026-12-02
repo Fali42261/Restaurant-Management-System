@@ -237,8 +237,6 @@ public partial class DashboardPage : ContentPage
         ProfileName.Text = selected?.Name ?? "Restaurant";
         ProfileRole.Text = selected?.Role ?? RestaurantSession.User?.Role ?? "Staff";
         _changingRestaurant = true;
-        RestaurantSingleName.Text = selected?.Name ?? "Restaurant";
-        RestaurantSingleName.IsVisible = restaurants.Count == 1;
         RestaurantPicker.IsVisible = restaurants.Count > 1;
         RestaurantPicker.ItemsSource = restaurants;
         RestaurantPicker.ItemDisplayBinding = new Binding(nameof(RestaurantInfo.Name));
@@ -257,7 +255,6 @@ public partial class DashboardPage : ContentPage
             RestaurantPicker.IsEnabled = false;
             await new AuthService().SelectRestaurantAsync(selected);
             RestaurantSession.Select(selected);
-            RestaurantSingleName.Text = selected.Name;
             ProfileName.Text = selected.Name;
             ProfileRole.Text = selected.Role ?? RestaurantSession.User?.Role ?? "Staff";
             // Reset the view model so stale values from the previous restaurant are not retained.
