@@ -16,11 +16,6 @@
                                  MaximumWidthRequest="520"
                                  VerticalOptions="Center">
                 <VerticalStackLayout Spacing="8" HorizontalOptions="Center">
-                    <Label Text="swapDigit"
-                           FontSize="29"
-                           FontAttributes="Bold"
-                           TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"
-                           HorizontalTextAlignment="Center" />
                     <Label Text="Welcome back. Sign in to continue."
                            FontSize="14"
                            TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"
@@ -49,7 +44,7 @@
                                    FontAttributes="Bold"
                                    TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#DCE6FF}" />
                             <Grid RowDefinitions="48,1" ColumnDefinitions="*" ColumnSpacing="0">
-                                <Entry Grid.Row="0" BackgroundColor="Transparent" Placeholder="Enter your email or mobile number" Keyboard="Email" Text="{Binding EmailOrMobile}" TextColor="#172554" PlaceholderColor="#9AA9A2" ClearButtonVisibility="WhileEditing" />
+                                <Entry Grid.Row="0" BackgroundColor="Transparent" Placeholder="Enter your email or mobile number" Keyboard="Text" Text="{Binding EmailOrMobile}" TextColor="#172554" PlaceholderColor="#9AA9A2" ClearButtonVisibility="WhileEditing" />
                                 <BoxView Grid.Row="1" BackgroundColor="#CBD5E1" HeightRequest="1" HorizontalOptions="Fill" />
                             </Grid>
                         </VerticalStackLayout>
