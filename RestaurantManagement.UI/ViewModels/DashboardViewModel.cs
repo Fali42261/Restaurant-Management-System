@@ -518,8 +518,14 @@ public sealed class DashboardViewModel : BaseViewModel
     public decimal TotalSales => Bills.Where(b => b.Status == "Paid").Sum(b => b.Amount);
     public string TotalSalesText => $"₹{TotalSales:N0}";
     public string ReportPeriod { get => _reportPeriod; set { if (SetProperty(ref _reportPeriod, value)) NotifyReportSummary(); } }
-    public IReadOnlyList<string> ReportPeriodOptions { get; } = new[] { "Today", "Last 7 Days", "Last 30 Days" };
-    private DateTime ReportStart => ReportPeriod switch { "Last 7 Days" => DateTime.Today.AddDays(-6), "Last 30 Days" => DateTime.Today.AddDays(-29), _ => DateTime.Today };
+    public IReadOnlyList<string> ReportPeriodOptions { get; } = new[] { "Today", "Last 7 Days", "Last 30 Days", "This Month" };
+    private DateTime ReportStart => ReportPeriod switch
+    {
+        "Last 7 Days" => DateTime.Today.AddDays(-6),
+        "Last 30 Days" => DateTime.Today.AddDays(-29),
+        "This Month" => new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1),
+        _ => DateTime.Today
+    };
     private bool InReportRange(DateTime value) => value >= ReportStart && value < DateTime.Today.AddDays(1);
     public decimal ReportRevenue => Bills.Where(b => b.Status == "Paid" && InReportRange(b.CreatedAt)).Sum(b => b.Amount);
     public string ReportRevenueText => $"₹{ReportRevenue:N0}";
@@ -538,6 +544,13 @@ public sealed class DashboardViewModel : BaseViewModel
     public double ReportTakeawayProgress => ReportOrderCount == 0 ? 0 : (double)ReportTakeawayOrders / ReportOrderCount;
     public double ReportSelfServiceProgress => ReportOrderCount == 0 ? 0 : (double)ReportSelfServiceOrders / ReportOrderCount;
     public string ReportAverageBillText => ReportPaidBills == 0 ? "₹0" : $"₹{ReportRevenue / ReportPaidBills:N0}";
+    public int ReportTotalBills => ReportPaidBills + ReportUnpaidBills;
+    public decimal ReportCashSales => Bills.Where(b => b.Status == "Paid" && InReportRange(b.CreatedAt) && b.PaymentMethod.Equals("Cash", StringComparison.OrdinalIgnoreCase)).Sum(b => b.Amount);
+    public decimal ReportUpiSales => Bills.Where(b => b.Status == "Paid" && InReportRange(b.CreatedAt) && b.PaymentMethod.Equals("UPI", StringComparison.OrdinalIgnoreCase)).Sum(b => b.Amount);
+    public decimal ReportOtherPaymentSales => Bills.Where(b => b.Status == "Paid" && InReportRange(b.CreatedAt) && !b.PaymentMethod.Equals("Cash", StringComparison.OrdinalIgnoreCase) && !b.PaymentMethod.Equals("UPI", StringComparison.OrdinalIgnoreCase)).Sum(b => b.Amount);
+    public string ReportCashSalesText => $"₹{ReportCashSales:N0}";
+    public string ReportUpiSalesText => $"₹{ReportUpiSales:N0}";
+    public string ReportOtherPaymentSalesText => $"₹{ReportOtherPaymentSales:N0}";
     public int PaidBillCount => Bills.Count(b => b.Status == "Paid");
     public int UnpaidBillCount => Bills.Count(b => b.Status == "Unpaid");
     public ObservableCollection<MenuProduct> SelfServiceProducts { get; }
@@ -758,6 +771,9 @@ public sealed class DashboardViewModel : BaseViewModel
         OnPropertyChanged(nameof(ReportSelfServiceOrders)); OnPropertyChanged(nameof(ReportDineInProgress));
         OnPropertyChanged(nameof(ReportTakeawayProgress)); OnPropertyChanged(nameof(ReportSelfServiceProgress));
         OnPropertyChanged(nameof(ReportAverageBillText));
+        OnPropertyChanged(nameof(ReportTotalBills));
+        OnPropertyChanged(nameof(ReportCashSales)); OnPropertyChanged(nameof(ReportUpiSales)); OnPropertyChanged(nameof(ReportOtherPaymentSales));
+        OnPropertyChanged(nameof(ReportCashSalesText)); OnPropertyChanged(nameof(ReportUpiSalesText)); OnPropertyChanged(nameof(ReportOtherPaymentSalesText));
     }
 
     private void NotifySalesSummary()
