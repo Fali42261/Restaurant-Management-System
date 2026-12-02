@@ -92,10 +92,18 @@ jobs:
             exit 1
           fi
 
-          REGISTER=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/auth/register \
+          REGISTER_RESPONSE=$(curl -sS -X POST http://127.0.0.1:5080/api/v1/auth/register \
             -H 'Content-Type: application/json' \
-            -d '{"fullName":"CI Owner","email":"ci-owner@example.test","mobileNumber":"9876543210","password":"SwapDigit!Test2026","restaurantName":"CI Test Restaurant One"}')
-          echo "$REGISTER" | jq -e '.success == true' >/dev/null
+            -d '{"fullName":"CI Owner","email":"ci-owner@example.test","mobileNumber":"9876543210","password":"SwapDigit!Test2026","restaurantName":"CI Test Restaurant One"}' \
+            -w '\nHTTP_STATUS:%{http_code}')
+          REGISTER_STATUS=$(echo "$REGISTER_RESPONSE" | sed -n 's/^HTTP_STATUS://p')
+          REGISTER=$(echo "$REGISTER_RESPONSE" | sed '/^HTTP_STATUS:/d')
+          if [ "$REGISTER_STATUS" != "201" ] || ! echo "$REGISTER" | jq -e '.success == true' >/dev/null; then
+            echo "Owner registration failed. HTTP status: $REGISTER_STATUS"
+            echo "$REGISTER" | jq . || echo "$REGISTER"
+            cat /tmp/swapdigit-api.log
+            exit 1
+          fi
 
           LOGIN=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/auth/login \
             -H 'Content-Type: application/json' \
