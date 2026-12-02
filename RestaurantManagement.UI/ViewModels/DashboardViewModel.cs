@@ -142,6 +142,12 @@ public sealed class DashboardViewModel : BaseViewModel
         IncreasePosQuantityCommand = new Command<CartLine>(line => { if (line != null) { line.Quantity++; RefreshPosTotals(); } });
         DecreasePosQuantityCommand = new Command<CartLine>(line => { if (line != null) { if (line.Quantity <= 1) PosCart.Remove(line); else line.Quantity--; RefreshPosTotals(); } });
         RemovePosCartLineCommand = new Command<CartLine>(line => { if (line != null) PosCart.Remove(line); });
+        TableOrderCart = new ObservableCollection<CartLine>();
+        TableOrderCart.CollectionChanged += (_, _) => RefreshTableOrderTotals();
+        AddTableOrderItemCommand = new Command<MenuProduct>(AddTableOrderItem);
+        IncreaseTableOrderQuantityCommand = new Command<CartLine>(line => ChangeTableOrderQuantity(line, 1));
+        DecreaseTableOrderQuantityCommand = new Command<CartLine>(line => ChangeTableOrderQuantity(line, -1));
+        RemoveTableOrderItemCommand = new Command<CartLine>(RemoveTableOrderItem);
         SelfServiceCart.CollectionChanged += (_, _) => OnPropertyChanged(nameof(CartTotalText));
         KitchenTickets = new ObservableCollection<KotTicket>
         {
@@ -501,6 +507,10 @@ public sealed class DashboardViewModel : BaseViewModel
     public ICommand SupportCommand { get; }
     public ICommand NotificationCommand { get; }
     public ICommand AddToCartCommand { get; }
+    public ICommand AddTableOrderItemCommand { get; }
+    public ICommand IncreaseTableOrderQuantityCommand { get; }
+    public ICommand DecreaseTableOrderQuantityCommand { get; }
+    public ICommand RemoveTableOrderItemCommand { get; }
     public ICommand AddPosToCartCommand { get; }
     public ICommand RemovePosCartLineCommand { get; }
     public ICommand IncreasePosQuantityCommand { get; }
@@ -620,6 +630,38 @@ public sealed class DashboardViewModel : BaseViewModel
         FilteredMenuProducts.Clear();
         foreach (var product in filtered) FilteredMenuProducts.Add(product);
         OnPropertyChanged(nameof(MenuFilterEmpty));
+    }
+    private TableRecord? _selectedTable;
+    private bool _isTableOrderPanelVisible;
+    public TableRecord? SelectedTable { get => _selectedTable; private set => SetProperty(ref _selectedTable, value); }
+    public bool IsTableOrderPanelVisible { get => _isTableOrderPanelVisible; set => SetProperty(ref _isTableOrderPanelVisible, value); }
+    public ObservableCollection<CartLine> TableOrderCart { get; }
+    public decimal TableOrderSubtotal => TableOrderCart.Sum(x => x.LineTotal);
+    public string TableOrderSubtotalText => $"₹{TableOrderSubtotal:N2}";
+    public string TableOrderCountText => $"{TableOrderCart.Sum(x => x.Quantity)} item(s)";
+    public void SelectTable(TableRecord table) { SelectedTable = table; IsTableOrderPanelVisible = true; }
+    public void AddTableOrderItem(MenuProduct product)
+    {
+        if (product is null || !product.IsAvailable) return;
+        var line = TableOrderCart.FirstOrDefault(x => x.ProductName.Equals(product.Name, StringComparison.OrdinalIgnoreCase));
+        if (line is null) TableOrderCart.Add(new CartLine(product.Name, product.Price));
+        else line.Quantity++;
+        RefreshTableOrderTotals();
+    }
+    public void ChangeTableOrderQuantity(CartLine line, int change)
+    {
+        if (line is null || !TableOrderCart.Contains(line)) return;
+        if (line.Quantity + change <= 0) TableOrderCart.Remove(line);
+        else line.Quantity += change;
+        RefreshTableOrderTotals();
+    }
+    public void RemoveTableOrderItem(CartLine line) { if (line is not null) TableOrderCart.Remove(line); RefreshTableOrderTotals(); }
+    public void ClearTableOrderCart() { TableOrderCart.Clear(); RefreshTableOrderTotals(); }
+    private void RefreshTableOrderTotals()
+    {
+        OnPropertyChanged(nameof(TableOrderSubtotal));
+        OnPropertyChanged(nameof(TableOrderSubtotalText));
+        OnPropertyChanged(nameof(TableOrderCountText));
     }
     public ObservableCollection<CartLine> SelfServiceCart { get; }
     public ObservableCollection<MenuProduct> PosProducts { get; }
