@@ -68,41 +68,41 @@
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="Tables" /></Border.GestureRecognizers>
                         <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▦" FontSize="16" TextColor="#475569" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Table Dashboard" FontSize="13" TextColor="#334155" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
                     </Border>
-                    <Border x:Name="NavBusinessDashboard" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
+                    <Border x:Name="NavBusinessDashboard" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#EEF2FF" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="Dashboard" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▥" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Business Dashboard" FontSize="13" TextColor="#334155" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
+                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▥" FontSize="16" TextColor="#334155" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Business Dashboard" FontSize="13" TextColor="#334155" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
                     </Border>
-                    <Border x:Name="NavPosBilling" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
+                    <Border x:Name="NavPosBilling" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#EEF2FF" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="POS Billing" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▤" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="POS Billing" FontSize="13" TextColor="#DCE6FF" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
+                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▤" FontSize="16" TextColor="#334155" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="POS Billing" FontSize="13" TextColor="#334155" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
                     </Border>
-                    <Border x:Name="NavSelfServices" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
+                    <Border x:Name="NavSelfServices" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#EEF2FF" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="Self Service" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="⌂" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Self Services" FontSize="13" TextColor="#DCE6FF" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
+                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="⌂" FontSize="16" TextColor="#334155" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Self Services" FontSize="13" TextColor="#334155" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
                     </Border>
-                    <Border x:Name="NavKot" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
+                    <Border x:Name="NavKot" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#EEF2FF" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="KOT" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="♨" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="KOT (Kitchen)" FontSize="13" TextColor="#DCE6FF" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
+                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="♨" FontSize="16" TextColor="#334155" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="KOT (Kitchen)" FontSize="13" TextColor="#334155" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
                     </Border>
-                    <Border x:Name="NavReservation" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
+                    <Border x:Name="NavReservation" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#EEF2FF" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="Reservations" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="◷" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Reservation" FontSize="13" TextColor="#DCE6FF" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
+                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="◷" FontSize="16" TextColor="#334155" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Reservation" FontSize="13" TextColor="#334155" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
                     </Border>
-                    <Border x:Name="NavSaleBilling" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
+                    <Border x:Name="NavSaleBilling" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#EEF2FF" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="Sales / Bills" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="₹" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Sale/Billing" FontSize="13" TextColor="#DCE6FF" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
+                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="₹" FontSize="16" TextColor="#334155" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Sale/Billing" FontSize="13" TextColor="#334155" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
                     </Border>
-                    <Border x:Name="NavStoreGodown" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
+                    <Border x:Name="NavStoreGodown" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#EEF2FF" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="Store / Godown" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▣" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Stock &amp; Inventory" FontSize="13" TextColor="#DCE6FF" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
+                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▣" FontSize="16" TextColor="#334155" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Stock &amp; Inventory" FontSize="13" TextColor="#334155" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
                     </Border>
-                    <Border x:Name="NavReports" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
+                    <Border x:Name="NavReports" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#EEF2FF" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="Reports" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▤" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Reports" FontSize="13" TextColor="#DCE6FF" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
+                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▤" FontSize="16" TextColor="#334155" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Reports" FontSize="13" TextColor="#334155" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
                     </Border>
-                    <Border x:Name="NavFloorTables" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
+                    <Border x:Name="NavFloorTables" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#EEF2FF" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="Floors and Tables" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▦" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Floor &amp; Tables" FontSize="13" TextColor="#DCE6FF" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
+                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▦" FontSize="16" TextColor="#334155" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Floor &amp; Tables" FontSize="13" TextColor="#334155" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
                     </Border>
                 </VerticalStackLayout>
             </ScrollView>
