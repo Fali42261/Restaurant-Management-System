@@ -199,7 +199,11 @@
                                                     <Label Text="{Binding ProductName}" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#1E293B, Dark=#EAF0FF}"/>
                                                     <Label Text="{Binding UnitPrice, StringFormat='₹{0:N2} each'}" FontSize="10" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}"/>
                                                 </VerticalStackLayout>
-                                                <Label Grid.Column="1" Text="{Binding Quantity, StringFormat='× {0}'}" FontSize="12" VerticalOptions="Center" TextColor="{AppThemeBinding Light=#1E293B, Dark=#EAF0FF}"/>
+                                                <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                                                    <Button Text="−" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.DecreasePosQuantityCommand}" CommandParameter="{Binding .}" FontSize="12" Padding="7,2" BackgroundColor="#E2E8F0" TextColor="#1E293B"/>
+                                                    <Label Text="{Binding Quantity}" FontSize="12" VerticalOptions="Center" TextColor="{AppThemeBinding Light=#1E293B, Dark=#EAF0FF}"/>
+                                                    <Button Text="+" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.IncreasePosQuantityCommand}" CommandParameter="{Binding .}" FontSize="12" Padding="7,2" BackgroundColor="#DBEAFE" TextColor="#1D4ED8"/>
+                                                </HorizontalStackLayout>
                                                 <Grid Grid.Column="2" ColumnDefinitions="Auto,Auto">
                                                     <Label Text="{Binding LineTotalText}" FontSize="12" FontAttributes="Bold" VerticalOptions="Center" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}"/>
                                                     <Button Grid.Column="1" Text="×" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.RemovePosCartLineCommand}" CommandParameter="{Binding .}" FontSize="12" Padding="7,2" BackgroundColor="#FEE2E2" TextColor="#B91C1C"/>
