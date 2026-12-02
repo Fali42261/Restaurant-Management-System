@@ -497,9 +497,19 @@ public partial class DashboardPage : ContentPage
         if (SubscriptionPlansLayout is null || BillingCyclePicker is null)
             return;
 
-        BillingCyclePicker.ItemsSource = new[] { "Monthly", "Quarterly", "Yearly" };
-        if (BillingCyclePicker.SelectedIndex < 0)
+        if (BillingCyclePicker.ItemsSource is null)
+        {
+            BillingCyclePicker.SelectedIndexChanged -= BillingCycleChanged;
+            BillingCyclePicker.ItemsSource = new[] { "Monthly", "Quarterly", "Yearly" };
             BillingCyclePicker.SelectedIndex = 0;
+            BillingCyclePicker.SelectedIndexChanged += BillingCycleChanged;
+        }
+        else if (BillingCyclePicker.SelectedIndex < 0)
+        {
+            BillingCyclePicker.SelectedIndexChanged -= BillingCycleChanged;
+            BillingCyclePicker.SelectedIndex = 0;
+            BillingCyclePicker.SelectedIndexChanged += BillingCycleChanged;
+        }
 
         CurrentSubscriptionLabel.Text = "Loading current subscription...";
         await LoadSubscriptionPlansAsync();
@@ -518,6 +528,7 @@ public partial class DashboardPage : ContentPage
         catch (Exception ex)
         {
             CurrentSubscriptionLabel.Text = $"Unable to load subscription: {ex.Message}";
+            SubscriptionPeriodLabel.Text = "Please check the API connection and subscription database setup.";
         }
     }
 
