@@ -19,6 +19,7 @@ public sealed class PasswordFlowViewModel : BaseViewModel
     public PasswordFlowViewModel(IAuthService authService)
     {
         _authService = authService;
+        _email = RestaurantSession.User?.Email ?? string.Empty;
         Title = "Password";
         ForgotPasswordCommand = new Command(async () => await SendResetCodeAsync());
         ResetPasswordCommand = new Command(async () => await ResetPasswordAsync());
