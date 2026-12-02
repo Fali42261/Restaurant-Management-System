@@ -718,7 +718,7 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <VerticalStackLayout Spacing="3">
                                 <Label Text="Business Reports" FontSize="25" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />
-                                <Label Text="Sales, orders, payments and restaurant activity summary." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
+                                <Label Text="Sales, orders, payment methods and restaurant activity summary." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
                             </VerticalStackLayout>
                             <Picker Grid.Column="1" Title="Period" WidthRequest="145" ItemsSource="{Binding ReportPeriodOptions}" SelectedItem="{Binding ReportPeriod}" />
                         </Grid>
@@ -784,7 +784,27 @@
                                 <ProgressBar Progress="{Binding ReportSelfServiceProgress}" ProgressColor="#2563A6" />
                             </VerticalStackLayout>
                         </Border>
-                        <Label Text="Report figures use the app's current sample records. Connect the live database/API to report real restaurant transactions." FontSize="11" TextColor="{AppThemeBinding Light=#87938B, Dark=#A9B9D5}" />
+                        <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34466B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="14">
+                            <VerticalStackLayout Spacing="11">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="PAYMENT BREAKDOWN" FontSize="14" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                    <Label Grid.Column="1" Text="{Binding ReportTotalBills, StringFormat='Bills: {0}'}" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="Cash" FontSize="13" TextColor="{AppThemeBinding Light=#475569, Dark=#CBD5E1}" />
+                                    <Label Grid.Column="1" Text="{Binding ReportCashSalesText}" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="UPI" FontSize="13" TextColor="{AppThemeBinding Light=#475569, Dark=#CBD5E1}" />
+                                    <Label Grid.Column="1" Text="{Binding ReportUpiSalesText}" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="Other methods" FontSize="13" TextColor="{AppThemeBinding Light=#475569, Dark=#CBD5E1}" />
+                                    <Label Grid.Column="1" Text="{Binding ReportOtherPaymentSalesText}" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+                        <Label Text="Demo report only: figures are calculated from this app's sample bills, orders and reservations. Live restaurant reports will be connected to the API/database in the dynamic phase." FontSize="11" TextColor="{AppThemeBinding Light=#87938B, Dark=#A9B9D5}" />
                     </VerticalStackLayout>
 
                     <views:StoreGodownView x:Name="StoreGodownModule" IsVisible="{Binding IsStoreGodownSection}" />
