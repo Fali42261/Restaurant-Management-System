@@ -125,7 +125,7 @@ public sealed class DashboardViewModel : BaseViewModel
         AdvanceKotCommand = new Command<KotTicket>(async ticket => await AdvanceKotAsync(ticket));
         RefreshKitchenCommand = new Command(async () => await LoadKitchenTicketsAsync());
         NotifyOrderCounts();
-        _ = LoadDashboardSummaryAsync();
+        InitializeSampleDashboardData();
         _ = LoadKitchenTicketsAsync();
     }
 
@@ -161,6 +161,42 @@ public sealed class DashboardViewModel : BaseViewModel
     public string RevenueAxis25 { get => _revenueAxis25; private set => SetProperty(ref _revenueAxis25, value); }
     private string _kitchenDataStatus = "Loading kitchen tickets...";
     public string KitchenDataStatus { get => _kitchenDataStatus; private set => SetProperty(ref _kitchenDataStatus, value); }
+
+    private void InitializeSampleDashboardData()
+    {
+        // Business Dashboard uses local demo figures during the static UI phase.
+        TodayRevenueText = "₹28,450";
+        ActiveOrdersText = "12";
+        TodayOrdersDetailText = "38 orders today";
+        OccupiedTablesText = "8/12";
+        AvailableTablesText = "4 available";
+        TodayReservationsText = "6";
+        UpcomingGuestsText = "18 upcoming guests";
+        DashboardDataStatus = "Sample dashboard preview • figures are illustrative and are not connected to the API/database.";
+
+        var daily = new[] { 18400d, 22600d, 19800d, 25400d, 21200d, 30100d, 28450d };
+        var max = daily.Max();
+        RevenueBar1Height = daily[0] / max * 145d;
+        RevenueBar2Height = daily[1] / max * 145d;
+        RevenueBar3Height = daily[2] / max * 145d;
+        RevenueBar4Height = daily[3] / max * 145d;
+        RevenueBar5Height = daily[4] / max * 145d;
+        RevenueBar6Height = daily[5] / max * 145d;
+        RevenueBar7Height = daily[6] / max * 145d;
+
+        var firstDay = DateTime.Today.AddDays(-6);
+        RevenueDay1 = firstDay.ToString("ddd");
+        RevenueDay2 = firstDay.AddDays(1).ToString("ddd");
+        RevenueDay3 = firstDay.AddDays(2).ToString("ddd");
+        RevenueDay4 = firstDay.AddDays(3).ToString("ddd");
+        RevenueDay5 = firstDay.AddDays(4).ToString("ddd");
+        RevenueDay6 = firstDay.AddDays(5).ToString("ddd");
+        RevenueDay7 = firstDay.AddDays(6).ToString("ddd");
+        RevenueAxisTop = max.ToString("N0");
+        RevenueAxis75 = (max * .75d).ToString("N0");
+        RevenueAxis50 = (max * .50d).ToString("N0");
+        RevenueAxis25 = (max * .25d).ToString("N0");
+    }
 
     private async Task LoadDashboardSummaryAsync()
     {
@@ -775,8 +811,7 @@ public sealed class DashboardViewModel : BaseViewModel
         SelectedSection = section;
         if (section.Equals("KOT", StringComparison.OrdinalIgnoreCase))
             _ = LoadKitchenTicketsAsync();
-        else if (section.Equals("Dashboard", StringComparison.OrdinalIgnoreCase))
-            _ = LoadDashboardSummaryAsync();
+        // Business Dashboard stays on local sample data until the API integration phase.
     }
 
 
