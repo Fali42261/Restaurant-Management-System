@@ -189,7 +189,7 @@
                                     </DataTemplate>
                                 </BindableLayout.ItemTemplate>
                  
-                            <Border x:Name="TableOrderPanel" Grid.Column="1" IsVisible="False" WidthRequest="380" Margin="10,0,0,10"
+                            <Border x:Name="TableOrderPanel" Grid.Column="1" IsVisible="{Binding IsTableOrderPanelVisible}" WidthRequest="380" Margin="10,0,0,10"
                                     BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34465B}"
                                     StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="14">
                                 <VerticalStackLayout Spacing="10">
