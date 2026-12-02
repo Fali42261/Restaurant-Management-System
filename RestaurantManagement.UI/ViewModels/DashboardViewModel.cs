@@ -104,9 +104,9 @@ public sealed class DashboardViewModel : BaseViewModel
         Reservations.CollectionChanged += (_, _) => { NotifyReservationCounts(); NotifyReportSummary(); };
         Bills = new ObservableCollection<BillRecord>
         {
-            new("INV-2001", "Aarav Sharma", "Table 01", 1240m, "Paid", DateTime.Now.AddHours(-2)),
-            new("INV-2002", "Walk-in Guest", "Table 05", 860m, "Unpaid", DateTime.Now.AddMinutes(-45)),
-            new("INV-2003", "Priya Verma", "Takeaway", 540m, "Paid", DateTime.Now.AddDays(-1))
+            new("INV-2001", "Aarav Sharma", "Table 01", 1240m, "Paid", DateTime.Now.AddHours(-2), "UPI", 1180m, 0m, 60m, 1240m, 0m, "Paneer Butter Masala × 2, Butter Naan × 4"),
+            new("INV-2002", "Walk-in Guest", "Table 05", 860m, "Unpaid", DateTime.Now.AddMinutes(-45), "Unpaid", 820m, 0m, 40m, 0m, 0m, "Veg Biryani × 2, Cold Coffee × 2"),
+            new("INV-2003", "Priya Verma", "Takeaway", 540m, "Paid", DateTime.Now.AddDays(-1), "Cash", 515m, 0m, 25m, 600m, 60m, "Masala Dosa × 2, Gulab Jamun × 1")
         };
         Bills.CollectionChanged += (_, _) => { NotifySalesSummary(); NotifyReportSummary(); };
         SelfServiceProducts = new ObservableCollection<MenuProduct>
@@ -727,8 +727,9 @@ public sealed class DashboardViewModel : BaseViewModel
     public void AddBill(string customer, string table, decimal amount)
     {
         if (string.IsNullOrWhiteSpace(customer) || string.IsNullOrWhiteSpace(table) || amount <= 0) return;
-        var number = 2000 + Bills.Count + 1;
-        Bills.Insert(0, new BillRecord($"INV-{number}", customer.Trim(), table.Trim(), amount, "Unpaid", DateTime.Now));
+        var number = ++_orderSequence;
+        Bills.Insert(0, new BillRecord($"INV-{number}", customer.Trim(), table.Trim(), amount, "Unpaid",
+            DateTime.Now, "Unpaid", amount, 0m, 0m, 0m, 0m, "Demo bill created manually"));
         NotifySalesSummary();
     }
 
