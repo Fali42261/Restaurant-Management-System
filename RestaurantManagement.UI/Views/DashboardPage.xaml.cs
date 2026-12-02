@@ -31,7 +31,7 @@ public partial class DashboardPage : ContentPage
         {
             UpdateNavigationSelection(vm.SelectedSection);
             ConfigureRestaurantHeader();
-            ConfigureResponsiveLayout(Width);
+            ConfigureResponsiveLayout(Width, Height);
             vm.RefreshTableTimers();
             _ = LoadOrdersAsync(vm);
             // Subscription endpoints are intentionally called only when the user
@@ -51,10 +51,10 @@ public partial class DashboardPage : ContentPage
         if (Math.Abs(width - _lastWidth) < 1 && Math.Abs(height - _lastHeight) < 1) return;
         _lastWidth = width;
         _lastHeight = height;
-        ConfigureResponsiveLayout(width);
+        ConfigureResponsiveLayout(width, height);
     }
 
-    private void ConfigureResponsiveLayout(double width)
+    private void ConfigureResponsiveLayout(double width, double height)
     {
         var compact = width < 900;
         var narrow = width < 520;
@@ -95,21 +95,45 @@ public partial class DashboardPage : ContentPage
         var cardWidth = Math.Max(220, (contentWidth - (columns - 1) * 12) / columns);
         ApplyResponsiveCardWidths(cardWidth);
 
-        SetPopupWidth("MenuItemPopup", width, 900);
-        SetPopupWidth("BillPopup", width, 520);
-        SetPopupWidth("ReservationPopup", width, 520);
-        SetPopupWidth("ManagementPopup", width, 360);
-        SetPopupWidth("NotificationPopup", width, 320);
-        SetPopupWidth("UserMenu", width, 300);
+        ConfigureMenuItemPopupLayout(width);
+        SetPopupBounds("MenuItemPopupCard", width, height, 900);
+        SetPopupBounds("BillPopupCard", width, height, 520);
+        SetPopupBounds("ReservationPopupCard", width, height, 520);
+        SetPopupBounds("ManagementPopupCard", width, height, 360);
+        SetPopupBounds("NotificationPopup", width, height, 320);
+        SetPopupBounds("UserMenu", width, height, 300);
     }
 
-    private void SetPopupWidth(string name, double viewportWidth, double maxWidth)
+    private void SetPopupBounds(string name, double viewportWidth, double viewportHeight, double maxWidth)
     {
-        var target = FindByName(name);
-        var popup = target as Border ??
-            (target as Grid)?.Children.OfType<Border>().FirstOrDefault();
-        if (popup != null)
-            popup.WidthRequest = Math.Max(200, Math.Min(maxWidth, viewportWidth - 20));
+        if (FindByName(name) is not Border popup) return;
+        popup.WidthRequest = Math.Max(200, Math.Min(maxWidth, viewportWidth - 24));
+        popup.MaximumHeightRequest = Math.Max(240, viewportHeight - 24);
+    }
+
+    private void ConfigureMenuItemPopupLayout(double width)
+    {
+        if (FindByName("MenuItemFormGrid") is not Grid form ||
+            FindByName("MenuItemImagePanel") is not VerticalStackLayout imagePanel ||
+            FindByName("MenuItemFieldsPanel") is not VerticalStackLayout fieldsPanel) return;
+        form.ColumnDefinitions.Clear();
+        form.RowDefinitions.Clear();
+        if (width < 760)
+        {
+            form.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            form.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            form.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Grid.SetColumn(imagePanel, 0); Grid.SetRow(imagePanel, 0);
+            Grid.SetColumn(fieldsPanel, 0); Grid.SetRow(fieldsPanel, 1);
+        }
+        else
+        {
+            form.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(230)));
+            form.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            form.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Grid.SetColumn(imagePanel, 0); Grid.SetRow(imagePanel, 0);
+            Grid.SetColumn(fieldsPanel, 1); Grid.SetRow(fieldsPanel, 0);
+        }
     }
 
     private void ApplyResponsiveCardWidths(double cardWidth)
