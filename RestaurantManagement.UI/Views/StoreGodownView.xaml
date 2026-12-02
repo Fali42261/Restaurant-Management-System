@@ -9,8 +9,8 @@
         <VerticalStackLayout Padding="0,4,0,24" Spacing="16">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                 <VerticalStackLayout Spacing="3">
-                    <Label Text="Store / Godown" FontSize="24" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
-                    <Label Text="Track stock, manage supplies and monitor inventory movement." FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                    <Label Text="Stock &amp; Inventory" FontSize="24" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                    <Label Text="Manage ingredients, stock levels, stock IN/OUT and inventory movement history." FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
                 </VerticalStackLayout>
                 <Button Grid.Column="1" Text="↻ Refresh" Clicked="RefreshClicked" BackgroundColor="{AppThemeBinding Light=#E8EEFF, Dark=#23385F}" TextColor="{AppThemeBinding Light=#1E40AF, Dark=#C7D7FF}" Padding="13,8" VerticalOptions="Center" CornerRadius="9" />
             </Grid>
