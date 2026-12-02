@@ -827,8 +827,6 @@ public sealed class DashboardViewModel : BaseViewModel
     {
         if (string.IsNullOrWhiteSpace(section) || !Descriptions.ContainsKey(section)) return;
         SelectedSection = section;
-        if (section.Equals("KOT", StringComparison.OrdinalIgnoreCase))
-            _ = LoadKitchenTicketsAsync();
         // Business Dashboard stays on local sample data until the API integration phase.
     }
 
