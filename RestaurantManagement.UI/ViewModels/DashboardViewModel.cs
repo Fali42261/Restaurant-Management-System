@@ -64,8 +64,23 @@ public sealed class DashboardViewModel : BaseViewModel
         SupportCommand = new Command(() => Navigate("Help Support"));
         NotificationCommand = new Command(() => { });
 
-        Floors = new ObservableCollection<FloorRecord>();
-        Tables = new ObservableCollection<TableRecord>();
+        Floors = new ObservableCollection<FloorRecord>
+        {
+            new(Guid.NewGuid(), "Ground Floor"),
+            new(Guid.NewGuid(), "First Floor"),
+            new(Guid.NewGuid(), "Rooftop")
+        };
+        Tables = new ObservableCollection<TableRecord>
+        {
+            new(Guid.NewGuid(), "T01", 4, "Occupied", 24, "₹ 1,240.00", "Guest dining • Order ORD-1001", "Ground Floor"),
+            new(Guid.NewGuid(), "T02", 2, "Available", 0, "₹ 0.00", "Ready for guests", "Ground Floor"),
+            new(Guid.NewGuid(), "T03", 6, "Reserved", 0, "₹ 0.00", "Reservation at 7:30 PM", "Ground Floor"),
+            new(Guid.NewGuid(), "T04", 4, "Preparing", 12, "₹ 860.00", "KOT sent • Kitchen preparing", "First Floor"),
+            new(Guid.NewGuid(), "T05", 2, "Available", 0, "₹ 0.00", "Ready for guests", "First Floor"),
+            new(Guid.NewGuid(), "T06", 8, "Ready", 18, "₹ 1,560.00", "Order ready to serve", "First Floor"),
+            new(Guid.NewGuid(), "T07", 4, "Dining", 42, "₹ 2,100.00", "Guest is dining", "Rooftop"),
+            new(Guid.NewGuid(), "T08", 4, "Available", 0, "₹ 0.00", "Ready for guests", "Rooftop")
+        };
         VisibleTables = new ObservableCollection<TableRecord>(Tables);
         FloorFilterOptions = new ObservableCollection<string> { "All Floors" };
         foreach (var floor in Floors) FloorFilterOptions.Add(floor.Name);
