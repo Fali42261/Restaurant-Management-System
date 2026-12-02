@@ -707,7 +707,14 @@ public sealed class DashboardViewModel : BaseViewModel
     {
         if (string.IsNullOrWhiteSpace(guestName) || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(table) || guests < 1) return;
         var number = 1000 + Reservations.Count + 1;
-        Reservations.Insert(0, new ReservationRecord($"RES-{number}", guestName.Trim(), phone.Trim(), date.Date, time, table, guests, "Pending"));
+        Reservations.Insert(0, new ReservationRecord($"RES-{number}", guestName.Trim(), phone.Trim(), date.Date, time, table.Trim(), guests, "Pending"));
+        NotifyReservationCounts();
+    }
+
+    public void EditReservation(ReservationRecord reservation, string guestName, string phone, DateTime date, TimeSpan time, string table, int guests)
+    {
+        if (string.IsNullOrWhiteSpace(guestName) || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(table) || guests < 1) return;
+        reservation.UpdateDetails(guestName.Trim(), phone.Trim(), date.Date, time, table.Trim(), guests);
         NotifyReservationCounts();
     }
 
@@ -991,23 +998,49 @@ public sealed class KotTicket : BaseViewModel
 
 public sealed class ReservationRecord : BaseViewModel
 {
+    private string _guestName;
+    private string _phone;
+    private DateTime _reservationDate;
+    private TimeSpan _reservationTime;
+    private string _table;
+    private int _guests;
     private string _status;
+
     public ReservationRecord(string reservationId, string guestName, string phone, DateTime reservationDate, TimeSpan reservationTime, string table, int guests, string status)
     {
-        ReservationId = reservationId; GuestName = guestName; Phone = phone; ReservationDate = reservationDate; ReservationTime = reservationTime; Table = table; Guests = guests; _status = status;
+        ReservationId = reservationId;
+        _guestName = guestName;
+        _phone = phone;
+        _reservationDate = reservationDate;
+        _reservationTime = reservationTime;
+        _table = table;
+        _guests = guests;
+        _status = status;
     }
+
     public string ReservationId { get; }
-    public string GuestName { get; }
-    public string Phone { get; }
-    public DateTime ReservationDate { get; }
-    public TimeSpan ReservationTime { get; }
+    public string GuestName { get => _guestName; private set => SetProperty(ref _guestName, value); }
+    public string Phone { get => _phone; private set => SetProperty(ref _phone, value); }
+    public DateTime ReservationDate { get => _reservationDate; private set { if (SetProperty(ref _reservationDate, value)) OnPropertyChanged(nameof(DateText)); } }
+    public TimeSpan ReservationTime { get => _reservationTime; private set { if (SetProperty(ref _reservationTime, value)) OnPropertyChanged(nameof(TimeText)); } }
     public string DateText => ReservationDate.ToString("dd MMM yyyy");
     public string TimeText => DateTime.Today.Add(ReservationTime).ToString("hh:mm tt");
-    public string Table { get; }
-    public int Guests { get; }
+    public string Table { get => _table; private set => SetProperty(ref _table, value); }
+    public int Guests { get => _guests; private set { if (SetProperty(ref _guests, value)) OnPropertyChanged(nameof(GuestCountText)); } }
     public string GuestCountText => $"{Guests} guests";
     public string Status { get => _status; private set { if (SetProperty(ref _status, value)) OnPropertyChanged(nameof(StatusColor)); } }
     public string StatusColor => Status switch { "Confirmed" => "#17804A", "Pending" => "#B7791F", _ => "#B94B45" };
+
+    public void UpdateDetails(string guestName, string phone, DateTime date, TimeSpan time, string table, int guests)
+    {
+        GuestName = guestName;
+        Phone = phone;
+        ReservationDate = date;
+        ReservationTime = time;
+        Table = table;
+        Guests = guests;
+    }
+
     public void SetStatus(string status) => Status = status;
 }
 
