@@ -51,7 +51,7 @@
                                         <TapGestureRecognizer Tapped="TogglePasswordVisibility" />
                                     </Image.GestureRecognizers>
                                 </Image></Grid>
-                                
+                                <Label Text="Use 8+ characters with uppercase, lowercase, a number and a symbol." FontSize="11" TextColor="#64748B" />
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="5">
                                 <Label Text="Confirm password" FontSize="13" FontAttributes="Bold" TextColor="#1E3A8A" />
