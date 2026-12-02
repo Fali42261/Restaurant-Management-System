@@ -6,6 +6,7 @@ public sealed class LoginResponse
     public string RefreshToken { get; set; } = string.Empty;
     public int ExpiresIn { get; set; }
     public LoginUserResponse? User { get; set; }
+    public List<RestaurantManagement.UI.Models.RestaurantInfo> Restaurants { get; set; } = [];
 }
 
 public sealed class LoginUserResponse
