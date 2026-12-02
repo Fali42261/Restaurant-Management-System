@@ -93,7 +93,7 @@ public partial class DashboardPage : ContentPage
         var contentWidth = Math.Max(260, width - (compact ? 24 : 256));
         var columns = width < 650 ? 1 : width < 1050 ? 2 : 3;
         var cardWidth = Math.Max(220, (contentWidth - (columns - 1) * 12) / columns);
-        ApplyResponsiveCardWidths(this, cardWidth);
+        ApplyResponsiveCardWidths(cardWidth);
 
         SetPopupWidth("MenuItemPopup", width, 900);
         SetPopupWidth("BillPopup", width, 520);
@@ -103,26 +103,26 @@ public partial class DashboardPage : ContentPage
         SetPopupWidth("UserMenu", width, 300);
     }
 
-    private static void SetPopupWidth(string name, double viewportWidth, double maxWidth)
+    private void SetPopupWidth(string name, double viewportWidth, double maxWidth)
     {
         if (FindByName(name) is Border popup)
             popup.WidthRequest = Math.Max(260, Math.Min(maxWidth, viewportWidth - 24));
     }
 
-    private static void ApplyResponsiveCardWidths(Element root, double cardWidth)
+    private void ApplyResponsiveCardWidths(double cardWidth)
     {
-        if (root is FlexLayout flex)
+        foreach (var flexName in new[]
         {
+            "TableCardsFlex", "FloorManagedTablesFlex",
+            "SelfServiceMenuFlexOne", "SelfServiceMenuFlexTwo", "SelfServiceMenuFlexThree",
+            "SubscriptionPlansLayout"
+        })
+        {
+            if (FindByName(flexName) is not FlexLayout flex) continue;
             foreach (var child in flex.Children)
                 if (child is Border card && card.WidthRequest > 150)
                     card.WidthRequest = cardWidth;
         }
-
-        if (root is Layout layout)
-            foreach (var child in layout.Children)
-                ApplyResponsiveCardWidths(child, cardWidth);
-        else if (root is ContentView content && content.Content is Element contentChild)
-            ApplyResponsiveCardWidths(contentChild, cardWidth);
     }
 
     private static void ConfigureSummaryGrid(Grid grid, int columns)
