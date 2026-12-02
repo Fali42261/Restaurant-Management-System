@@ -4,6 +4,8 @@ public sealed class RestaurantInfo
 {
     public int RestaurantId { get; set; }
     public string Name { get; set; } = string.Empty;
+    // Auth stored procedure returns RestaurantName; map it to the UI Name property.
+    public string RestaurantName { get => Name; set => Name = value; }
     public string? MobileNumber { get; set; }
     public string? Address { get; set; }
     public string? OpeningTime { get; set; }
