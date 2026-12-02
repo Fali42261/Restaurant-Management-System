@@ -168,8 +168,12 @@
                                 </VerticalStackLayout>
                             </Border>
                         </Grid>
-                        <Label Text="Menu Items" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
-                        <CollectionView ItemsSource="{Binding SelfServiceProducts}" SelectionMode="None">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="Menu Items" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" VerticalOptions="Center"/>
+                            <Label Grid.Column="1" Text="{Binding FilteredPosProducts.Count, StringFormat='{0} items'}" FontSize="11" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" VerticalOptions="Center"/>
+                        </Grid>
+                        <Entry Placeholder="Search menu items..." Text="{Binding PosSearchText}" ClearButtonVisibility="WhileEditing"/>
+                        <CollectionView ItemsSource="{Binding FilteredPosProducts}" SelectionMode="None">
                             <CollectionView.ItemsLayout><GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="9" VerticalItemSpacing="9"/></CollectionView.ItemsLayout>
                             <CollectionView.ItemTemplate>
                                 <DataTemplate>
@@ -239,7 +243,7 @@
                                 </Picker>
                                 <Entry x:Name="PosCashReceivedEntry" Placeholder="Cash received (₹)" Keyboard="Numeric" TextChanged="PosTotalsChanged"/>
                                 <Button Text="Complete Payment &amp; Create Invoice" Clicked="PosCheckoutClicked" BackgroundColor="#2563EB" TextColor="White" FontAttributes="Bold" HeightRequest="48"/>
-                                <Label Text="Razorpay API foundation is added. Online checkout remains disabled until the API URL is configured and the app is connected." FontSize="10" TextColor="{AppThemeBinding Light=#8A5A12, Dark=#F5C46B}"/>
+                                <Label Text="Demo mode only: checkout creates a sample invoice in the current screen session. No real payment is collected and no API/database record is created." FontSize="10" TextColor="{AppThemeBinding Light=#8A5A12, Dark=#F5C46B}"/>
                             </VerticalStackLayout>
                         </Border>
                     </VerticalStackLayout>
