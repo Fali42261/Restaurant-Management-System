@@ -877,7 +877,7 @@
 
 
                     <VerticalStackLayout x:Name="TableDashboard" IsVisible="{Binding IsTablesSection}" Spacing="13">
-                        <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                             <Label Text="{Binding SectionTitle}" FontSize="21" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}" />
                             <Button Grid.Column="1" Text="↻ Refresh" Clicked="RefreshFloorTablesClicked" BackgroundColor="#E8EEFF" TextColor="#1E40AF" FontSize="12" Padding="10,6" Margin="0,0,6,0" />
 
