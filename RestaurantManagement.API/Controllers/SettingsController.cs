@@ -44,15 +44,25 @@ public sealed class SettingsController(SqlDataAccess db) : ApiControllerBase(db)
         var rows = await Db.QueryAsync(
             """
             SELECT TOP (1)
-                s.SubscriptionId, s.UserId, s.RestaurantId, s.PlanCode,
-                p.Name AS PlanName, s.BillingCycle, s.Amount,
-                s.StartsAt, s.ExpiresAt, s.Status, s.CreatedAt
-            FROM dbo.Subscriptions s
-            LEFT JOIN dbo.SubscriptionPlans p ON p.PlanCode = s.PlanCode
-            WHERE s.RestaurantId = @RestaurantId AND s.UserId = @UserId
-            ORDER BY s.CreatedAt DESC, s.SubscriptionId DESC
+                s.SubscriptionId,
+                s.RestaurantId,
+                sp.PlanCode,
+                sp.PlanName,
+                sp.Description AS PlanDescription,
+                s.BillingCycle,
+                s.Amount,
+                s.StartsDate,
+                s.EndDate,
+                s.Status,
+                s.CreatedDate
+            FROM dbo.Subscriptions AS s
+            INNER JOIN dbo.SubscriptionPlans AS sp
+                ON sp.SubscriptionPlanId = s.SubscriptionPlanId
+            WHERE s.RestaurantId = @RestaurantId
+              AND s.IsDeleted = 0
+            ORDER BY s.CreatedDate DESC, s.SubscriptionId DESC
             """,
-            P("@RestaurantId", CurrentRestaurantId), P("@UserId", CurrentUserId));
+            P("@RestaurantId", CurrentRestaurantId));
 
         return Success(rows.FirstOrDefault());
     }
@@ -62,48 +72,28 @@ public sealed class SettingsController(SqlDataAccess db) : ApiControllerBase(db)
     [AllowAnonymous]
     public async Task<IActionResult> Plans()
     {
-        // Keep the plan catalogue available on databases where the optional
-        // subscription seed script has not yet been applied.
-        await Db.ExecuteAsync(
-            """
-            IF OBJECT_ID(N'dbo.SubscriptionPlans', N'U') IS NULL
-                THROW 51010, 'SubscriptionPlans table is missing. Run the database installer first.', 1;
-
-            IF NOT EXISTS (SELECT 1 FROM dbo.SubscriptionPlans WHERE PlanCode = N'BASIC')
-                INSERT dbo.SubscriptionPlans
-                    (PlanId, PlanCode, Name, MonthlyPrice, QuarterlyPrice, YearlyPrice, FeaturesJson, SortOrder, IsActive)
-                VALUES
-                    (NEWID(), N'BASIC', N'Basic', 499, 1299, 4999,
-                     N'["POS Billing","Orders","Tables","Basic Reports"]', 1, 1);
-
-            IF NOT EXISTS (SELECT 1 FROM dbo.SubscriptionPlans WHERE PlanCode = N'PRO')
-                INSERT dbo.SubscriptionPlans
-                    (PlanId, PlanCode, Name, MonthlyPrice, QuarterlyPrice, YearlyPrice, FeaturesJson, SortOrder, IsActive)
-                VALUES
-                    (NEWID(), N'PRO', N'Professional', 999, 2699, 9999,
-                     N'["Everything in Basic","Inventory","Reservations","KOT","Advanced Reports"]', 2, 1);
-
-            IF NOT EXISTS (SELECT 1 FROM dbo.SubscriptionPlans WHERE PlanCode = N'BUSINESS')
-                INSERT dbo.SubscriptionPlans
-                    (PlanId, PlanCode, Name, MonthlyPrice, QuarterlyPrice, YearlyPrice, FeaturesJson, SortOrder, IsActive)
-                VALUES
-                    (NEWID(), N'BUSINESS', N'Business', 1999, 5399, 19999,
-                     N'["Everything in Professional","Staff Management","Priority Support"]', 3, 1);
-            """);
-
         var plans = await Db.QueryAsync(
             """
-            SELECT PlanId, PlanCode, Name, MonthlyPrice, QuarterlyPrice, YearlyPrice, FeaturesJson
+            SELECT
+                SubscriptionPlanId,
+                PlanCode,
+                PlanName,
+                Description,
+                MonthlyPrice,
+                QuarterlyPrice,
+                YearlyPrice,
+                TrialDays,
+                FeaturesJson
             FROM dbo.SubscriptionPlans
-            WHERE IsActive = 1
-            ORDER BY SortOrder, Name
+            WHERE IsActive = 1 AND IsDeleted = 0
+            ORDER BY SortOrder, PlanName
             """);
 
         return Success(plans, "Subscription plans loaded successfully.");
     }
 
-    // Payment is not integrated yet. The owner explicitly selects a plan, so this
-    // endpoint activates it immediately and retains the selected user/restaurant.
+    // Payment gateway integration is a separate phase. This endpoint records an
+    // owner-selected plan against the selected restaurant and writes audit rows.
     [HttpPost("settings/subscriptions/request"), Authorize(Roles = "Owner")]
     [HttpPost("subscriptions/request"), Authorize(Roles = "Owner")]
     public async Task<IActionResult> RequestSubscription([FromBody] SubscriptionRequest request)
@@ -117,11 +107,19 @@ public sealed class SettingsController(SqlDataAccess db) : ApiControllerBase(db)
             return BadRequest(new { success = false, message = "Select a subscription plan." });
         if (cycle is not ("Monthly" or "Quarterly" or "Yearly"))
             return BadRequest(new { success = false, message = "Billing cycle must be Monthly, Quarterly or Yearly." });
+        if (planCode == "FREE")
+            return BadRequest(new { success = false, message = "The free trial is assigned automatically when the owner account is created." });
 
         var plans = await Db.QueryAsync(
-            "SELECT TOP (1) PlanCode,MonthlyPrice,QuarterlyPrice,YearlyPrice " +
-            "FROM dbo.SubscriptionPlans WHERE PlanCode=@Code AND IsActive=1",
-            P("@Code", planCode));
+            """
+            SELECT TOP (1)
+                SubscriptionPlanId, PlanCode, PlanName,
+                MonthlyPrice, QuarterlyPrice, YearlyPrice
+            FROM dbo.SubscriptionPlans
+            WHERE PlanCode = @PlanCode AND IsActive = 1 AND IsDeleted = 0
+            """,
+            P("@PlanCode", planCode));
+
         if (plans.Count == 0)
             return BadRequest(new { success = false, message = "Selected subscription plan is not available." });
 
@@ -130,58 +128,118 @@ public sealed class SettingsController(SqlDataAccess db) : ApiControllerBase(db)
             ? plan["MonthlyPrice"]
             : cycle == "Quarterly" ? plan["QuarterlyPrice"] : plan["YearlyPrice"]);
         var months = cycle == "Monthly" ? 1 : cycle == "Quarterly" ? 3 : 12;
-        var subscriptionId = Guid.NewGuid();
 
-        await Db.ExecuteAsync(
+        var created = await Db.QueryAsync(
             """
             SET XACT_ABORT ON;
             BEGIN TRY
                 BEGIN TRANSACTION;
 
-                UPDATE dbo.Subscriptions
-                SET Status = 'Expired'
-                WHERE RestaurantId = @RestaurantId
-                  AND Status IN ('Active', 'Trial');
+                DECLARE @Changed TABLE
+                (
+                    SubscriptionId INT NOT NULL,
+                    SubscriptionPlanId INT NOT NULL,
+                    Status NVARCHAR(30) NOT NULL,
+                    EndDate DATETIME2(0) NOT NULL
+                );
 
                 UPDATE dbo.Subscriptions
-                SET Status = 'Cancelled'
+                SET Status = N'Expired',
+                    UpdatedBy = @UserId,
+                    UpdatedDate = SYSUTCDATETIME()
+                OUTPUT
+                    inserted.SubscriptionId,
+                    inserted.SubscriptionPlanId,
+                    deleted.Status,
+                    deleted.EndDate
+                INTO @Changed(SubscriptionId, SubscriptionPlanId, Status, EndDate)
                 WHERE RestaurantId = @RestaurantId
-                  AND Status = 'PendingPayment';
+                  AND IsDeleted = 0
+                  AND Status IN (N'Active', N'Trial');
+
+                INSERT dbo.SubscriptionAudit
+                (
+                    SubscriptionId, RestaurantId, ActionType,
+                    OldValuesJson, NewValuesJson, ActionDate,
+                    CreatedBy, CreatedDate, IsDeleted
+                )
+                SELECT
+                    c.SubscriptionId,
+                    @RestaurantId,
+                    N'Replaced',
+                    (SELECT c.SubscriptionPlanId AS subscriptionPlanId,
+                            c.Status AS status, c.EndDate AS endDate
+                     FOR JSON PATH, WITHOUT_ARRAY_WRAPPER),
+                    (SELECT N'Expired' AS status FOR JSON PATH, WITHOUT_ARRAY_WRAPPER),
+                    SYSUTCDATETIME(), @UserId, SYSUTCDATETIME(), 0
+                FROM @Changed AS c;
+
+                DECLARE @NewSubscription TABLE (SubscriptionId INT NOT NULL);
 
                 INSERT dbo.Subscriptions
-                    (SubscriptionId, UserId, RestaurantId, PlanCode, BillingCycle, Amount,
-                     StartsAt, ExpiresAt, Status, CreatedAt)
+                (
+                    RestaurantId, SubscriptionPlanId, StartsDate, EndDate,
+                    Status, BillingCycle, Amount, AutoRenew,
+                    CreatedBy, CreatedDate, IsDeleted
+                )
+                OUTPUT inserted.SubscriptionId INTO @NewSubscription(SubscriptionId)
                 VALUES
-                    (@SubscriptionId, @UserId, @RestaurantId, @PlanCode, @BillingCycle, @Amount,
-                     SYSUTCDATETIME(), DATEADD(MONTH, @Months, SYSUTCDATETIME()),
-                     'Active', SYSUTCDATETIME());
+                (
+                    @RestaurantId, @SubscriptionPlanId, SYSUTCDATETIME(),
+                    DATEADD(MONTH, @Months, SYSUTCDATETIME()),
+                    N'Active', @BillingCycle, @Amount, 0,
+                    @UserId, SYSUTCDATETIME(), 0
+                );
+
+                DECLARE @SubscriptionId INT = (SELECT TOP (1) SubscriptionId FROM @NewSubscription);
+
+                INSERT dbo.SubscriptionAudit
+                (
+                    SubscriptionId, RestaurantId, ActionType,
+                    OldValuesJson, NewValuesJson, ActionDate,
+                    CreatedBy, CreatedDate, IsDeleted
+                )
+                VALUES
+                (
+                    @SubscriptionId, @RestaurantId, N'Activated', NULL,
+                    (SELECT @SubscriptionPlanId AS subscriptionPlanId,
+                            @PlanCode AS planCode, @BillingCycle AS billingCycle,
+                            @Amount AS amount, N'Active' AS status
+                     FOR JSON PATH, WITHOUT_ARRAY_WRAPPER),
+                    SYSUTCDATETIME(), @UserId, SYSUTCDATETIME(), 0
+                );
 
                 COMMIT TRANSACTION;
+
+                SELECT @SubscriptionId AS SubscriptionId;
             END TRY
             BEGIN CATCH
                 IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
                 THROW;
             END CATCH;
             """,
-            P("@SubscriptionId", subscriptionId),
-            P("@UserId", CurrentUserId),
             P("@RestaurantId", CurrentRestaurantId),
+            P("@UserId", CurrentUserId),
+            P("@SubscriptionPlanId", plan["SubscriptionPlanId"]),
             P("@PlanCode", plan["PlanCode"]),
             P("@BillingCycle", cycle),
             P("@Amount", amount),
             P("@Months", months));
 
+        var subscriptionId = Convert.ToInt32(created[0]["SubscriptionId"]);
         return CreatedResult(new
         {
             subscriptionId,
             userId = CurrentUserId,
             restaurantId = CurrentRestaurantId,
             planCode = plan["PlanCode"],
+            planName = plan["PlanName"],
             billingCycle = cycle,
             amount,
             status = "Active"
         }, "Subscription activated and saved successfully.");
     }
+
 }
 
 public sealed record SettingValue(string Value);
