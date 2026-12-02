@@ -82,6 +82,23 @@ BEGIN
             RETURN;
         END;
 
+        -- Restaurant names are unique across all active (non-deleted) restaurants.
+        -- Registration is infrequent, so take a short table lock to prevent two
+        -- concurrent registrations from passing this check at the same time.
+        IF EXISTS
+        (
+            SELECT 1
+            FROM dbo.Restaurants WITH (TABLOCKX, HOLDLOCK)
+            WHERE IsDeleted = 0
+              AND LOWER(LTRIM(RTRIM(RestaurantName))) = LOWER(@RestaurantName)
+        )
+        BEGIN
+            ROLLBACK TRANSACTION;
+            SELECT CAST(0 AS BIT) AS Success,
+                   N'This restaurant name is already registered. Please use a different name.' AS Message;
+            RETURN;
+        END;
+
         SELECT @OwnerRoleId = RoleId
         FROM dbo.Roles
         WHERE RoleName = N'Owner' AND IsDeleted = 0;
