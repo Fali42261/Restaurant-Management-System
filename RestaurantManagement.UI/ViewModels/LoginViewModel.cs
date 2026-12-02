@@ -57,16 +57,19 @@ public sealed class LoginViewModel : BaseViewModel
             IsBusy = true;
             var request = new LoginRequest(EmailOrMobile.Trim(), Password);
             var user = await _authService.SignInAsync(request);
-            var restaurants = await _authService.GetRestaurantsAsync(user.Id);
-            if (restaurants.Count == 0)
+            var restaurants = RestaurantSession.Restaurants;
+            var selected = restaurants.FirstOrDefault();
+
+            if (user.Id <= 0 || selected is null || selected.RestaurantId <= 0 ||
+                string.IsNullOrWhiteSpace(selected.Name))
             {
-                ToastService.Error("Login was accepted, but no active restaurant was returned by the API. Dashboard was not opened. Please verify the owner restaurant membership.");
+                RestaurantSession.Clear();
+                ToastService.Error("Login response is incomplete: no active restaurant was returned. Dashboard was not opened.");
                 return;
             }
 
-            // API response ordering is authoritative: the first restaurant is selected by default.
-            var selected = restaurants[0];
-            await _authService.SelectRestaurantAsync(selected);
+            // Dashboard opens only after the API returned valid tokens, user details,
+            // and an active restaurant in the same successful login response.
             RestaurantSession.Set(user, restaurants, selected);
             await Shell.Current.GoToAsync(nameof(DashboardPage));
         }
