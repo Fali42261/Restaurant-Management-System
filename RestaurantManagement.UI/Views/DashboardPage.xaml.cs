@@ -141,8 +141,6 @@ public partial class DashboardPage : ContentPage
                 UpdateNavigationSelection(vm.SelectedSection);
                 if (vm.SelectedSection.Equals("Orders", StringComparison.OrdinalIgnoreCase))
                     _ = LoadOrdersAsync(vm);
-                else if (vm.SelectedSection.Equals("POS Billing", StringComparison.OrdinalIgnoreCase))
-                    _ = LoadProductsAsync(vm);
                 else if (vm.SelectedSection.Equals("Store / Godown", StringComparison.OrdinalIgnoreCase))
                     _ = StoreGodownModule.LoadAsync();
                 else if (vm.SelectedSection.Equals("Subscription", StringComparison.OrdinalIgnoreCase))
@@ -191,7 +189,6 @@ public partial class DashboardPage : ContentPage
             _productIds.Clear();
             _orderIds.Clear();
             _tables.Clear();
-            _ = LoadProductsAsync(refreshed);
             _ = LoadOrdersAsync(refreshed);
             UpdateNavigationSelection(refreshed.SelectedSection);
         }
