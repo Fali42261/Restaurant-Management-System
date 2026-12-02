@@ -10,7 +10,7 @@ public sealed class LoginResponse
 
 public sealed class LoginUserResponse
 {
-    public Guid UserId { get; set; }
+    public int UserId { get; set; }
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string? MobileNumber { get; set; }
@@ -19,7 +19,9 @@ public sealed class LoginUserResponse
 
 public sealed class OwnerRegistrationResponse
 {
-    public Guid UserId { get; set; }
+    public int UserId { get; set; }
+    public int RestaurantId { get; set; }
+    public int SubscriptionId { get; set; }
     public string Role { get; set; } = string.Empty;
 }
 
