@@ -42,7 +42,7 @@ public sealed class DashboardViewModel : BaseViewModel
         ["KOT"] = "Kitchen order ticket queue.",
         ["Reservations"] = "Manage bookings, guest details and reservation status.",
         ["Sales / Bills"] = "Sales transactions and customer bills.",
-        ["Store / Godown"] = "Store, godown and stock management.",
+        ["Store / Godown"] = "Manage stock items, stock IN/OUT and inventory movement.",
         ["Reports"] = "Review daily sales and operational reports.",
         ["Floors and Tables"] = "Manage restaurant floors and table setup.",
         ["Menu Management"] = "Manage restaurant menu items and categories.",
@@ -461,7 +461,7 @@ public sealed class DashboardViewModel : BaseViewModel
         "KOT" => "KOT (Kitchen)",
         "Reservations" => "Reservation",
         "Sales / Bills" => "Sale/Billing",
-        "Store / Godown" => "Store/Godown",
+        "Store / Godown" => "Stock & Inventory",
         "Floors and Tables" => "Floor & Tables",
         _ => SelectedSection
     };
