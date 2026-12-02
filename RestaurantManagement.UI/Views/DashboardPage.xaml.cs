@@ -33,7 +33,6 @@ public partial class DashboardPage : ContentPage
             ConfigureResponsiveLayout(Width);
             vm.RefreshTableTimers();
             _ = LoadProductsAsync(vm);
-            _ = LoadFloorTablesAsync(vm);
             _ = LoadOrdersAsync(vm);
             _ = LoadBillsAsync(vm);
             // Subscription endpoints are intentionally called only when the user
@@ -173,7 +172,6 @@ public partial class DashboardPage : ContentPage
             _billIds.Clear();
             _tables.Clear();
             _ = LoadProductsAsync(refreshed);
-            _ = LoadFloorTablesAsync(refreshed);
             _ = LoadOrdersAsync(refreshed);
             _ = LoadBillsAsync(refreshed);
             UpdateNavigationSelection(refreshed.SelectedSection);
@@ -191,23 +189,14 @@ public partial class DashboardPage : ContentPage
         }
     }
 
-    private async void TableActionClicked(object sender, EventArgs e)
+    private void TableActionClicked(object sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: TableRecord table } ||
             BindingContext is not DashboardViewModel vm)
             return;
 
         var nextStatus = vm.GetNextTableStatus(table);
-        try
-        {
-            await new AuthService().UpdateTableStatusAsync(table.Id, nextStatus);
-            vm.SetTableStatus(table, nextStatus);
-        }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Table status not updated",
-                $"The API could not save the new table status. {ex.Message}", "OK");
-        }
+        vm.SetTableStatus(table, nextStatus);
     }
 
     private async void AddOrderClicked(object sender, EventArgs e)
@@ -569,49 +558,18 @@ public partial class DashboardPage : ContentPage
         ((Border)FindByName("UserMenu")).IsVisible = false;
     }
 
-    private async Task LoadFloorTablesAsync(DashboardViewModel vm)
-    {
-        try
-        {
-            var service = new AuthService();
-            var floors = await service.GetFloorsAsync();
-            var tables = await service.GetTablesAsync();
-            vm.LoadFloorTableData(floors, tables);
-        }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Floor & Tables", $"Could not load floor and table data. {ex.Message}", "OK");
-        }
-    }
-
     private async void RefreshFloorTablesClicked(object sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
 
+        vm.RefreshTableTimers();
         if (sender is Button button)
         {
+            button.Text = "✓ Updated";
             button.IsEnabled = false;
-            button.Text = "Loading…";
-        }
-
-        try
-        {
-            var service = new AuthService();
-            var floors = await service.GetFloorsAsync();
-            var tables = await service.GetTablesAsync();
-            vm.LoadFloorTableData(floors, tables);
-        }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Floor & Tables", $"Could not refresh floor and table data. {ex.Message}", "OK");
-        }
-        finally
-        {
-            if (sender is Button refreshButton)
-            {
-                refreshButton.IsEnabled = true;
-                refreshButton.Text = "↻ Refresh";
-            }
+            await Task.Delay(500);
+            button.Text = "↻ Refresh";
+            button.IsEnabled = true;
         }
     }
 
@@ -642,15 +600,7 @@ public partial class DashboardPage : ContentPage
             return;
         }
 
-        try
-        {
-            await new AuthService().DeleteFloorAsync(floor.Id);
-            vm.DeleteFloor(floor);
-        }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Floor not deleted", ex.Message, "OK");
-        }
+        vm.DeleteFloor(floor);
     }
 
     private void AddTableClicked(object sender, EventArgs e)
@@ -685,15 +635,7 @@ public partial class DashboardPage : ContentPage
         if (sender is not Button { BindingContext: TableRecord table }) return;
         if (!await DisplayAlert("Delete table", $"Delete {table.Name}?", "Delete", "Cancel")) return;
 
-        try
-        {
-            await new AuthService().DeleteTableAsync(table.Id);
-            ((DashboardViewModel)BindingContext).DeleteTable(table);
-        }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Table not deleted", ex.Message, "OK");
-        }
+        ((DashboardViewModel)BindingContext).DeleteTable(table);
     }
 
     private void CancelManagementPopup(object sender, EventArgs e) => ManagementPopup.IsVisible = false;
@@ -701,79 +643,59 @@ public partial class DashboardPage : ContentPage
     private async void SaveManagementPopup(object sender, EventArgs e)
     {
         var vm = (DashboardViewModel)BindingContext;
-        var service = new AuthService();
 
-        try
+        if (_editingFloorMode)
         {
-            if (_editingFloorMode)
+            var name = FloorNameEntry.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(name))
             {
-                var name = FloorNameEntry.Text?.Trim();
-                if (string.IsNullOrWhiteSpace(name))
-                {
-                    await DisplayAlert("Required", "Enter a floor name.", "OK");
-                    return;
-                }
-
-                if (vm.Floors.Any(f => !ReferenceEquals(f, _editingFloor) &&
-                    f.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
-                {
-                    await DisplayAlert("Floor not saved", "A floor with this name already exists.", "OK");
-                    return;
-                }
-
-                if (_editingFloor is null)
-                {
-                    var floorId = await service.CreateFloorAsync(name);
-                    vm.AddFloor(floorId, name);
-                }
-                else
-                {
-                    await service.UpdateFloorAsync(_editingFloor.Id, name);
-                    vm.UpdateFloor(_editingFloor, name);
-                }
+                await DisplayAlert("Required", "Enter a floor name.", "OK");
+                return;
             }
+
+            if (vm.Floors.Any(f => !ReferenceEquals(f, _editingFloor) &&
+                f.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            {
+                await DisplayAlert("Floor not saved", "A floor with this name already exists.", "OK");
+                return;
+            }
+
+            if (_editingFloor is null)
+                vm.AddFloor(Guid.NewGuid(), name);
             else
+                vm.UpdateFloor(_editingFloor, name);
+        }
+        else
+        {
+            var name = TableNameEntry.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(name) || !int.TryParse(TableSeatsEntry.Text, out var seats) ||
+                seats < 1 || seats > 100 || TableFloorPicker.SelectedItem is not string floorName)
             {
-                var name = TableNameEntry.Text?.Trim();
-                if (string.IsNullOrWhiteSpace(name) || !int.TryParse(TableSeatsEntry.Text, out var seats) ||
-                    seats < 1 || seats > 100 || TableFloorPicker.SelectedItem is not string floorName)
-                {
-                    await DisplayAlert("Check details", "Enter a table name, seats between 1 and 100, and select a floor.", "OK");
-                    return;
-                }
-
-                var floor = vm.Floors.FirstOrDefault(f => f.Name.Equals(floorName, StringComparison.OrdinalIgnoreCase));
-                if (floor is null)
-                {
-                    await DisplayAlert("Floor required", "Select an active floor from the list.", "OK");
-                    return;
-                }
-
-                if (vm.Tables.Any(t => !ReferenceEquals(t, _editingTable) &&
-                    t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
-                {
-                    await DisplayAlert("Table not saved", "A table with this name already exists.", "OK");
-                    return;
-                }
-
-                if (_editingTable is null)
-                {
-                    var tableId = await service.CreateTableAsync(name, seats, floor.Id);
-                    vm.AddTable(tableId, name, seats, floor.Name);
-                }
-                else
-                {
-                    await service.UpdateTableAsync(_editingTable.Id, name, seats, floor.Id);
-                    vm.UpdateTable(_editingTable, name, seats, floor.Name);
-                }
+                await DisplayAlert("Check details", "Enter a table name, seats between 1 and 100, and select a floor.", "OK");
+                return;
             }
 
-            ManagementPopup.IsVisible = false;
+            var floor = vm.Floors.FirstOrDefault(f => f.Name.Equals(floorName, StringComparison.OrdinalIgnoreCase));
+            if (floor is null)
+            {
+                await DisplayAlert("Floor required", "Select an active floor from the list.", "OK");
+                return;
+            }
+
+            if (vm.Tables.Any(t => !ReferenceEquals(t, _editingTable) &&
+                t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            {
+                await DisplayAlert("Table not saved", "A table with this name already exists.", "OK");
+                return;
+            }
+
+            if (_editingTable is null)
+                vm.AddTable(Guid.NewGuid(), name, seats, floor.Name);
+            else
+                vm.UpdateTable(_editingTable, name, seats, floor.Name);
         }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Save failed", ex.Message, "OK");
-        }
+
+        ManagementPopup.IsVisible = false;
     }
 
     private async void AddReservationClicked(object sender, EventArgs e)
