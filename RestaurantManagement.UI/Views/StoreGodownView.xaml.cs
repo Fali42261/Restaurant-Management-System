@@ -12,9 +12,30 @@ public partial class StoreGodownView : ContentView
     public StoreGodownView()
     {
         InitializeComponent();
+        SizeChanged += (_, _) => ConfigureResponsiveLayout();
         BindingContext = this;
         SeedSampleInventory();
         RefreshSummary();
+    }
+
+    private void ConfigureResponsiveLayout()
+    {
+        if (Width <= 0 || Height <= 0) return;
+        var columns = Width < 420 ? 1 : Width < 720 ? 2 : 3;
+        StoreSummaryGrid.ColumnDefinitions.Clear();
+        StoreSummaryGrid.RowDefinitions.Clear();
+        for (var column = 0; column < columns; column++)
+            StoreSummaryGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        for (var i = 0; i < StoreSummaryGrid.Children.Count; i++)
+        {
+            Grid.SetColumn((BindableObject)StoreSummaryGrid.Children[i], i % columns);
+            Grid.SetRow((BindableObject)StoreSummaryGrid.Children[i], i / columns);
+        }
+        var rows = (int)Math.Ceiling(StoreSummaryGrid.Children.Count / (double)columns);
+        for (var row = 0; row < rows; row++)
+            StoreSummaryGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        ItemPopupCard.WidthRequest = Math.Max(220, Math.Min(520, Width - 24));
+        ItemPopupCard.MaximumHeightRequest = Math.Max(260, Height - 24);
     }
 
     public Task LoadAsync()
