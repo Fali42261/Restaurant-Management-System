@@ -199,10 +199,14 @@ public partial class DashboardPage : ContentPage
 
     private void AttachViewModel(DashboardViewModel vm)
     {
+        // StoreGodownView owns its own BindingContext for its inventory lists,
+        // so its visibility must be controlled by the parent dashboard explicitly.
+        StoreGodownModule.IsVisible = vm.IsStoreGodownSection;
         vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(DashboardViewModel.SelectedSection))
             {
+                StoreGodownModule.IsVisible = vm.IsStoreGodownSection;
                 UpdateNavigationSelection(vm.SelectedSection);
                 if (vm.SelectedSection.Equals("Orders", StringComparison.OrdinalIgnoreCase))
                     _ = LoadOrdersAsync(vm);
