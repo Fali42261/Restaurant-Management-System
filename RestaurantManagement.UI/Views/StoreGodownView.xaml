@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     x:Name="StoreRoot">
-    <Grid>
+    <Grid x:Name="StoreRootLayout">
     <ScrollView>
         <VerticalStackLayout Padding="0,4,0,24" Spacing="16">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
@@ -15,7 +15,7 @@
                 <Button Grid.Column="1" Text="↻ Refresh" Clicked="RefreshClicked" BackgroundColor="{AppThemeBinding Light=#E8EEFF, Dark=#23385F}" TextColor="{AppThemeBinding Light=#1E40AF, Dark=#C7D7FF}" Padding="13,8" VerticalOptions="Center" CornerRadius="9" />
             </Grid>
 
-            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="9">
+            <Grid x:Name="StoreSummaryGrid" ColumnDefinitions="*,*,*" ColumnSpacing="9">
                 <Border BackgroundColor="{AppThemeBinding Light=#EAF0FF, Dark=#1A2B4A}" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="12">
                     <VerticalStackLayout Spacing="4">
                         <Label Text="TOTAL ITEMS" FontSize="9" FontAttributes="Bold" TextColor="#2563EB" />
@@ -126,8 +126,8 @@
             <Label x:Name="StatusLabel" Text="Sample inventory preview • changes stay in this app session only; no API/database connection." FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
         </VerticalStackLayout>
     </ScrollView>
-    <Border x:Name="ItemPopup" IsVisible="False" BackgroundColor="#990B1220" Padding="18" ZIndex="10">
-        <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34466B}" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="18" VerticalOptions="Center" HorizontalOptions="Center" MaximumWidthRequest="520">
+    <Border x:Name="ItemPopup" IsVisible="False" BackgroundColor="#990B1220" Padding="12" ZIndex="10">
+        <Border x:Name="ItemPopupCard" BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34466B}" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="18" VerticalOptions="Center" HorizontalOptions="Center" MaximumWidthRequest="520" MaximumHeightRequest="640">
             <ScrollView>
                 <VerticalStackLayout Spacing="11">
                     <Label x:Name="PopupTitle" Text="Add Inventory Item" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
