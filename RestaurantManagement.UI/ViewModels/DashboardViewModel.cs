@@ -109,7 +109,17 @@ public sealed class DashboardViewModel : BaseViewModel
             new("INV-2003", "Priya Verma", "Takeaway", 540m, "Paid", DateTime.Now.AddDays(-1))
         };
         Bills.CollectionChanged += (_, _) => { NotifySalesSummary(); NotifyReportSummary(); };
-        SelfServiceProducts = new ObservableCollection<MenuProduct>();
+        SelfServiceProducts = new ObservableCollection<MenuProduct>
+        {
+            new("Paneer Tikka", "Starters", 240m, "Char-grilled paneer with house spices."),
+            new("Veg Hakka Noodles", "Chinese", 190m, "Stir-fried noodles with fresh vegetables."),
+            new("Chicken 65", "Starters", 260m, "Spicy fried chicken bites.", isVeg: false),
+            new("Veg Biryani", "Rice & Biryani", 220m, "Aromatic basmati rice with vegetables."),
+            new("Chicken Biryani", "Rice & Biryani", 280m, "Dum-style chicken biryani.", isVeg: false),
+            new("Dal Tadka", "Main Course", 160m, "Yellow lentils tempered with spices."),
+            new("Butter Naan", "Breads", 45m, "Soft tandoor-baked naan."),
+            new("Gulab Jamun", "Desserts", 80m, "Two pieces served warm.")
+        };
         MenuManagementProducts = new ObservableCollection<MenuProduct>();
         FilteredMenuProducts = new ObservableCollection<MenuProduct>();
         MenuCategories = new ObservableCollection<string> { "All categories" };
@@ -118,7 +128,7 @@ public sealed class DashboardViewModel : BaseViewModel
         {
             new("Paneer Butter Masala", "Main Course", 280m, "Creamy tomato gravy with paneer."),
             new("Veg Biryani", "Rice & Biryani", 220m, "Aromatic basmati rice and vegetables."),
-            new("Chicken Biryani", "Rice & Biryani", 280m, "Classic dum-style chicken biryani."),
+            new("Chicken Biryani", "Rice & Biryani", 280m, "Classic dum-style chicken biryani.", isVeg: false),
             new("Masala Dosa", "South Indian", 120m, "Crispy dosa with potato masala."),
             new("Dal Tadka", "Main Course", 160m, "Yellow lentils tempered with spices."),
             new("Butter Naan", "Breads", 45m, "Soft tandoor-baked naan."),
@@ -955,14 +965,16 @@ public sealed class FloorRecord : BaseViewModel
 
 public sealed class MenuProduct
 {
-    public MenuProduct(string name, string category, decimal price, string description, bool isAvailable = true)
-    { Name = name; Category = category; Price = price; Description = description; IsAvailable = isAvailable; }
+    public MenuProduct(string name, string category, decimal price, string description, bool isAvailable = true, bool isVeg = true)
+    { Name = name; Category = category; Price = price; Description = description; IsAvailable = isAvailable; IsVeg = isVeg; }
     public string Name { get; }
     public string Category { get; }
     public decimal Price { get; }
     public string PriceText => $"₹{Price:N2}";
     public string Description { get; }
     public bool IsAvailable { get; }
+    public bool IsVeg { get; }
+    public string FoodTypeDotColor => IsVeg ? "#16A34A" : "#DC2626";
     public string AvailabilityText => IsAvailable ? "Available" : "Unavailable";
 }
 
