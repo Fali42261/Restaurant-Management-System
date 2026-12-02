@@ -10,6 +10,7 @@ namespace RestaurantManagement.UI.Views;
 public partial class DashboardPage : ContentPage
 {
     private double _lastWidth = -1;
+    private double _lastHeight = -1;
     private bool _changingRestaurant;
     private readonly ApiClient _apiClient = new();
     private string _selectedBillingCycle = "Monthly";
@@ -46,45 +47,82 @@ public partial class DashboardPage : ContentPage
     protected override void OnSizeAllocated(double width, double height)
     {
         base.OnSizeAllocated(width, height);
-        if (width <= 0 || Math.Abs(width - _lastWidth) < 1) return;
+        if (width <= 0 || height <= 0) return;
+        if (Math.Abs(width - _lastWidth) < 1 && Math.Abs(height - _lastHeight) < 1) return;
         _lastWidth = width;
+        _lastHeight = height;
         ConfigureResponsiveLayout(width);
     }
 
     private void ConfigureResponsiveLayout(double width)
     {
-        var compact = width < 850;
+        var compact = width < 900;
+        var narrow = width < 520;
         ((Grid)FindByName("Sidebar")).IsVisible = !compact;
         ((ScrollView)FindByName("MobileNavigation")).IsVisible = compact;
-        ((Grid)FindByName("RootLayout")).ColumnDefinitions[0].Width = compact ? new GridLength(0) : new GridLength(190);
-        ((Label)FindByName("WelcomeLabel")).IsVisible = width >= 850;
+        ((Grid)FindByName("RootLayout")).ColumnDefinitions[0].Width = compact ? new GridLength(0) : new GridLength(216);
+        ((Label)FindByName("WelcomeLabel")).IsVisible = width >= 900;
         ((Border)FindByName("UserMenu")).IsVisible = false;
 
-        ((Grid)FindByName("StatsGrid")).ColumnDefinitions.Clear();
-        var statsColumns = width < 650 ? 2 : 4;
+        ((Label)FindByName("ProfileName")).IsVisible = !narrow;
+        ((Label)FindByName("ProfileRole")).IsVisible = !narrow;
+        ((Border)FindByName("ProfilePanel")).Padding = narrow ? new Thickness(4, 3) : new Thickness(6, 4);
+        ((Picker)FindByName("RestaurantPicker")).WidthRequest = narrow ? 112 : width < 900 ? 150 : 190;
+        ((VerticalStackLayout)FindByName("MainContentStack")).Padding =
+            narrow ? new Thickness(10) : compact ? new Thickness(12) : new Thickness(20);
+
+        var statsGrid = (Grid)FindByName("StatsGrid");
+        statsGrid.ColumnDefinitions.Clear();
+        statsGrid.RowDefinitions.Clear();
+        var statsColumns = width < 390 ? 1 : width < 650 ? 2 : 4;
         for (var i = 0; i < statsColumns; i++)
-            ((Grid)FindByName("StatsGrid")).ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-        for (var i = 0; i < ((Grid)FindByName("StatsGrid")).Children.Count; i++)
+            statsGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        for (var i = 0; i < statsGrid.Children.Count; i++)
         {
-            Grid.SetColumn((BindableObject)((Grid)FindByName("StatsGrid")).Children[i], i % statsColumns);
-            Grid.SetRow((BindableObject)((Grid)FindByName("StatsGrid")).Children[i], i / statsColumns);
+            Grid.SetColumn((BindableObject)statsGrid.Children[i], i % statsColumns);
+            Grid.SetRow((BindableObject)statsGrid.Children[i], i / statsColumns);
         }
+        for (var row = 0; row < (int)Math.Ceiling(statsGrid.Children.Count / (double)statsColumns); row++)
+            statsGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
 
-        ConfigureResponsiveGrid(((Grid)FindByName("AnalyticsGrid")), width < 720, 1.2);
-        ConfigureSummaryGrid((Grid)FindByName("TableStatusGrid"), width < 650 ? 2 : 4);
-        ConfigureSummaryGrid((Grid)FindByName("FloorSummaryGrid"), width < 650 ? 2 : 3);
-        ConfigureResponsiveGrid(((Grid)FindByName("BottomGrid")), width < 720, 1.25);
+        ConfigureResponsiveGrid((Grid)FindByName("AnalyticsGrid"), width < 760, 1.2);
+        ConfigureSummaryGrid((Grid)FindByName("TableStatusGrid"), width < 390 ? 1 : width < 650 ? 2 : 4);
+        ConfigureSummaryGrid((Grid)FindByName("FloorSummaryGrid"), width < 390 ? 1 : width < 650 ? 2 : 3);
+        ConfigureResponsiveGrid((Grid)FindByName("BottomGrid"), width < 760, 1.25);
 
-        var contentWidth = width < 850 ? width - 48 : width - 238;
-        var cardWidth = width < 650 ? Math.Max(220, contentWidth) :
-            width < 1050 ? Math.Max(220, (contentWidth - 16) / 2) :
-            Math.Max(220, (contentWidth - 32) / 3);
-        foreach (var flexName in new[] { "TableCardsFlex", "FloorManagedTablesFlex" })
+        var contentWidth = Math.Max(260, width - (compact ? 24 : 256));
+        var columns = width < 650 ? 1 : width < 1050 ? 2 : 3;
+        var cardWidth = Math.Max(220, (contentWidth - (columns - 1) * 12) / columns);
+        ApplyResponsiveCardWidths(this, cardWidth);
+
+        SetPopupWidth("MenuItemPopup", width, 900);
+        SetPopupWidth("BillPopup", width, 520);
+        SetPopupWidth("ReservationPopup", width, 520);
+        SetPopupWidth("ManagementPopup", width, 360);
+        SetPopupWidth("NotificationPopup", width, 320);
+        SetPopupWidth("UserMenu", width, 300);
+    }
+
+    private static void SetPopupWidth(string name, double viewportWidth, double maxWidth)
+    {
+        if (FindByName(name) is Border popup)
+            popup.WidthRequest = Math.Max(260, Math.Min(maxWidth, viewportWidth - 24));
+    }
+
+    private static void ApplyResponsiveCardWidths(Element root, double cardWidth)
+    {
+        if (root is FlexLayout flex)
         {
-            if (FindByName(flexName) is not FlexLayout flex) continue;
             foreach (var child in flex.Children)
-                if (child is Border card) card.WidthRequest = cardWidth;
+                if (child is Border card && card.WidthRequest > 150)
+                    card.WidthRequest = cardWidth;
         }
+
+        if (root is Layout layout)
+            foreach (var child in layout.Children)
+                ApplyResponsiveCardWidths(child, cardWidth);
+        else if (root is ContentView content && content.Content is Element contentChild)
+            ApplyResponsiveCardWidths(contentChild, cardWidth);
     }
 
     private static void ConfigureSummaryGrid(Grid grid, int columns)
