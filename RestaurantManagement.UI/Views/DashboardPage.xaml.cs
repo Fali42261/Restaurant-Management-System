@@ -71,14 +71,38 @@ public partial class DashboardPage : ContentPage
         }
 
         ConfigureResponsiveGrid(((Grid)FindByName("AnalyticsGrid")), width < 720, 1.2);
+        ConfigureSummaryGrid((Grid)FindByName("TableStatusGrid"), width < 650 ? 2 : 4);
+        ConfigureSummaryGrid((Grid)FindByName("FloorSummaryGrid"), width < 650 ? 2 : 3);
         ConfigureResponsiveGrid(((Grid)FindByName("BottomGrid")), width < 720, 1.25);
 
         var contentWidth = width < 850 ? width - 48 : width - 238;
         var cardWidth = width < 650 ? Math.Max(220, contentWidth) :
             width < 1050 ? Math.Max(220, (contentWidth - 16) / 2) :
             Math.Max(220, (contentWidth - 32) / 3);
-        foreach (var child in ((FlexLayout)FindByName("TableCardsFlex")).Children)
-            if (child is Border card) card.WidthRequest = cardWidth;
+        foreach (var flexName in new[] { "TableCardsFlex", "FloorManagedTablesFlex" })
+        {
+            if (FindByName(flexName) is not FlexLayout flex) continue;
+            foreach (var child in flex.Children)
+                if (child is Border card) card.WidthRequest = cardWidth;
+        }
+    }
+
+    private static void ConfigureSummaryGrid(Grid grid, int columns)
+    {
+        grid.ColumnDefinitions.Clear();
+        grid.RowDefinitions.Clear();
+        for (var column = 0; column < columns; column++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+
+        for (var i = 0; i < grid.Children.Count; i++)
+        {
+            Grid.SetColumn((BindableObject)grid.Children[i], i % columns);
+            Grid.SetRow((BindableObject)grid.Children[i], i / columns);
+        }
+
+        var rows = (int)Math.Ceiling(grid.Children.Count / (double)columns);
+        for (var row = 0; row < rows; row++)
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
     }
 
     private static void ConfigureResponsiveGrid(Grid grid, bool stacked, double weight)
@@ -125,6 +149,7 @@ public partial class DashboardPage : ContentPage
                     _ = LoadSubscriptionDataAsync();
                 ((Border)FindByName("UserMenu")).IsVisible = false;
                 ((Border)FindByName("NotificationPopup")).IsVisible = false;
+                ConfigureResponsiveLayout(Width);
             }
         };
     }
