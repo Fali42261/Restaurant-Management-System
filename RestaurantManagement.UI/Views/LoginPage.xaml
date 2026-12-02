@@ -66,9 +66,9 @@
                         </VerticalStackLayout>
 
                         <HorizontalStackLayout HorizontalOptions="End">
-                            <Label Text="Change password" TextColor="#2563EB" FontSize="13" FontAttributes="Bold">
+                            <Label Text="Forgot password?" TextColor="#2563EB" FontSize="13" FontAttributes="Bold">
                                 <Label.GestureRecognizers>
-                                    <TapGestureRecognizer Command="{Binding GoToChangePasswordCommand}" />
+                                    <TapGestureRecognizer Command="{Binding GoToResetPasswordCommand}" />
                                 </Label.GestureRecognizers>
                             </Label>
                         </HorizontalStackLayout>
