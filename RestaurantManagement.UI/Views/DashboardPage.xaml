@@ -188,7 +188,8 @@
                                         </Border>
                                     </DataTemplate>
                                 </BindableLayout.ItemTemplate>
-                 
+                            </FlexLayout>
+                            
                             <Border x:Name="TableOrderPanel" Grid.Column="1" IsVisible="{Binding IsTableOrderPanelVisible}" WidthRequest="380" Margin="10,0,0,10"
                                     BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34465B}"
                                     StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="14">
@@ -247,7 +248,7 @@
                                     <Label Text="Order will be saved and forwarded to the kitchen KOT queue." FontSize="10" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
                                 </VerticalStackLayout>
                             </Border>
-                        </Grid>           </FlexLayout>
+                        </Grid>
                     </VerticalStackLayout>
                     <VerticalStackLayout IsVisible="{Binding IsPosBillingSection}" Spacing="14">
                         <VerticalStackLayout Spacing="3">
