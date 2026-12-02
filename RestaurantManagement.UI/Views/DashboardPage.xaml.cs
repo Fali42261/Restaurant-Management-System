@@ -19,6 +19,7 @@ public partial class DashboardPage : ContentPage
     private readonly Dictionary<string, Guid> _billIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<TableDto> _tables = [];
     private readonly IDispatcherTimer _tableTimer;
+    private ReservationRecord? _editingReservation;
 
     public DashboardPage()
     {
@@ -697,25 +698,67 @@ public partial class DashboardPage : ContentPage
         ManagementPopup.IsVisible = false;
     }
 
-    private async void AddReservationClicked(object sender, EventArgs e)
+    private void OpenReservationPopup(object sender, EventArgs e)
+    {
+        _editingReservation = null;
+        ReservationPopupTitle.Text = "Add Reservation";
+        ReservationSaveButton.Text = "Save Booking";
+        ReservationGuestEntry.Text = "";
+        ReservationPhoneEntry.Text = "";
+        ReservationTableEntry.Text = "";
+        ReservationGuestsEntry.Text = "";
+        ReservationDatePicker.Date = DateTime.Today;
+        ReservationTimePicker.Time = new TimeSpan(19, 0, 0);
+        ReservationPopup.IsVisible = true;
+    }
+
+    private void EditReservationClicked(object sender, EventArgs e)
+    {
+        if (sender is not Button button || button.BindingContext is not ReservationRecord reservation) return;
+        _editingReservation = reservation;
+        ReservationPopupTitle.Text = "Edit Reservation";
+        ReservationSaveButton.Text = "Update Booking";
+        ReservationGuestEntry.Text = reservation.GuestName;
+        ReservationPhoneEntry.Text = reservation.Phone;
+        ReservationTableEntry.Text = reservation.Table;
+        ReservationGuestsEntry.Text = reservation.Guests.ToString();
+        ReservationDatePicker.Date = reservation.ReservationDate;
+        ReservationTimePicker.Time = reservation.ReservationTime;
+        ReservationPopup.IsVisible = true;
+    }
+
+    private async void SaveReservationPopup(object sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
         var guest = ReservationGuestEntry.Text?.Trim() ?? "";
         var phone = ReservationPhoneEntry.Text?.Trim() ?? "";
         var table = ReservationTableEntry.Text?.Trim() ?? "";
-        if (string.IsNullOrWhiteSpace(guest) || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(table) ||
-            !int.TryParse(ReservationGuestsEntry.Text, out var guests) || guests < 1)
+        if (string.IsNullOrWhiteSpace(guest) || string.IsNullOrWhiteSpace(phone) ||
+            string.IsNullOrWhiteSpace(table) || !int.TryParse(ReservationGuestsEntry.Text, out var guests) || guests < 1)
         {
             await DisplayAlert("Check booking details", "Enter guest name, mobile number, table and a valid guest count.", "OK");
             return;
         }
 
-        vm.AddReservation(guest, phone, ReservationDatePicker.Date ?? DateTime.Today, ReservationTimePicker.Time ?? new TimeSpan(19, 0, 0), table, guests);
-        ReservationGuestEntry.Text = "";
-        ReservationPhoneEntry.Text = "";
-        ReservationTableEntry.Text = "";
-        ReservationGuestsEntry.Text = "";
-        await DisplayAlert("Reservation added", "The booking has been added with Pending status.", "OK");
+        if (_editingReservation is null)
+        {
+            vm.AddReservation(guest, phone, ReservationDatePicker.Date, ReservationTimePicker.Time, table, guests);
+            await DisplayAlert("Reservation added", "The booking has been added locally with Pending status.", "OK");
+        }
+        else
+        {
+            vm.EditReservation(_editingReservation, guest, phone, ReservationDatePicker.Date, ReservationTimePicker.Time, table, guests);
+            await DisplayAlert("Reservation updated", "The booking has been updated locally.", "OK");
+        }
+
+        ReservationPopup.IsVisible = false;
+        _editingReservation = null;
+    }
+
+    private void CancelReservationPopup(object sender, EventArgs e)
+    {
+        ReservationPopup.IsVisible = false;
+        _editingReservation = null;
     }
 
 
