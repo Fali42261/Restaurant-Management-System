@@ -60,13 +60,25 @@ BEGIN
         (
             SELECT 1
             FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
-            WHERE (Email = @Email OR MobileNumber = @MobileNumber)
-              AND IsDeleted = 0
+            WHERE Email = @Email AND IsDeleted = 0
         )
         BEGIN
             ROLLBACK TRANSACTION;
             SELECT CAST(0 AS BIT) AS Success,
-                   N'Email or mobile number is already registered.' AS Message;
+                   N'This email address is already registered.' AS Message;
+            RETURN;
+        END;
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
+            WHERE MobileNumber = @MobileNumber AND IsDeleted = 0
+        )
+        BEGIN
+            ROLLBACK TRANSACTION;
+            SELECT CAST(0 AS BIT) AS Success,
+                   N'This mobile number is already registered.' AS Message;
             RETURN;
         END;
 
