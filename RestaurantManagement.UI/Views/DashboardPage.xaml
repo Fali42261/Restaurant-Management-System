@@ -61,7 +61,6 @@
             <VerticalStackLayout Spacing="3" Padding="8,4,4,18">
                 <Label Text="swapDigit" FontSize="24" FontAttributes="Bold" TextColor="#172554" />
                 <Label Text="RESTAURANT MANAGEMENT" FontSize="9" CharacterSpacing="1.2" TextColor="#64748B" />
-                <Label x:Name="SidebarRestaurantName" Text="My Restaurant" FontSize="12" FontAttributes="Bold" TextColor="#334155" Margin="0,7,0,0" />
             </VerticalStackLayout>
             <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never" Margin="0,0,0,0">
                 <VerticalStackLayout Spacing="7">
