@@ -55,23 +55,23 @@
         </ResourceDictionary>
     </ContentPage.Resources>
 
-    <Grid x:Name="RootLayout" ColumnDefinitions="190,*" RowDefinitions="*" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#0B1220}">
+    <Grid x:Name="RootLayout" ColumnDefinitions="216,*" RowDefinitions="*" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#0B1220}">
         <!-- Desktop navigation -->
-        <Grid x:Name="Sidebar" Grid.Column="0" RowDefinitions="Auto,*" BackgroundColor="#0B1220" Padding="12,20,12,12">
+        <Grid x:Name="Sidebar" Grid.Column="0" RowDefinitions="Auto,*" BackgroundColor="#FFFFFF" Padding="12,20,12,12">
             <VerticalStackLayout Spacing="3" Padding="8,4,4,18">
-                <Label Text="swapDigit" FontSize="24" FontAttributes="Bold" TextColor="#FFFFFF" />
-                <Label Text="RESTAURANT MANAGEMENT" FontSize="9" CharacterSpacing="1.2" TextColor="#8FA6D6" />
-                <Label x:Name="SidebarRestaurantName" Text="My Restaurant" FontSize="12" FontAttributes="Bold" TextColor="#DCE6FF" Margin="0,7,0,0" />
+                <Label Text="swapDigit" FontSize="24" FontAttributes="Bold" TextColor="#172554" />
+                <Label Text="RESTAURANT MANAGEMENT" FontSize="9" CharacterSpacing="1.2" TextColor="#64748B" />
+                <Label x:Name="SidebarRestaurantName" Text="My Restaurant" FontSize="12" FontAttributes="Bold" TextColor="#334155" Margin="0,7,0,0" />
             </VerticalStackLayout>
             <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never" Margin="0,0,0,0">
                 <VerticalStackLayout Spacing="7">
-                    <Border x:Name="NavTableDashboard" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
+                    <Border x:Name="NavTableDashboard" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#EEF2FF" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="Tables" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▦" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Table Dashboard" FontSize="13" TextColor="#DCE6FF" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
+                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▦" FontSize="16" TextColor="#475569" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Table Dashboard" FontSize="13" TextColor="#334155" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
                     </Border>
                     <Border x:Name="NavBusinessDashboard" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="Dashboard" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▥" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Business Dashboard" FontSize="13" TextColor="#DCE6FF" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
+                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▥" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Business Dashboard" FontSize="13" TextColor="#334155" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
                     </Border>
                     <Border x:Name="NavPosBilling" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="POS Billing" /></Border.GestureRecognizers>
