@@ -133,6 +133,15 @@ CREATE TABLE dbo.Restaurants
 GO
 
 /* One user can belong to many restaurants and have a different role per restaurant. */
+/* Enforce unique restaurant names (case-insensitive and whitespace-trimmed). */
+ALTER TABLE dbo.Restaurants
+ADD RestaurantNameNormalized AS LOWER(LTRIM(RTRIM(RestaurantName))) PERSISTED;
+GO
+CREATE UNIQUE INDEX UX_Restaurants_Name_Active
+    ON dbo.Restaurants(RestaurantNameNormalized)
+    WHERE IsDeleted = 0;
+GO
+
 CREATE TABLE dbo.UserRestaurants
 (
     UserRestaurantId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_UserRestaurants PRIMARY KEY,
