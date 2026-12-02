@@ -43,8 +43,9 @@ BEGIN TRY
            MonthlyPrice = 0, QuarterlyPrice = 0, YearlyPrice = 0,
            TrialDays = 7,
            FeaturesJson = N'["POS Billing","Orders","Tables","Menu Management","Basic Reports","Trial Access"]',
-           IsActive = 1, SortOrder = 0, UpdatedDate = SYSUTCDATETIME()
-     WHERE PlanCode = N'FREE' AND IsDeleted = 0;
+           IsActive = 1, SortOrder = 0, UpdatedDate = SYSUTCDATETIME(),
+           IsDeleted = 0
+     WHERE PlanCode = N'FREE';
 
     IF @@ROWCOUNT = 0
         INSERT dbo.SubscriptionPlans
@@ -62,8 +63,9 @@ BEGIN TRY
            MonthlyPrice = 499, QuarterlyPrice = 1299, YearlyPrice = 4999,
            TrialDays = 0,
            FeaturesJson = N'["POS Billing","Orders","Tables","Menu Management","Basic Reports"]',
-           IsActive = 1, SortOrder = 1, UpdatedDate = SYSUTCDATETIME()
-     WHERE PlanCode = N'BASIC' AND IsDeleted = 0;
+           IsActive = 1, SortOrder = 1, UpdatedDate = SYSUTCDATETIME(),
+           IsDeleted = 0
+     WHERE PlanCode = N'BASIC';
 
     IF @@ROWCOUNT = 0
         INSERT dbo.SubscriptionPlans
@@ -81,8 +83,9 @@ BEGIN TRY
            MonthlyPrice = 999, QuarterlyPrice = 2699, YearlyPrice = 9999,
            TrialDays = 0,
            FeaturesJson = N'["Everything in Basic","Inventory & Stock","Reservations","KOT","Advanced Reports"]',
-           IsActive = 1, SortOrder = 2, UpdatedDate = SYSUTCDATETIME()
-     WHERE PlanCode = N'PRO' AND IsDeleted = 0;
+           IsActive = 1, SortOrder = 2, UpdatedDate = SYSUTCDATETIME(),
+           IsDeleted = 0
+     WHERE PlanCode = N'PRO';
 
     IF @@ROWCOUNT = 0
         INSERT dbo.SubscriptionPlans
@@ -100,8 +103,9 @@ BEGIN TRY
            MonthlyPrice = 1999, QuarterlyPrice = 5399, YearlyPrice = 19999,
            TrialDays = 0,
            FeaturesJson = N'["Everything in Professional","Staff Management","Priority Support","Multi-user Access"]',
-           IsActive = 1, SortOrder = 3, UpdatedDate = SYSUTCDATETIME()
-     WHERE PlanCode = N'BUSINESS' AND IsDeleted = 0;
+           IsActive = 1, SortOrder = 3, UpdatedDate = SYSUTCDATETIME(),
+           IsDeleted = 0
+     WHERE PlanCode = N'BUSINESS';
 
     IF @@ROWCOUNT = 0
         INSERT dbo.SubscriptionPlans
