@@ -822,12 +822,12 @@ public partial class DashboardPage : ContentPage
 
         if (_editingReservation is null)
         {
-            vm.AddReservation(guest, phone, ReservationDatePicker.Date, ReservationTimePicker.Time, table, guests);
+            vm.AddReservation(guest, phone, ReservationDatePicker.Date ?? DateTime.Today, ReservationTimePicker.Time ?? new TimeSpan(19, 0, 0), table, guests);
             await DisplayAlert("Reservation added", "The booking has been added locally with Pending status.", "OK");
         }
         else
         {
-            vm.EditReservation(_editingReservation, guest, phone, ReservationDatePicker.Date, ReservationTimePicker.Time, table, guests);
+            vm.EditReservation(_editingReservation, guest, phone, ReservationDatePicker.Date ?? DateTime.Today, ReservationTimePicker.Time ?? new TimeSpan(19, 0, 0), table, guests);
             await DisplayAlert("Reservation updated", "The booking has been updated locally.", "OK");
         }
 
