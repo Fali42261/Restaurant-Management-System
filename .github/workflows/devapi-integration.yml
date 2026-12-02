@@ -126,13 +126,13 @@ jobs:
           # Subscription plans, trial lookup, paid-plan selection and audit history.
           PLANS=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/plans)
           echo "$PLANS" | jq -e '.success == true and (.data | length >= 4) and any(.data[]; (.planCode // .PlanCode) == "PRO")' >/dev/null
-          TRIAL=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/current -H "Authorization: Bearer $FIRST_SCOPED_TOKEN")
+          TRIAL=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/current -H "Authorization: Bearer $SCOPED_TOKEN")
           echo "$TRIAL" | jq -e '.success == true and ((.data.status // .data.Status) == "Trial") and ((.data.planCode // .data.PlanCode) == "FREE")' >/dev/null
           ACTIVATED=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/subscriptions/request \
-            -H "Authorization: Bearer $FIRST_SCOPED_TOKEN" -H 'Content-Type: application/json' \
+            -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' \
             -d '{"planCode":"PRO","billingCycle":"Monthly"}')
           echo "$ACTIVATED" | jq -e '.success == true and ((.data.status // .data.Status) == "Active") and ((.data.planCode // .data.PlanCode) == "PRO")' >/dev/null
-          CURRENT=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/current -H "Authorization: Bearer $FIRST_SCOPED_TOKEN")
+          CURRENT=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/current -H "Authorization: Bearer $SCOPED_TOKEN")
           echo "$CURRENT" | jq -e '.success == true and ((.data.status // .data.Status) == "Active") and ((.data.planCode // .data.PlanCode) == "PRO")' >/dev/null
           AUDIT_COUNT=$(sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.SubscriptionAudit WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0 AND ActionType IN (N'Created',N'Replaced',N'Activated');")
           test "$AUDIT_COUNT" -ge 3
