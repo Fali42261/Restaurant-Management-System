@@ -26,11 +26,20 @@ GO
 /* Fail clearly if this is an older incompatible subscription schema. */
 IF COL_LENGTH(N'dbo.SubscriptionPlans', N'SubscriptionPlanId') IS NULL
    OR COL_LENGTH(N'dbo.SubscriptionPlans', N'PlanName') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'Description') IS NULL
    OR COL_LENGTH(N'dbo.SubscriptionPlans', N'TrialDays') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'FeaturesJson') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'IsActive') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'SortOrder') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'UpdatedDate') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'IsDeleted') IS NULL
    OR COL_LENGTH(N'dbo.Subscriptions', N'SubscriptionPlanId') IS NULL
    OR COL_LENGTH(N'dbo.Subscriptions', N'StartsDate') IS NULL
    OR COL_LENGTH(N'dbo.Subscriptions', N'EndDate') IS NULL
    OR COL_LENGTH(N'dbo.Subscriptions', N'CreatedDate') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'UpdatedBy') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'UpdatedDate') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'IsDeleted') IS NULL
     THROW 51003, 'Subscription schema is not the current INT-based swapDigit schema. Do not run a destructive reset; review the installed schema before proceeding.', 1;
 GO
 
