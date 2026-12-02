@@ -202,12 +202,12 @@ public partial class DashboardPage : ContentPage
     {
         // StoreGodownView owns its own BindingContext for its inventory lists,
         // so its visibility must be controlled by the parent dashboard explicitly.
-        StoreGodownModule.IsVisible = vm.IsStoreGodownSection;
+        StoreGodownHost.IsVisible = vm.IsStoreGodownSection;
         vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(DashboardViewModel.SelectedSection))
             {
-                StoreGodownModule.IsVisible = vm.IsStoreGodownSection;
+                StoreGodownHost.IsVisible = vm.IsStoreGodownSection;
                 UpdateNavigationSelection(vm.SelectedSection);
                 if (vm.SelectedSection.Equals("Orders", StringComparison.OrdinalIgnoreCase))
                     _ = LoadOrdersAsync(vm);
@@ -509,8 +509,11 @@ public partial class DashboardPage : ContentPage
             var current = await _apiClient.GetAsync<SubscriptionCurrentDto>(
                 AppConfig.Routes.CurrentSubscription, authorized: true);
             CurrentSubscriptionLabel.Text = current is null
-                ? "No active subscription found for this restaurant."
-                : $"{current.PlanName ?? current.PlanCode} • {current.Status} • Expires {current.ExpiresAt:dd MMM yyyy}";
+                ? "No subscription found for this restaurant."
+                : $"{current.PlanName ?? current.PlanCode} • {current.Status}";
+            SubscriptionPeriodLabel.Text = current is null
+                ? "A trial subscription is normally created during owner registration."
+                : $"Valid from {current.StartsDate:dd MMM yyyy} to {current.EndDate:dd MMM yyyy} • {current.BillingCycle} • ₹{current.Amount:N0}";
         }
         catch (Exception ex)
         {
@@ -541,7 +544,7 @@ public partial class DashboardPage : ContentPage
                     _ => plan.MonthlyPrice
                 };
 
-                var planName = string.IsNullOrWhiteSpace(plan.Name) ? plan.PlanCode : plan.Name;
+                var planName = string.IsNullOrWhiteSpace(plan.PlanName) ? plan.PlanCode : plan.PlanName;
                 var features = ParseSubscriptionFeatures(plan.FeaturesJson);
 
                 var content = new VerticalStackLayout { Spacing = 10 };
@@ -562,10 +565,19 @@ public partial class DashboardPage : ContentPage
                 });
                 content.Children.Add(new Label
                 {
-                    Text = $"per {_selectedBillingCycle.ToLowerInvariant()}",
+                    Text = plan.PlanCode == "FREE" ? $"{plan.TrialDays}-day trial • included on signup" : $"per {_selectedBillingCycle.ToLowerInvariant()}",
                     FontSize = 12,
                     TextColor = Color.FromArgb("#718096")
                 });
+                if (!string.IsNullOrWhiteSpace(plan.Description))
+                    content.Children.Add(new Label
+                    {
+                        Text = plan.Description,
+                        FontSize = 12,
+                        LineBreakMode = LineBreakMode.WordWrap,
+                        TextColor = Color.FromArgb("#64748B")
+                    });
+
                 content.Children.Add(new BoxView
                 {
                     HeightRequest = 1,
@@ -587,8 +599,9 @@ public partial class DashboardPage : ContentPage
 
                 var choose = new Button
                 {
-                    Text = $"Choose {planName}",
+                    Text = plan.PlanCode == "FREE" ? "Included with signup" : $"Choose {planName}",
                     CommandParameter = plan.PlanCode,
+                    IsEnabled = plan.PlanCode != "FREE",
                     BackgroundColor = Color.FromArgb("#2563EB"),
                     TextColor = Colors.White,
                     FontAttributes = FontAttributes.Bold,
@@ -642,7 +655,9 @@ public partial class DashboardPage : ContentPage
     private sealed class SubscriptionPlanDto
     {
         public string PlanCode { get; set; } = string.Empty;
-        public string Name { get; set; } = string.Empty;
+        public string PlanName { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public int TrialDays { get; set; }
         public decimal MonthlyPrice { get; set; }
         public decimal QuarterlyPrice { get; set; }
         public decimal YearlyPrice { get; set; }
@@ -654,7 +669,10 @@ public partial class DashboardPage : ContentPage
         public string PlanCode { get; set; } = string.Empty;
         public string? PlanName { get; set; }
         public string Status { get; set; } = string.Empty;
-        public DateTime ExpiresAt { get; set; }
+        public DateTime StartsDate { get; set; }
+        public DateTime EndDate { get; set; }
+        public string BillingCycle { get; set; } = string.Empty;
+        public decimal Amount { get; set; }
     }
     private void HelpMenuClicked(object sender, EventArgs e) { ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Help Support"); ((Border)FindByName("UserMenu")).IsVisible = false; }
     private async void LogoutMenuClicked(object sender, EventArgs e)
