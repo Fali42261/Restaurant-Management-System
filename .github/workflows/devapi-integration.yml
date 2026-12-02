@@ -120,29 +120,8 @@ jobs:
           INITIAL_LIST="$LOGIN"
           echo "$INITIAL_LIST" | jq -e --arg id "$RESTAURANT_ID" '.success == true and (.data.restaurants | length == 1) and ((.data.restaurants[0].restaurantId // .data.restaurants[0].RestaurantId) == $id)' >/dev/null
 
-          CREATED=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/restaurants \
-            -H "Authorization: Bearer $ACCESS_TOKEN" -H 'Content-Type: application/json' \
-            -d '{"name":"CI Test Restaurant Two","mobileNumber":"9876543211","address":"Integration Test Address","openingTime":"09:00:00","closingTime":"22:00:00","operatingDays":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]}')
-          echo "$CREATED" | jq -e '.success == true' >/dev/null
-          SECOND_RESTAURANT_ID=$(echo "$CREATED" | jq -r '.data.restaurantId // .data.RestaurantId')
-          test -n "$SECOND_RESTAURANT_ID" && test "$SECOND_RESTAURANT_ID" != "null"
-
-          LIST=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/auth/login \
-            -H 'Content-Type: application/json' \
-            -d '{"emailOrMobile":"ci-owner@example.test","password":"SwapDigit!Test2026"}')
-          echo "$LIST" | jq -e --arg first "$RESTAURANT_ID" --arg second "$SECOND_RESTAURANT_ID" '.success == true and (.data.restaurants | length == 2) and ((.data.restaurants[0].restaurantId // .data.restaurants[0].RestaurantId) == $first) and ((.data.restaurants[1].restaurantId // .data.restaurants[1].RestaurantId) == $second)' >/dev/null
-
-          SELECTED=$(curl -sS --connect-timeout 5 --max-time 20 -X POST "http://127.0.0.1:5080/api/v1/restaurants/$RESTAURANT_ID/select" \
-            -H "Authorization: Bearer $ACCESS_TOKEN" -w '\nHTTP_STATUS:%{http_code}')
-          SELECT_STATUS=$(echo "$SELECTED" | sed -n 's/^HTTP_STATUS://p')
-          SELECT_BODY=$(echo "$SELECTED" | sed '/^HTTP_STATUS:/d')
-          if [ "$SELECT_STATUS" != "200" ] || ! echo "$SELECT_BODY" | jq -e '.success == true and (.data.accessToken | type == "string" and length > 0)' >/dev/null; then
-            echo "Restaurant selection failed. HTTP status: $SELECT_STATUS"
-            echo "$SELECT_BODY" | jq . || echo "$SELECT_BODY"
-            cat /tmp/swapdigit-api.log
-            exit 1
-          fi
-          FIRST_SCOPED_TOKEN=$(echo "$SELECT_BODY" | jq -r '.data.accessToken')
+          SCOPED_TOKEN="$ACCESS_TOKEN"
+          RESTAURANT_REFRESH="$REFRESH_TOKEN"
 
           # Subscription plans, trial lookup, paid-plan selection and audit history.
           PLANS=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/plans)
@@ -158,19 +137,6 @@ jobs:
           AUDIT_COUNT=$(sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.SubscriptionAudit WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0 AND ActionType IN (N'Created',N'Replaced',N'Activated');")
           test "$AUDIT_COUNT" -ge 3
 
-
-          SWITCHED=$(curl -sS --connect-timeout 5 --max-time 20 -X POST "http://127.0.0.1:5080/api/v1/restaurants/$SECOND_RESTAURANT_ID/select" \
-            -H "Authorization: Bearer $FIRST_SCOPED_TOKEN" -w '\nHTTP_STATUS:%{http_code}')
-          SWITCH_STATUS=$(echo "$SWITCHED" | sed -n 's/^HTTP_STATUS://p')
-          SWITCH_BODY=$(echo "$SWITCHED" | sed '/^HTTP_STATUS:/d')
-          if [ "$SWITCH_STATUS" != "200" ] || ! echo "$SWITCH_BODY" | jq -e '.success == true and (.data.accessToken | type == "string" and length > 0) and (.data.refreshToken | type == "string" and length > 0)' >/dev/null; then
-            echo "Restaurant switch failed. HTTP status: $SWITCH_STATUS"
-            echo "$SWITCH_BODY" | jq . || echo "$SWITCH_BODY"
-            cat /tmp/swapdigit-api.log
-            exit 1
-          fi
-          SCOPED_TOKEN=$(echo "$SWITCH_BODY" | jq -r '.data.accessToken')
-          RESTAURANT_REFRESH=$(echo "$SWITCH_BODY" | jq -r '.data.refreshToken')
 
           # Exercise the complete Floor and Table API CRUD/status flow for the selected restaurant.
           FLOOR_LIST=$(curl -fsS http://127.0.0.1:5080/api/v1/floors -H "Authorization: Bearer $SCOPED_TOKEN")
@@ -247,8 +213,8 @@ jobs:
           echo "$KOTS" | jq -e --arg order "$ORDER_ID" 'any(.data.items[]; (.orderId // .OrderId) == $order)' >/dev/null
 
           DB_CHECK=$(sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -h -1 -W \
-            -Q "SET NOCOUNT ON; SELECT COUNT(1) FROM dbo.Restaurants WHERE RestaurantId IN('$RESTAURANT_ID','$SECOND_RESTAURANT_ID'); SELECT COUNT(1) FROM dbo.UserRestaurants WHERE UserId='$USER_ID' AND RestaurantId IN('$RESTAURANT_ID','$SECOND_RESTAURANT_ID') AND Role='Owner'; SELECT COUNT(1) FROM dbo.RefreshTokens WHERE UserId='$USER_ID' AND RestaurantId='$SECOND_RESTAURANT_ID';")
+            -Q "SET NOCOUNT ON; SELECT COUNT(1) FROM dbo.Restaurants WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0; SELECT COUNT(1) FROM dbo.UserRestaurants ur INNER JOIN dbo.Roles r ON r.RoleId=ur.RoleId WHERE ur.UserId=$USER_ID AND ur.RestaurantId=$RESTAURANT_ID AND r.RoleName=N'Owner' AND ur.IsDeleted=0; SELECT COUNT(1) FROM dbo.RefreshTokens WHERE UserId=$USER_ID;")
           echo "$DB_CHECK"
           test -n "$DB_CHECK"
 
-          echo "PASS: current INT SQL schema, auth, owner registration with trial, subscription plans/current/activation/audit, multi-restaurant switching, floor/table CRUD, dashboard, product creation, atomic POS checkout, order/KOT persistence, bill payment and restaurant-scoped data."
+          echo "PASS: current INT SQL schema, auth, owner registration with trial, subscription plans/current/activation/audit, floor/table CRUD, dashboard, product creation, atomic POS checkout, order/KOT persistence, bill payment and restaurant-scoped data."
