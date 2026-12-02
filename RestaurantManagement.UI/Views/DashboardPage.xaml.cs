@@ -105,8 +105,11 @@ public partial class DashboardPage : ContentPage
 
     private void SetPopupWidth(string name, double viewportWidth, double maxWidth)
     {
-        if (FindByName(name) is Border popup)
-            popup.WidthRequest = Math.Max(260, Math.Min(maxWidth, viewportWidth - 24));
+        var target = FindByName(name);
+        var popup = target as Border ??
+            (target as Grid)?.Children.OfType<Border>().FirstOrDefault();
+        if (popup != null)
+            popup.WidthRequest = Math.Max(200, Math.Min(maxWidth, viewportWidth - 20));
     }
 
     private void ApplyResponsiveCardWidths(double cardWidth)
