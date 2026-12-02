@@ -15,6 +15,10 @@ IMPORTANT:
 USE swapDigitDb;
 GO
 
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
 /* ---------------------------------------------------------------------------
    1. OWNER REGISTRATION
 --------------------------------------------------------------------------- */
