@@ -16,7 +16,6 @@ public partial class DashboardPage : ContentPage
     private readonly Dictionary<string, Guid> _productIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<byte[]> _menuItemImageBytes = [];
     private readonly Dictionary<string, Guid> _orderIds = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, Guid> _billIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<TableDto> _tables = [];
     private readonly IDispatcherTimer _tableTimer;
     private ReservationRecord? _editingReservation;
@@ -34,7 +33,6 @@ public partial class DashboardPage : ContentPage
             ConfigureResponsiveLayout(Width);
             vm.RefreshTableTimers();
             _ = LoadOrdersAsync(vm);
-            _ = LoadBillsAsync(vm);
             // Subscription endpoints are intentionally called only when the user
             // opens Subscription from the menu (or presses its refresh button).
             _tableTimer.Start();
@@ -121,8 +119,6 @@ public partial class DashboardPage : ContentPage
                     _ = LoadOrdersAsync(vm);
                 else if (vm.SelectedSection.Equals("POS Billing", StringComparison.OrdinalIgnoreCase))
                     _ = LoadProductsAsync(vm);
-                else if (vm.SelectedSection.Equals("Sales / Bills", StringComparison.OrdinalIgnoreCase))
-                    _ = LoadBillsAsync(vm);
                 else if (vm.SelectedSection.Equals("Store / Godown", StringComparison.OrdinalIgnoreCase))
                     _ = StoreGodownModule.LoadAsync();
                 else if (vm.SelectedSection.Equals("Subscription", StringComparison.OrdinalIgnoreCase))
@@ -169,11 +165,9 @@ public partial class DashboardPage : ContentPage
             AttachViewModel(refreshed);
             _productIds.Clear();
             _orderIds.Clear();
-            _billIds.Clear();
             _tables.Clear();
             _ = LoadProductsAsync(refreshed);
             _ = LoadOrdersAsync(refreshed);
-            _ = LoadBillsAsync(refreshed);
             UpdateNavigationSelection(refreshed.SelectedSection);
         }
         catch (Exception ex)
@@ -272,7 +266,6 @@ public partial class DashboardPage : ContentPage
         {
             await new OrdersPosApiService().ReplaceOrderItemsAsync(orderId, lines);
             await LoadOrdersAsync(vm);
-            await LoadBillsAsync(vm);
             await DisplayAlert("Order updated", "Order items and unpaid invoice totals were updated.", "OK");
         }
         catch (Exception ex)
@@ -969,27 +962,6 @@ public partial class DashboardPage : ContentPage
         }
     }
 
-    private async Task LoadBillsAsync(DashboardViewModel vm)
-    {
-        _billIds.Clear();
-        vm.Bills.Clear();
-        try
-        {
-            var page = await new OrdersPosApiService().GetBillsAsync();
-            foreach (var row in page?.Items ?? [])
-            {
-                _billIds[row.InvoiceNumber] = row.BillId;
-                vm.Bills.Add(new BillRecord(row.InvoiceNumber, row.CustomerName, row.OrderType,
-                    row.Total, row.Status, row.CreatedAt, row.PaymentMethod, row.Subtotal,
-                    row.Discount, row.Tax, row.AmountPaid, Math.Max(0m, row.AmountPaid - row.Total), row.ItemSummary));
-            }
-        }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Bills API unavailable", ex.Message, "OK");
-        }
-    }
-
     private void PosTotalsChanged(object sender, TextChangedEventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
@@ -1046,48 +1018,45 @@ public partial class DashboardPage : ContentPage
         await DisplayAlert("Demo invoice created", message + "\nThis invoice exists only in this app session; it has not been saved to the database.", "OK");
     }
 
-    private async void CreateBillClicked(object sender, EventArgs e)
+    private void OpenBillPopup(object sender, EventArgs e)
+    {
+        BillCustomerEntry.Text = "Walk-in Guest";
+        BillTableEntry.Text = "Takeaway";
+        BillAmountEntry.Text = "";
+        BillPopup.IsVisible = true;
+    }
+
+    private async void SaveBillPopup(object sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
-        var customer = await DisplayPromptAsync("Create bill", "Customer name:", "Continue", "Cancel", "Walk-in Guest");
-        if (string.IsNullOrWhiteSpace(customer)) return;
-        var table = await DisplayPromptAsync("Create bill", "Table / order type:", "Continue", "Cancel", "Takeaway");
-        if (string.IsNullOrWhiteSpace(table)) return;
-        var amountText = await DisplayPromptAsync("Create bill", "Bill amount (₹):", "Create", "Cancel", "0", keyboard: Keyboard.Numeric);
-        if (!decimal.TryParse(amountText, out var amount) || amount <= 0)
+        var customer = BillCustomerEntry.Text?.Trim() ?? "";
+        var table = BillTableEntry.Text?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(customer) || string.IsNullOrWhiteSpace(table) ||
+            !decimal.TryParse(BillAmountEntry.Text, out var amount) || amount <= 0)
         {
-            await DisplayAlert("Invalid amount", "Enter a bill amount greater than zero.", "OK");
+            await DisplayAlert("Check bill details", "Enter customer, table/order type and an amount greater than zero.", "OK");
             return;
         }
-        var normalizedType = table.Trim().Equals("Delivery", StringComparison.OrdinalIgnoreCase) ? "Delivery" :
-            table.Trim().StartsWith("Table", StringComparison.OrdinalIgnoreCase) ||
-            (table.Trim().StartsWith("T", StringComparison.OrdinalIgnoreCase) && !table.Trim().Equals("Takeaway", StringComparison.OrdinalIgnoreCase)) ? "DineIn" : "Takeaway";
-        try
-        {
-            await new OrdersPosApiService().CreateBillAsync(new CreateBillApiRequest(
-                null, customer.Trim(), normalizedType, amount, 0m, 0m, amount, "Unpaid", 0m));
-            await LoadBillsAsync(vm);
-            await DisplayAlert("Bill created", "The invoice was saved to the restaurant database.", "OK");
-        }
-        catch (Exception ex) { await DisplayAlert("Bill not created", ex.Message, "OK"); }
+
+        vm.AddBill(customer, table, amount);
+        BillPopup.IsVisible = false;
+        await DisplayAlert("Demo bill created", "The invoice was added locally with Unpaid status. It has not been saved to the database.", "OK");
+    }
+
+    private void CancelBillPopup(object sender, EventArgs e)
+    {
+        BillPopup.IsVisible = false;
     }
 
     private async void MarkBillPaidClicked(object sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: BillRecord bill } || BindingContext is not DashboardViewModel vm) return;
         if (bill.Status.Equals("Paid", StringComparison.OrdinalIgnoreCase)) return;
-        if (!_billIds.TryGetValue(bill.InvoiceNumber, out var billId))
-        {
-            await DisplayAlert("Invoice unavailable", "Refresh the bills list and try again.", "OK");
+        if (!await DisplayAlert("Demo payment", $"Mark {bill.InvoiceNumber} as Paid? No real payment will be processed.", "Confirm", "Cancel"))
             return;
-        }
-        try
-        {
-            await new OrdersPosApiService().MarkBillPaidAsync(billId);
-            await LoadBillsAsync(vm);
-            await DisplayAlert("Payment updated", $"{bill.InvoiceNumber} is now marked as paid.", "OK");
-        }
-        catch (Exception ex) { await DisplayAlert("Payment not updated", ex.Message, "OK"); }
+
+        vm.MarkBillPaid(bill);
+        await DisplayAlert("Demo status updated", $"{bill.InvoiceNumber} is now marked Paid locally only.", "OK");
     }
 
     private async void ViewInvoiceClicked(object sender, EventArgs e)
