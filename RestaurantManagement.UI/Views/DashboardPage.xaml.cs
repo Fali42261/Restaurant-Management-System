@@ -234,11 +234,10 @@ public partial class DashboardPage : ContentPage
     {
         var restaurants = RestaurantSession.Restaurants;
         var selected = RestaurantSession.SelectedRestaurant ?? restaurants.FirstOrDefault();
-        ProfileName.Text = RestaurantSession.User?.FullName ?? "User";
+        ProfileName.Text = selected?.Name ?? "Restaurant";
         ProfileRole.Text = selected?.Role ?? RestaurantSession.User?.Role ?? "Staff";
         _changingRestaurant = true;
         RestaurantSingleName.Text = selected?.Name ?? "Restaurant";
-        SidebarRestaurantName.Text = selected?.Name ?? "My Restaurant";
         RestaurantSingleName.IsVisible = restaurants.Count == 1;
         RestaurantPicker.IsVisible = restaurants.Count > 1;
         RestaurantPicker.ItemsSource = restaurants;
@@ -259,7 +258,8 @@ public partial class DashboardPage : ContentPage
             await new AuthService().SelectRestaurantAsync(selected);
             RestaurantSession.Select(selected);
             RestaurantSingleName.Text = selected.Name;
-            SidebarRestaurantName.Text = selected.Name;
+            ProfileName.Text = selected.Name;
+            ProfileRole.Text = selected.Role ?? RestaurantSession.User?.Role ?? "Staff";
             // Reset the view model so stale values from the previous restaurant are not retained.
             var refreshed = new DashboardViewModel();
             BindingContext = refreshed;
