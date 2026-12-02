@@ -1179,14 +1179,14 @@ public partial class DashboardPage : ContentPage
             if (tap?.CommandParameter is string navSection)
             {
                 var active = navSection.Equals(selected, StringComparison.OrdinalIgnoreCase);
-                navItem.BackgroundColor = Color.FromArgb(active ? "#2563EB" : "#142342");
+                navItem.BackgroundColor = Color.FromArgb(active ? "#2563EB" : "#EEF2FF");
                 if (navItem.Content is Grid navGrid)
                 {
                     foreach (var child in navGrid.Children)
                     {
                         if (child is Label label)
                         {
-                            label.TextColor = Color.FromArgb(active ? "#FFFFFF" : "#DCE6FF");
+                            label.TextColor = Color.FromArgb(active ? "#FFFFFF" : "#334155");
                             if (Grid.GetColumn(label) == 1)
                                 label.FontAttributes = active ? FontAttributes.Bold : FontAttributes.None;
                         }
@@ -1197,7 +1197,7 @@ public partial class DashboardPage : ContentPage
         if (root is Button button && button.CommandParameter is string section)
         {
             var active = section.Equals(selected, StringComparison.OrdinalIgnoreCase);
-            button.BackgroundColor = Color.FromArgb(active ? "#2563EB" : mobile ? "#E8EEFF" : "#142342");
+            button.BackgroundColor = Color.FromArgb(active ? "#2563EB" : "#EEF2FF");
             button.BorderColor = button.BackgroundColor;
             button.BorderWidth = 0;
             button.TextColor = Color.FromArgb(active ? "#FFFFFF" : mobile ? "#1E3A8A" : "#DCE6FF");
