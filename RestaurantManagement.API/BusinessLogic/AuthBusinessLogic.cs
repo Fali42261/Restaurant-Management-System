@@ -105,7 +105,7 @@ public sealed class AuthBusinessLogic(
             return Bad(400, "Current password is incorrect.");
         }
 
-        var changed = await data.ChangePasswordAsync(userId, hasher.HashPassword(mail, request.NewPassword));
+        var changed = await data.ChangePasswordAsync(userId, mail, hasher.HashPassword(mail, request.NewPassword));
         if (changed.Count == 0 || !changed[0].TryGetValue("RowsAffected", out var affected) || Convert.ToInt32(affected) != 1)
             return Bad(409, "Password could not be changed. Please retry.");
 
