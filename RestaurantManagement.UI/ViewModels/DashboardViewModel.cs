@@ -19,6 +19,7 @@ public sealed class DashboardViewModel : BaseViewModel
     private decimal _posTaxPercent = 5m;
     private decimal _posDiscountAmount;
     private decimal _posTaxAmount;
+    private string _posSearchText = "";
     private string _todayRevenueText = "Loading...";
     private string _activeOrdersText = "—";
     private string _todayOrdersDetailText = "Loading live data";
@@ -113,9 +114,23 @@ public sealed class DashboardViewModel : BaseViewModel
         FilteredMenuProducts = new ObservableCollection<MenuProduct>();
         MenuCategories = new ObservableCollection<string> { "All categories" };
         SelfServiceCart = new ObservableCollection<CartLine>();
+        PosProducts = new ObservableCollection<MenuProduct>
+        {
+            new("Paneer Butter Masala", "Main Course", 280m, "Creamy tomato gravy with paneer."),
+            new("Veg Biryani", "Rice & Biryani", 220m, "Aromatic basmati rice and vegetables."),
+            new("Chicken Biryani", "Rice & Biryani", 280m, "Classic dum-style chicken biryani."),
+            new("Masala Dosa", "South Indian", 120m, "Crispy dosa with potato masala."),
+            new("Dal Tadka", "Main Course", 160m, "Yellow lentils tempered with spices."),
+            new("Butter Naan", "Breads", 45m, "Soft tandoor-baked naan."),
+            new("Gulab Jamun", "Desserts", 80m, "Two pieces served warm."),
+            new("Cold Coffee", "Beverages", 110m, "Chilled coffee with milk.")
+        };
+        FilteredPosProducts = new ObservableCollection<MenuProduct>(PosProducts);
         PosCart = new ObservableCollection<CartLine>();
         PosCart.CollectionChanged += (_, _) => RefreshPosTotals();
         AddPosToCartCommand = new Command<string>(AddPosToCart);
+        IncreasePosQuantityCommand = new Command<CartLine>(line => { if (line != null) { line.Quantity++; RefreshPosTotals(); } });
+        DecreasePosQuantityCommand = new Command<CartLine>(line => { if (line != null) { if (line.Quantity <= 1) PosCart.Remove(line); else line.Quantity--; RefreshPosTotals(); } });
         RemovePosCartLineCommand = new Command<CartLine>(line => { if (line != null) PosCart.Remove(line); });
         SelfServiceCart.CollectionChanged += (_, _) => OnPropertyChanged(nameof(CartTotalText));
         KitchenTickets = new ObservableCollection<KotTicket>();
@@ -494,6 +509,8 @@ public sealed class DashboardViewModel : BaseViewModel
     public ICommand AddToCartCommand { get; }
     public ICommand AddPosToCartCommand { get; }
     public ICommand RemovePosCartLineCommand { get; }
+    public ICommand IncreasePosQuantityCommand { get; }
+    public ICommand DecreasePosQuantityCommand { get; }
     public ICommand RemoveCartLineCommand { get; }
     public ICommand PlaceSelfServiceOrderCommand { get; }
     public ICommand AdvanceKotCommand { get; }
@@ -598,6 +615,9 @@ public sealed class DashboardViewModel : BaseViewModel
         OnPropertyChanged(nameof(MenuFilterEmpty));
     }
     public ObservableCollection<CartLine> SelfServiceCart { get; }
+    public ObservableCollection<MenuProduct> PosProducts { get; }
+    public ObservableCollection<MenuProduct> FilteredPosProducts { get; }
+    public string PosSearchText { get => _posSearchText; set { if (SetProperty(ref _posSearchText, value)) FilterPosProducts(); } }
     public ObservableCollection<CartLine> PosCart { get; }
     public decimal PosSubtotal => PosCart.Sum(x => x.LineTotal);
     public string PosSubtotalText => $"₹{PosSubtotal:N2}";
@@ -617,12 +637,22 @@ public sealed class DashboardViewModel : BaseViewModel
 
     private void AddPosToCart(string? productName)
     {
-        var product = SelfServiceProducts.FirstOrDefault(x => x.Name == productName);
+        var product = PosProducts.FirstOrDefault(x => x.Name == productName);
         if (product == null) return;
         var line = PosCart.FirstOrDefault(x => x.ProductName == product.Name);
         if (line == null) PosCart.Add(new CartLine(product.Name, product.Price));
         else line.Quantity++;
         RefreshPosTotals();
+    }
+
+    private void FilterPosProducts()
+    {
+        var filtered = PosProducts.Where(p =>
+            string.IsNullOrWhiteSpace(PosSearchText) ||
+            p.Name.Contains(PosSearchText, StringComparison.OrdinalIgnoreCase) ||
+            p.Category.Contains(PosSearchText, StringComparison.OrdinalIgnoreCase)).ToList();
+        FilteredPosProducts.Clear();
+        foreach (var product in filtered) FilteredPosProducts.Add(product);
     }
 
     public void RefreshPosTotals()
