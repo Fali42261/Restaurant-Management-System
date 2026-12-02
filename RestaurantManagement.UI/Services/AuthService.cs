@@ -16,7 +16,7 @@ public sealed class AuthService : IAuthService
     {
         var response = await Api.PostResponseAsync<OwnerRegistrationResponse>(
             AppConfig.Routes.Register, request, cancellationToken: cancellationToken);
-        if (response.Data is null || response.Data.UserId == Guid.Empty ||
+        if (response.Data is null || response.Data.UserId <= 0 ||
             !string.Equals(response.Data.Role, "Owner", StringComparison.OrdinalIgnoreCase))
             throw new ApiException("The API did not return a valid owner account response.", HttpStatusCode.BadGateway);
         return string.IsNullOrWhiteSpace(response.Message) ? "Owner account created successfully." : response.Message;
@@ -62,7 +62,7 @@ public sealed class AuthService : IAuthService
         return user;
     }
 
-    public async Task<List<RestaurantInfo>> GetRestaurantsAsync(Guid userId, CancellationToken cancellationToken = default)
+    public async Task<List<RestaurantInfo>> GetRestaurantsAsync(int userId, CancellationToken cancellationToken = default)
     {
         var result = await Api.GetAsync<List<RestaurantInfo>>(string.Format(AppConfig.Routes.UserRestaurants, userId), authorized: true, cancellationToken: cancellationToken);
         return result ?? [];
