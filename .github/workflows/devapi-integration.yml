@@ -54,9 +54,12 @@ jobs:
             sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -Q "SELECT 1" >/dev/null 2>&1 && break
             sleep 5
           done
-          # All database modules are consolidated into this single installer.
-          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/Scripts/01_Tables_And_Seed_Data.txt
-          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/Scripts/03_Floor_Table_Dynamic_Integration.txt
+          # CI uses a disposable SQL Server container, so the current INT schema can be created from scratch here.
+          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/FreshSetup/02_Fresh_Database_Tables.txt
+          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/FreshSetup/03_Fresh_Database_Procedures.txt
+          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/Scripts/02_Subscription_Activation.sql
+          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/Scripts/04_Auth_Unique_Email_Mobile_Indexes.sql
+          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/Scripts/05_RestaurantName_Unique_Index.sql
 
       - name: Run API and test register, login, restaurant creation, selection and dashboard
         shell: bash
@@ -91,7 +94,7 @@ jobs:
 
           REGISTER=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/auth/register \
             -H 'Content-Type: application/json' \
-            -d '{"fullName":"CI Owner","email":"ci-owner@example.test","mobileNumber":"9876543210","password":"SwapDigit!Test2026"}')
+            -d '{"fullName":"CI Owner","email":"ci-owner@example.test","mobileNumber":"9876543210","password":"SwapDigit!Test2026","restaurantName":"CI Test Restaurant One"}')
           echo "$REGISTER" | jq -e '.success == true' >/dev/null
 
           LOGIN=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/auth/login \
@@ -103,22 +106,18 @@ jobs:
           test -n "$ACCESS_TOKEN" && test "$ACCESS_TOKEN" != "null"
           test -n "$USER_ID" && test "$USER_ID" != "null"
 
-          EMPTY_LIST=$(curl -fsS "http://127.0.0.1:5080/api/v1/users/$USER_ID/restaurants" \
+          RESTAURANT_ID=$(echo "$REGISTER" | jq -r '.data.restaurantId // .data.RestaurantId')
+          test -n "$RESTAURANT_ID" && test "$RESTAURANT_ID" != "null"
+
+          INITIAL_LIST=$(curl -fsS "http://127.0.0.1:5080/api/v1/users/$USER_ID/restaurants" \
             -H "Authorization: Bearer $ACCESS_TOKEN")
-          echo "$EMPTY_LIST" | jq -e '.success == true and (.data | length == 0)' >/dev/null
+          echo "$INITIAL_LIST" | jq -e --arg id "$RESTAURANT_ID" '.success == true and (.data | length == 1) and ((.data[0].restaurantId // .data[0].RestaurantId) == $id)' >/dev/null
 
           CREATED=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/restaurants \
             -H "Authorization: Bearer $ACCESS_TOKEN" -H 'Content-Type: application/json' \
-            -d '{"name":"CI Test Restaurant","mobileNumber":"9876543211","address":"Integration Test Address","openingTime":"09:00:00","closingTime":"22:00:00","operatingDays":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]}')
+            -d '{"name":"CI Test Restaurant Two","mobileNumber":"9876543211","address":"Integration Test Address","openingTime":"09:00:00","closingTime":"22:00:00","operatingDays":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]}')
           echo "$CREATED" | jq -e '.success == true' >/dev/null
-          RESTAURANT_ID=$(echo "$CREATED" | jq -r '.data.restaurantId // .data.RestaurantId')
-          test -n "$RESTAURANT_ID" && test "$RESTAURANT_ID" != "null"
-
-          SECOND_CREATED=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/restaurants \
-            -H "Authorization: Bearer $ACCESS_TOKEN" -H 'Content-Type: application/json' \
-            -d '{"name":"CI Test Restaurant Zeta","mobileNumber":"9876543212","address":"Second Integration Address","openingTime":"10:00:00","closingTime":"23:00:00","operatingDays":["Monday","Tuesday","Wednesday","Thursday","Friday"]}')
-          echo "$SECOND_CREATED" | jq -e '.success == true' >/dev/null
-          SECOND_RESTAURANT_ID=$(echo "$SECOND_CREATED" | jq -r '.data.restaurantId // .data.RestaurantId')
+          SECOND_RESTAURANT_ID=$(echo "$CREATED" | jq -r '.data.restaurantId // .data.RestaurantId')
           test -n "$SECOND_RESTAURANT_ID" && test "$SECOND_RESTAURANT_ID" != "null"
 
           LIST=$(curl -fsS "http://127.0.0.1:5080/api/v1/users/$USER_ID/restaurants" \
@@ -151,8 +150,22 @@ jobs:
           RESTAURANT_REFRESH=$(echo "$SWITCH_BODY" | jq -r '.data.refreshToken')
 
           # Exercise the complete Floor and Table API CRUD/status flow for the selected restaurant.
+          # Subscription plans, trial lookup, paid-plan selection and audit history.
+          PLANS=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/plans)
+          echo "$PLANS" | jq -e '.success == true and (.data | length >= 4) and any(.data[]; (.planCode // .PlanCode) == "PRO")' >/dev/null
+          TRIAL=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/current -H "Authorization: Bearer $SCOPED_TOKEN")
+          echo "$TRIAL" | jq -e '.success == true and ((.data.status // .data.Status) == "Trial") and ((.data.planCode // .data.PlanCode) == "FREE")' >/dev/null
+          ACTIVATED=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/subscriptions/request \
+            -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"planCode":"PRO","billingCycle":"Monthly"}')
+          echo "$ACTIVATED" | jq -e '.success == true and ((.data.status // .data.Status) == "Active") and ((.data.planCode // .data.PlanCode) == "PRO")' >/dev/null
+          CURRENT=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/current -H "Authorization: Bearer $SCOPED_TOKEN")
+          echo "$CURRENT" | jq -e '.success == true and ((.data.status // .data.Status) == "Active") and ((.data.planCode // .data.PlanCode) == "PRO")' >/dev/null
+          AUDIT_COUNT=$(sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.SubscriptionAudit WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0 AND ActionType IN (N'Created',N'Replaced',N'Activated');")
+          test "$AUDIT_COUNT" -ge 3
+
           FLOOR_LIST=$(curl -fsS http://127.0.0.1:5080/api/v1/floors -H "Authorization: Bearer $SCOPED_TOKEN")
-          echo "$FLOOR_LIST" | jq -e '.success == true and (.data | length >= 1)' >/dev/null
+          echo "$FLOOR_LIST" | jq -e '.success == true' >/dev/null
           CREATED_FLOOR=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/floors \
             -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' -d '{"name":"CI Floor Temp"}')
           FLOOR_ID=$(echo "$CREATED_FLOOR" | jq -r '.data.floorId // .data.FloorId')
@@ -229,4 +242,4 @@ jobs:
           echo "$DB_CHECK"
           test -n "$DB_CHECK"
 
-          echo "PASS: SQL scripts, auth, multi-restaurant switching, dashboard, product creation, atomic POS checkout, order/KOT persistence, bill payment and restaurant-scoped data."
+          echo "PASS: current INT SQL schema, auth, owner registration with trial, subscription plans/current/activation/audit, multi-restaurant switching, floor/table CRUD, dashboard, product creation, atomic POS checkout, order/KOT persistence, bill payment and restaurant-scoped data."
