@@ -7,7 +7,7 @@
 name: Build and deploy ASP.Net Core app to Azure Web App - swapdigit-api-dev-unique
 
 on:
-  push:
+  # push:
     # branches:
     #   - 'DevApi'
   workflow_dispatch:
