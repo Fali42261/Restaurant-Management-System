@@ -46,6 +46,7 @@ builder.Host.UseSerilog((context, services, configuration) => configuration
         outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [Trace:{TraceId}] {Message:lj}{NewLine}{Exception}"));
 
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddApplicationInsightsTelemetry();
 builder.Services.AddSingleton<SqlConnectionFactory>();
 builder.Services.AddScoped<SqlDataAccess>();
 builder.Services.AddScoped<AuthDataAccess>();
