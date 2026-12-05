@@ -69,6 +69,7 @@ public static class AppConfig
         public const string UpdateKotStatus = "api/v1/kots/{0}/status";
         public const string SubscriptionPlans = "api/v1/settings/subscriptions/plans";
         public const string CurrentSubscription = "api/v1/settings/subscriptions/current";
+        public const string SubscriptionHistory = "api/v1/settings/subscriptions/history";
         public const string SelectSubscription = "api/v1/settings/subscriptions/request";
     }
 }
