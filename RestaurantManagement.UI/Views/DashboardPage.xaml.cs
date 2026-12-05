@@ -14,6 +14,7 @@ public partial class DashboardPage : ContentPage
     private bool _changingRestaurant;
     private readonly ApiClient _apiClient = new();
     private string _selectedBillingCycle = "Monthly";
+    private string? _currentSubscriptionPlanCode;
     private readonly Dictionary<string, Guid> _productIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<byte[]> _menuItemImageBytes = [];
     private readonly Dictionary<string, Guid> _orderIds = new(StringComparer.OrdinalIgnoreCase);
@@ -104,6 +105,51 @@ public partial class DashboardPage : ContentPage
         SetPopupBounds("NotificationPopup", width, height, 320);
         SetPopupBounds("UserMenu", width, height, 300);
         ConfigureTableOrderWorkspaceLayout(width);
+        ConfigureSubscriptionLayout(width);
+    }
+
+    private void ConfigureSubscriptionLayout(double width)
+    {
+        if (FindByName("SubscriptionMainGrid") is not Grid mainGrid ||
+            FindByName("SubscriptionPlansGrid") is not Grid plansGrid ||
+            FindByName("CurrentSubscriptionCard") is not Border currentCard)
+            return;
+
+        var sideBySide = width >= 1180;
+        mainGrid.ColumnDefinitions.Clear();
+        mainGrid.RowDefinitions.Clear();
+        if (sideBySide)
+        {
+            mainGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(2, GridUnitType.Star)));
+            mainGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1, GridUnitType.Star)));
+            Grid.SetColumn(currentCard, 1);
+            Grid.SetRow(currentCard, 0);
+        }
+        else
+        {
+            mainGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            mainGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            mainGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Grid.SetColumn(currentCard, 0);
+            Grid.SetRow(currentCard, 1);
+            currentCard.Margin = new Thickness(0, 4, 0, 0);
+        }
+
+        var planColumns = width >= 560 ? 2 : 1;
+        plansGrid.ColumnDefinitions.Clear();
+        plansGrid.RowDefinitions.Clear();
+        for (var column = 0; column < planColumns; column++)
+            plansGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+
+        for (var index = 0; index < plansGrid.Children.Count; index++)
+        {
+            Grid.SetRow((BindableObject)plansGrid.Children[index], index / planColumns);
+            Grid.SetColumn((BindableObject)plansGrid.Children[index], index % planColumns);
+        }
+
+        var planRows = (int)Math.Ceiling(plansGrid.Children.Count / (double)planColumns);
+        for (var row = 0; row < planRows; row++)
+            plansGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
     }
 
     private void ConfigureTableOrderWorkspaceLayout(double width)
@@ -173,8 +219,7 @@ public partial class DashboardPage : ContentPage
         foreach (var flexName in new[]
         {
             "TableCardsFlex", "FloorManagedTablesFlex",
-            "SelfServiceMenuFlexOne", "SelfServiceMenuFlexTwo", "SelfServiceMenuFlexThree",
-            "SubscriptionPlansLayout"
+            "SelfServiceMenuFlexOne", "SelfServiceMenuFlexTwo", "SelfServiceMenuFlexThree"
         })
         {
             if (FindByName(flexName) is not FlexLayout flex) continue;
@@ -580,13 +625,22 @@ public partial class DashboardPage : ContentPage
         if (sender is not Button button || button.CommandParameter is not string planCode)
             return;
 
+        if (string.Equals(planCode, _currentSubscriptionPlanCode, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var confirmed = await DisplayAlert(
+            "Confirm subscription",
+            $"Activate {button.Text.Replace("Choose ", string.Empty)} using the {_selectedBillingCycle} billing cycle? No online payment will be collected in this phase.",
+            "Confirm", "Cancel");
+        if (!confirmed) return;
+
         try
         {
             var response = await _apiClient.PostResponseAsync<JsonElement>(
                 AppConfig.Routes.SelectSubscription,
                 new { planCode, billingCycle = _selectedBillingCycle },
                 authorized: true);
-            await DisplayAlert("Subscription activated",
+            await DisplayAlert("Subscription updated",
                 response.Message ?? "Your subscription has been saved successfully.", "OK");
             await LoadSubscriptionDataAsync();
         }
@@ -625,7 +679,7 @@ public partial class DashboardPage : ContentPage
 
     private async Task LoadSubscriptionDataAsync()
     {
-        if (SubscriptionPlansLayout is null || BillingCyclePicker is null)
+        if (SubscriptionPlansGrid is null || BillingCyclePicker is null)
             return;
 
         if (BillingCyclePicker.ItemsSource is null)
@@ -642,25 +696,184 @@ public partial class DashboardPage : ContentPage
             BillingCyclePicker.SelectedIndexChanged += BillingCycleChanged;
         }
 
-        CurrentSubscriptionLabel.Text = "Loading current subscription...";
+        CurrentSubscriptionPlanLabel.Text = "Loading subscription...";
+        SubscriptionHistoryLayout.Children.Clear();
+        SubscriptionHistoryLayout.Children.Add(new Label { Text = "Loading subscription history...", FontSize = 12 });
+
         await LoadSubscriptionPlansAsync();
 
         try
         {
             var current = await _apiClient.GetAsync<SubscriptionCurrentDto>(
                 AppConfig.Routes.CurrentSubscription, authorized: true);
-            CurrentSubscriptionLabel.Text = current is null
-                ? "No subscription found for this restaurant."
-                : $"{current.PlanName ?? current.PlanCode} • {current.Status}";
-            SubscriptionPeriodLabel.Text = current is null
-                ? "A trial subscription is normally created during owner registration."
-                : $"Valid from {current.StartsDate:dd MMM yyyy} to {current.EndDate:dd MMM yyyy} • {current.BillingCycle} • ₹{current.Amount:N0}";
+
+            if (current is null)
+            {
+                _currentSubscriptionPlanCode = null;
+                SetCurrentSubscriptionEmpty();
+            }
+            else
+            {
+                _currentSubscriptionPlanCode = current.PlanCode;
+                var restaurantName = RestaurantSession.SelectedRestaurant?.Name
+                    ?? $"Restaurant #{current.RestaurantId}";
+                CurrentSubscriptionPlanLabel.Text = current.PlanName ?? current.PlanCode;
+                CurrentSubscriptionStatusLabel.Text = current.Status;
+                CurrentSubscriptionAmountLabel.Text = $"₹{current.Amount:N0}";
+                CurrentSubscriptionRestaurantLabel.Text = restaurantName;
+                CurrentSubscriptionIdLabel.Text = current.SubscriptionId.ToString();
+                CurrentSubscriptionStartLabel.Text = current.StartsDate.ToLocalTime().ToString("dd MMM yyyy");
+                CurrentSubscriptionEndLabel.Text = current.EndDate.ToLocalTime().ToString("dd MMM yyyy");
+                CurrentSubscriptionCycleLabel.Text = current.BillingCycle;
+                CurrentSubscriptionCreatedLabel.Text = current.CreatedDate.ToLocalTime().ToString("dd MMM yyyy");
+
+                SubscriptionDetailPlanLabel.Text = current.PlanName ?? current.PlanCode;
+                SubscriptionDetailCodeLabel.Text = current.PlanCode;
+                SubscriptionDetailAmountLabel.Text = $"₹{current.Amount:N2}";
+                SubscriptionDetailCycleLabel.Text = current.BillingCycle;
+                SubscriptionDetailStartLabel.Text = current.StartsDate.ToLocalTime().ToString("dd MMM yyyy");
+                SubscriptionDetailEndLabel.Text = current.EndDate.ToLocalTime().ToString("dd MMM yyyy");
+                SubscriptionDetailStatusLabel.Text = current.Status;
+                SubscriptionDetailCreatedLabel.Text = current.CreatedDate.ToLocalTime().ToString("dd MMM yyyy");
+                SubscriptionDetailRestaurantLabel.Text = restaurantName;
+            }
+
+            await LoadSubscriptionHistoryAsync();
+            await LoadSubscriptionPlansAsync();
         }
         catch (Exception ex)
         {
-            CurrentSubscriptionLabel.Text = $"Unable to load subscription: {ex.Message}";
-            SubscriptionPeriodLabel.Text = "Please check the API connection and subscription database setup.";
+            SetCurrentSubscriptionEmpty($"Unable to load subscription: {ex.Message}");
+            SubscriptionHistoryLayout.Children.Clear();
+            SubscriptionHistoryLayout.Children.Add(new Label
+            {
+                Text = "Subscription information could not be loaded. Please check the API and database setup.",
+                FontSize = 12,
+                TextColor = Color.FromArgb("#B45309")
+            });
         }
+    }
+
+    private void SetCurrentSubscriptionEmpty(string message = "No subscription record was found for this restaurant.")
+    {
+        _currentSubscriptionPlanCode = null;
+        CurrentSubscriptionPlanLabel.Text = message;
+        CurrentSubscriptionStatusLabel.Text = "Not available";
+        CurrentSubscriptionAmountLabel.Text = "—";
+        CurrentSubscriptionRestaurantLabel.Text = RestaurantSession.SelectedRestaurant?.Name ?? "Selected restaurant";
+        CurrentSubscriptionIdLabel.Text = "—";
+        CurrentSubscriptionStartLabel.Text = "—";
+        CurrentSubscriptionEndLabel.Text = "—";
+        CurrentSubscriptionCycleLabel.Text = "—";
+        CurrentSubscriptionCreatedLabel.Text = "—";
+
+        SubscriptionDetailPlanLabel.Text = "—";
+        SubscriptionDetailCodeLabel.Text = "—";
+        SubscriptionDetailAmountLabel.Text = "—";
+        SubscriptionDetailCycleLabel.Text = "—";
+        SubscriptionDetailStartLabel.Text = "—";
+        SubscriptionDetailEndLabel.Text = "—";
+        SubscriptionDetailStatusLabel.Text = "—";
+        SubscriptionDetailCreatedLabel.Text = "—";
+        SubscriptionDetailRestaurantLabel.Text = RestaurantSession.SelectedRestaurant?.Name ?? "—";
+    }
+
+    private async Task LoadSubscriptionHistoryAsync()
+    {
+        try
+        {
+            var history = await _apiClient.GetAsync<List<SubscriptionHistoryDto>>(
+                AppConfig.Routes.SubscriptionHistory, authorized: true);
+            SubscriptionHistoryLayout.Children.Clear();
+
+            if (history is null || history.Count == 0)
+            {
+                SubscriptionHistoryLayout.Children.Add(new Label
+                {
+                    Text = "No previous subscription records are available.",
+                    FontSize = 12,
+                    TextColor = Color.FromArgb("#64748B")
+                });
+                return;
+            }
+
+            var header = new Grid
+            {
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition(new GridLength(1.2, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(1, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(1, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(1, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(1, GridUnitType.Star))
+                },
+                Padding = new Thickness(10, 8),
+                BackgroundColor = Application.Current?.RequestedTheme == AppTheme.Dark
+                    ? Color.FromArgb("#1A2B4A") : Color.FromArgb("#EEF2FF")
+            };
+            AddHistoryCell(header, "Plan", 0, true);
+            AddHistoryCell(header, "Amount", 1, true);
+            AddHistoryCell(header, "Cycle", 2, true);
+            AddHistoryCell(header, "Period", 3, true);
+            AddHistoryCell(header, "Status", 4, true);
+            SubscriptionHistoryLayout.Children.Add(header);
+
+            foreach (var item in history)
+            {
+                var row = new Grid
+                {
+                    ColumnDefinitions =
+                    {
+                        new ColumnDefinition(new GridLength(1.2, GridUnitType.Star)),
+                        new ColumnDefinition(new GridLength(1, GridUnitType.Star)),
+                        new ColumnDefinition(new GridLength(1, GridUnitType.Star)),
+                        new ColumnDefinition(new GridLength(1, GridUnitType.Star)),
+                        new ColumnDefinition(new GridLength(1, GridUnitType.Star))
+                    },
+                    Padding = new Thickness(10, 9)
+                };
+                AddHistoryCell(row, item.PlanName ?? item.PlanCode, 0);
+                AddHistoryCell(row, $"₹{item.Amount:N0}", 1);
+                AddHistoryCell(row, item.BillingCycle, 2);
+                AddHistoryCell(row,
+                    $"{item.StartsDate.ToLocalTime():dd MMM yy} - {item.EndDate.ToLocalTime():dd MMM yy}", 3);
+                AddHistoryCell(row, item.Status, 4);
+                SubscriptionHistoryLayout.Children.Add(row);
+                SubscriptionHistoryLayout.Children.Add(new BoxView
+                {
+                    HeightRequest = 1,
+                    BackgroundColor = Application.Current?.RequestedTheme == AppTheme.Dark
+                        ? Color.FromArgb("#263A5E") : Color.FromArgb("#E2E8F0")
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            SubscriptionHistoryLayout.Children.Clear();
+            SubscriptionHistoryLayout.Children.Add(new Label
+            {
+                Text = $"Unable to load subscription history: {ex.Message}",
+                FontSize = 12,
+                TextColor = Color.FromArgb("#B45309")
+            });
+        }
+    }
+
+    private static void AddHistoryCell(Grid row, string value, int column, bool isHeader = false)
+    {
+        row.Children.Add(new Label
+        {
+            Text = value,
+            FontSize = isHeader ? 11 : 12,
+            FontAttributes = isHeader ? FontAttributes.Bold : FontAttributes.None,
+            LineBreakMode = LineBreakMode.WordWrap,
+            TextColor = isHeader
+                ? Color.FromArgb("#2563EB")
+                : Application.Current?.RequestedTheme == AppTheme.Dark
+                    ? Color.FromArgb("#DCE6F5") : Color.FromArgb("#334155"),
+            VerticalTextAlignment = TextAlignment.Center
+        });
+        Grid.SetColumn(row.Children[^1], column);
     }
 
     private async Task LoadSubscriptionPlansAsync()
@@ -669,53 +882,68 @@ public partial class DashboardPage : ContentPage
         {
             var plans = await _apiClient.GetAsync<List<SubscriptionPlanDto>>(
                 AppConfig.Routes.SubscriptionPlans);
-            SubscriptionPlansLayout.Children.Clear();
+            SubscriptionPlansGrid.Children.Clear();
+            SubscriptionPlansGrid.RowDefinitions.Clear();
 
             if (plans is null || plans.Count == 0)
             {
-                SubscriptionPlansLayout.Children.Add(new Label { Text = "No subscription plans are currently available." });
+                SubscriptionPlansGrid.Children.Add(new Label
+                {
+                    Text = "No subscription plans are currently available.",
+                    FontSize = 13,
+                    TextColor = Color.FromArgb("#64748B")
+                });
                 return;
             }
 
-            foreach (var plan in plans)
+            var columns = SubscriptionPlansGrid.ColumnDefinitions.Count;
+            if (columns == 0) columns = 2;
+
+            for (var row = 0; row < (int)Math.Ceiling(plans.Count / (double)columns); row++)
+                SubscriptionPlansGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+
+            for (var index = 0; index < plans.Count; index++)
             {
+                var plan = plans[index];
                 var price = _selectedBillingCycle switch
                 {
                     "Quarterly" => plan.QuarterlyPrice,
                     "Yearly" => plan.YearlyPrice,
                     _ => plan.MonthlyPrice
                 };
-
                 var planName = string.IsNullOrWhiteSpace(plan.PlanName) ? plan.PlanCode : plan.PlanName;
+                var isCurrent = string.Equals(plan.PlanCode, _currentSubscriptionPlanCode, StringComparison.OrdinalIgnoreCase);
                 var features = ParseSubscriptionFeatures(plan.FeaturesJson);
 
-                var content = new VerticalStackLayout { Spacing = 10 };
+                var content = new VerticalStackLayout { Spacing = 9 };
                 content.Children.Add(new Label
                 {
                     Text = planName,
-                    FontSize = 19,
+                    FontSize = 18,
                     FontAttributes = FontAttributes.Bold,
                     TextColor = Color.FromArgb("#2563EB")
                 });
                 content.Children.Add(new Label
                 {
                     Text = $"₹{price:N0}",
-                    FontSize = 29,
+                    FontSize = 27,
                     FontAttributes = FontAttributes.Bold,
                     TextColor = Application.Current?.RequestedTheme == AppTheme.Dark
                         ? Color.FromArgb("#F1F5F9") : Color.FromArgb("#0F1F45")
                 });
                 content.Children.Add(new Label
                 {
-                    Text = plan.PlanCode == "FREE" ? $"{plan.TrialDays}-day trial • included on signup" : $"per {_selectedBillingCycle.ToLowerInvariant()}",
-                    FontSize = 12,
+                    Text = plan.PlanCode == "FREE"
+                        ? (plan.TrialDays > 0 ? $"{plan.TrialDays}-day trial" : "Free plan")
+                        : $"per {_selectedBillingCycle.ToLowerInvariant()}",
+                    FontSize = 11,
                     TextColor = Color.FromArgb("#718096")
                 });
                 if (!string.IsNullOrWhiteSpace(plan.Description))
                     content.Children.Add(new Label
                     {
                         Text = plan.Description,
-                        FontSize = 12,
+                        FontSize = 11,
                         LineBreakMode = LineBreakMode.WordWrap,
                         TextColor = Color.FromArgb("#64748B")
                     });
@@ -728,69 +956,74 @@ public partial class DashboardPage : ContentPage
                 });
 
                 foreach (var feature in features)
-                {
                     content.Children.Add(new Label
                     {
                         Text = $"✓  {feature}",
-                        FontSize = 12,
+                        FontSize = 11,
                         LineBreakMode = LineBreakMode.WordWrap,
                         TextColor = Application.Current?.RequestedTheme == AppTheme.Dark
                             ? Color.FromArgb("#DCE6F5") : Color.FromArgb("#334155")
                     });
-                }
 
                 var choose = new Button
                 {
-                    Text = plan.PlanCode == "FREE" ? "Included with signup" : $"Choose {planName}",
+                    Text = isCurrent ? "Current Plan" : plan.PlanCode == "FREE" ? "Included with signup" : $"Choose {planName}",
                     CommandParameter = plan.PlanCode,
-                    IsEnabled = plan.PlanCode != "FREE",
-                    BackgroundColor = Color.FromArgb("#2563EB"),
-                    TextColor = Colors.White,
+                    IsEnabled = !isCurrent && plan.PlanCode != "FREE",
+                    BackgroundColor = isCurrent
+                        ? Color.FromArgb("#E2E8F0") : Color.FromArgb("#2563EB"),
+                    TextColor = isCurrent ? Color.FromArgb("#475569") : Colors.White,
                     FontAttributes = FontAttributes.Bold,
                     CornerRadius = 10,
-                    HeightRequest = 44
+                    HeightRequest = 42
                 };
                 choose.Clicked += (sender, e) => SubscriptionPlanClicked(sender, e);
                 content.Children.Add(choose);
 
-                SubscriptionPlansLayout.Children.Add(new Border
+                var card = new Border
                 {
                     Content = content,
-                    Padding = 18,
-                    Margin = new Thickness(0, 0, 12, 12),
-                    WidthRequest = 270,
-                    MinimumHeightRequest = 280,
-                    Stroke = Application.Current?.RequestedTheme == AppTheme.Dark
-                        ? Color.FromArgb("#34445F") : Color.FromArgb("#DCE5F5"),
-                    StrokeThickness = 1,
-                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 16 },
+                    Padding = 14,
+                    Stroke = isCurrent
+                        ? Color.FromArgb("#16A34A")
+                        : Application.Current?.RequestedTheme == AppTheme.Dark
+                            ? Color.FromArgb("#34445F") : Color.FromArgb("#DCE5F5"),
+                    StrokeThickness = isCurrent ? 1.5 : 1,
+                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 14 },
                     BackgroundColor = Application.Current?.RequestedTheme == AppTheme.Dark
-                        ? Color.FromArgb("#111C35") : Colors.White
-                });
+                        ? Color.FromArgb("#111C35") : Colors.White,
+                    VerticalOptions = LayoutOptions.Fill
+                };
+                SubscriptionPlansGrid.Children.Add(card);
+                Grid.SetRow(card, index / columns);
+                Grid.SetColumn(card, index % columns);
             }
         }
         catch (Exception ex)
         {
-            SubscriptionPlansLayout.Children.Clear();
-            SubscriptionPlansLayout.Children.Add(new Label { Text = $"Unable to load plans: {ex.Message}" });
+            SubscriptionPlansGrid.Children.Clear();
+            SubscriptionPlansGrid.Children.Add(new Label
+            {
+                Text = $"Unable to load plans: {ex.Message}",
+                FontSize = 12,
+                TextColor = Color.FromArgb("#B45309")
+            });
         }
     }
 
     private static List<string> ParseSubscriptionFeatures(string? featuresJson)
     {
         if (string.IsNullOrWhiteSpace(featuresJson))
-            return new List<string> { "Restaurant management features included" };
+            return new List<string>();
 
         try
         {
-            var features = JsonSerializer.Deserialize<List<string>>(featuresJson);
-            return features?.Where(feature => !string.IsNullOrWhiteSpace(feature)).ToList()
-                ?? new List<string> { "Restaurant management features included" };
+            return JsonSerializer.Deserialize<List<string>>(featuresJson)?
+                .Where(feature => !string.IsNullOrWhiteSpace(feature)).ToList() ?? new List<string>();
         }
         catch (JsonException)
         {
-            // A malformed optional feature list must never prevent the plan card itself from rendering.
-            return new List<string> { "Restaurant management features included" };
+            return new List<string>();
         }
     }
 
@@ -808,14 +1041,33 @@ public partial class DashboardPage : ContentPage
 
     private sealed class SubscriptionCurrentDto
     {
+        public int SubscriptionId { get; set; }
+        public int RestaurantId { get; set; }
         public string PlanCode { get; set; } = string.Empty;
         public string? PlanName { get; set; }
+        public string? PlanDescription { get; set; }
         public string Status { get; set; } = string.Empty;
         public DateTime StartsDate { get; set; }
         public DateTime EndDate { get; set; }
         public string BillingCycle { get; set; } = string.Empty;
         public decimal Amount { get; set; }
+        public DateTime CreatedDate { get; set; }
     }
+
+    private sealed class SubscriptionHistoryDto
+    {
+        public int SubscriptionId { get; set; }
+        public int RestaurantId { get; set; }
+        public string PlanCode { get; set; } = string.Empty;
+        public string? PlanName { get; set; }
+        public string BillingCycle { get; set; } = string.Empty;
+        public decimal Amount { get; set; }
+        public DateTime StartsDate { get; set; }
+        public DateTime EndDate { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public DateTime CreatedDate { get; set; }
+    }
+
     private void HelpMenuClicked(object sender, EventArgs e) { ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Help Support"); ((Border)FindByName("UserMenu")).IsVisible = false; }
     private async void LogoutMenuClicked(object sender, EventArgs e)
     {
