@@ -67,6 +67,38 @@ public sealed class SettingsController(SqlDataAccess db) : ApiControllerBase(db)
         return Success(rows.FirstOrDefault());
     }
 
+    [HttpGet("settings/subscriptions/history")]
+    [HttpGet("subscriptions/history")]
+    public async Task<IActionResult> SubscriptionHistory()
+    {
+        if (CurrentRestaurantId <= 0 || CurrentUserId <= 0)
+            return BadRequest(new { success = false, message = "Sign in and select a restaurant first." });
+
+        var rows = await Db.QueryAsync(
+            """
+            SELECT
+                s.SubscriptionId,
+                s.RestaurantId,
+                sp.PlanCode,
+                sp.PlanName,
+                s.BillingCycle,
+                s.Amount,
+                s.StartsDate,
+                s.EndDate,
+                s.Status,
+                s.CreatedDate
+            FROM dbo.Subscriptions AS s
+            INNER JOIN dbo.SubscriptionPlans AS sp
+                ON sp.SubscriptionPlanId = s.SubscriptionPlanId
+            WHERE s.RestaurantId = @RestaurantId
+              AND s.IsDeleted = 0
+            ORDER BY s.CreatedDate DESC, s.SubscriptionId DESC
+            """,
+            P("@RestaurantId", CurrentRestaurantId));
+
+        return Success(rows, "Subscription history loaded successfully.");
+    }
+
     [HttpGet("settings/subscriptions/plans")]
     [HttpGet("subscriptions/plans")]
     [AllowAnonymous]
