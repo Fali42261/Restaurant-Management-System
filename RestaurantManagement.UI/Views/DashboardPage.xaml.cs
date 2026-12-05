@@ -873,7 +873,7 @@ public partial class DashboardPage : ContentPage
                     ? Color.FromArgb("#DCE6F5") : Color.FromArgb("#334155"),
             VerticalTextAlignment = TextAlignment.Center
         });
-        Grid.SetColumn(row.Children[^1], column);
+        Grid.SetColumn((BindableObject)row.Children[^1], column);
     }
 
     private async Task LoadSubscriptionPlansAsync()
