@@ -1507,6 +1507,26 @@ public partial class DashboardPage : ContentPage
         MenuItemPopup.IsVisible = true;
     }
 
+    private void ClearMenuItemImages()
+    {
+        _menuItemImageBytes.Clear();
+        if (FindByName("MenuItemImagePreview") is HorizontalStackLayout preview) preview.Children.Clear();
+        if (FindByName("MenuItemImageCountLabel") is Label countLabel) countLabel.Text = "No images selected";
+    }
+
+    private void ClearMenuItemImagesClicked(object sender, EventArgs e) => ClearMenuItemImages();
+
+    private async void ChooseMenuItemImagesClicked(object sender, EventArgs e)
+    {
+        await DisplayAlert("Image upload", "Use the Dish image URL field for now. File upload storage is not available in the existing API.", "OK");
+    }
+
+    private void CancelMenuItemPopup(object sender, EventArgs e)
+    {
+        MenuItemPopup.IsVisible = false;
+        ClearMenuItemImages();
+    }
+
     private async void SaveMenuItemPopup(object sender, EventArgs e)
     {
         var name = MenuItemNameEntry.Text?.Trim();
