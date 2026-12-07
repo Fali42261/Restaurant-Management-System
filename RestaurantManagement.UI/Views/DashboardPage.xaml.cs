@@ -380,6 +380,7 @@ public partial class DashboardPage : ContentPage
             vm.ClearTableOrderCart();
         }
         vm.SelectTable(table);
+        vm.TableOrderSearchText = "";
         ConfigureTableOrderWorkspaceLayout(Width);
         await LoadProductsAsync(vm);
         if (vm.SelfServiceProducts.Count == 0)
