@@ -70,9 +70,10 @@ jobs:
           export App__Jwt__Issuer="swapDigit"
           export App__Jwt__Audience="swapDigit.Clients"
           export ASPNETCORE_URLS="http://127.0.0.1:5080"
-          dotnet RestaurantManagement.API/bin/Release/net10.0/RestaurantManagement.API.dll > /tmp/swapdigit-api.log 2>&1 &
+          export ASPNETCORE_ENVIRONMENT=Development
+          dotnet run --project RestaurantManagement.API/RestaurantManagement.API.csproj --configuration Release --no-build --no-launch-profile > /tmp/swapdigit-api.log 2>&1 &
           API_PID=$!
-          trap 'kill "$API_PID" 2>/dev/null || true' EXIT
+          trap 'kill "$API_PID" 2>/dev/null || true; wait "$API_PID" 2>/dev/null || true' EXIT
 
           API_READY=false
           for i in $(seq 1 60); do
@@ -80,17 +81,21 @@ jobs:
               if jq -e '.success == true' /tmp/swapdigit-health.json >/dev/null; then API_READY=true; break; fi
             fi
             if ! kill -0 "$API_PID" 2>/dev/null; then
-              echo "API process exited before health check became ready."
-              cat /tmp/swapdigit-api.log
+              echo "API process exited before health check became ready (exit code: $(wait "$API_PID" 2>/dev/null; echo $?) )."
+              echo "----- API startup log -----"
+              cat /tmp/swapdigit-api.log || true
               exit 1
             fi
             sleep 2
           done
           if [ "$API_READY" != true ]; then
             echo "API did not become healthy within 120 seconds."
-            cat /tmp/swapdigit-api.log
+            echo "----- API startup log -----"
+            cat /tmp/swapdigit-api.log || true
             exit 1
           fi
+          echo "API health check passed:"
+          cat /tmp/swapdigit-health.json
 
           REGISTER_RESPONSE=$(curl -sS -X POST http://127.0.0.1:5080/api/v1/auth/register \
             -H 'Content-Type: application/json' \
