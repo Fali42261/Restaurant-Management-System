@@ -380,8 +380,19 @@ public partial class DashboardPage : ContentPage
 
     private void CloseTableOrderPanelClicked(object sender, EventArgs e)
     {
-        if (BindingContext is DashboardViewModel vm) vm.IsTableOrderPanelVisible = false;
+        if (BindingContext is DashboardViewModel vm)
+        {
+            vm.ClearTableOrderCart();
+            vm.TableOrderSearchText = "";
+            vm.IsTableOrderPanelVisible = false;
+        }
         ConfigureTableOrderWorkspaceLayout(Width);
+    }
+
+    private void TableOrderSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        if (BindingContext is DashboardViewModel vm)
+            vm.TableOrderSearchText = e.NewTextValue ?? "";
     }
 
     private void AddTableOrderItemClicked(object sender, EventArgs e)
@@ -450,15 +461,59 @@ public partial class DashboardPage : ContentPage
                 await DisplayAlert("Menu item unavailable", "One or more selected menu items are no longer available. Refresh the menu and try again.", "OK");
                 return;
             }
-            var result = await service.CheckoutAsync(new PosCheckoutRequest("Walk-in Guest", "Dine In", table.TableId, 0m, 0m, "Unpaid", 0m, items));
+            var result = await service.CreateTableOrderAsync(table.TableId, items);
             vm.SetTableStatus(vm.SelectedTable, "Order Placed");
             vm.ClearTableOrderCart();
+            vm.TableOrderSearchText = "";
             await LoadOrdersAsync(vm);
-            await DisplayAlert("Order sent to kitchen", $"Order {result?.OrderNumber} was saved successfully and sent to the KOT queue for {selectedName}.", "OK");
+            await DisplayAlert("Order sent to kitchen", $"Order {result?.OrderNumber} was saved successfully and sent to the KOT queue for {selectedName}. Payment remains unpaid; invoice can be generated separately using Billing.", "OK");
         }
         catch (Exception ex)
         {
             await DisplayAlert("Order not sent", ex.Message, "OK");
+        }
+    }
+
+    private async void GenerateTableBillClicked(object sender, EventArgs e)
+    {
+        if (BindingContext is not DashboardViewModel vm || vm.SelectedTable is null) return;
+        try
+        {
+            var service = new OrdersPosApiService();
+            var tableRows = await service.GetTablesAsync();
+            var table = tableRows?.FirstOrDefault(t => string.Equals(t.Name?.Trim(), vm.SelectedTable.Name.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (table is null)
+            {
+                await DisplayAlert("Table not found", "The selected table is not available in the live table list.", "OK");
+                return;
+            }
+
+            var orders = await service.GetOrdersAsync();
+            var order = orders?.Items
+                .Where(o => o.TableId == table.TableId && !string.Equals(o.Status, "Completed", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(o.Status, "Cancelled", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(o => o.CreatedAt)
+                .FirstOrDefault();
+            if (order is null)
+            {
+                await DisplayAlert("No KOT order", "Send this table's order to KOT before generating its invoice.", "OK");
+                return;
+            }
+
+            var existingBills = await service.GetBillsAsync();
+            var existing = existingBills?.Items.FirstOrDefault(b => b.OrderId == order.OrderId && !string.Equals(b.Status, "Cancelled", StringComparison.OrdinalIgnoreCase));
+            if (existing is not null)
+            {
+                await DisplayAlert("Invoice already generated", $"Invoice: {existing.InvoiceNumber}\nAmount: ₹{existing.Total:N2}\nStatus: {existing.Status}", "OK");
+                return;
+            }
+
+            var invoice = await service.CreateInvoiceForOrderAsync(order.OrderId);
+            await DisplayAlert("Invoice generated", $"Invoice: {invoice?.InvoiceNumber}\nAmount: ₹{invoice?.Total:N2}\nStatus: Unpaid\n\nGive this invoice to the customer. Cashier can collect payment and close the table later.", "OK");
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Billing failed", ex.Message, "OK");
         }
     }
 
@@ -1310,6 +1365,9 @@ public partial class DashboardPage : ContentPage
                         product.Name, category, product.Price, product.Description ?? ""));
                 }
             }
+
+            vm.TableOrderSearchText = "";
+            vm.FilterSelfServiceProducts();
 
             // Menu Management currently displays its approved dummy UI preview; keep API products for POS only.
             vm.SetMenuLoadStatus(products.Count == 0
