@@ -35,13 +35,21 @@ public partial class DashboardPage : ContentPage
             ConfigureResponsiveLayout(Width, Height);
             vm.RefreshTableTimers();
             _ = LoadOrdersAsync(vm);
+            _ = LoadTableDashboardDataAsync(vm);
             // Subscription endpoints are intentionally called only when the user
             // opens Subscription from the menu (or presses its refresh button).
             _tableTimer.Start();
         };
         _tableTimer = Dispatcher.CreateTimer();
         _tableTimer.Interval = TimeSpan.FromSeconds(30);
-        _tableTimer.Tick += (_, _) => { if (BindingContext is DashboardViewModel current) current.RefreshTableTimers(); };
+        _tableTimer.Tick += async (_, _) =>
+        {
+            if (BindingContext is DashboardViewModel current)
+            {
+                current.RefreshTableTimers();
+                await LoadTableDashboardDataAsync(current, showErrors: false);
+            }
+        };
         Unloaded += (_, _) => _tableTimer.Stop();
     }
 
@@ -1137,6 +1145,7 @@ public partial class DashboardPage : ContentPage
         if (BindingContext is not DashboardViewModel vm) return;
 
         vm.RefreshTableTimers();
+        await LoadTableDashboardDataAsync(vm);
         if (sender is Button button)
         {
             button.Text = "✓ Updated";
@@ -1516,6 +1525,43 @@ public partial class DashboardPage : ContentPage
         if (sender is Picker picker && BindingContext is DashboardViewModel vm &&
             picker.SelectedItem is string category)
             vm.SelectedMenuCategory = category;
+    }
+
+    private async Task LoadTableDashboardDataAsync(DashboardViewModel vm, bool showErrors = true)
+    {
+        try
+        {
+            var service = new OrdersPosApiService();
+            var floors = await service.GetFloorsAsync();
+            var tables = await service.GetTablesAsync();
+            if (floors is null || tables is null) return;
+
+            vm.Floors.Clear();
+            foreach (var floor in floors.Where(x => x.IsActive))
+                vm.Floors.Add(new FloorRecord(floor.FloorId, floor.Name));
+
+            vm.Tables.Clear();
+            foreach (var table in tables)
+            {
+                var status = string.IsNullOrWhiteSpace(table.Status) ? "Available" : table.Status;
+                var detail = status switch
+                {
+                    "Available" => "Ready for guests",
+                    "Order Placed" => "KOT sent • Waiting for kitchen",
+                    "Preparing" => "Kitchen preparing",
+                    "Ready" => "Order ready to serve",
+                    "Served" => "Order served • Awaiting cashier",
+                    _ => status
+                };
+                vm.Tables.Add(new TableRecord(table.TableId, table.Name, table.Seats, status, 0, "₹0.00", detail,
+                    string.IsNullOrWhiteSpace(table.FloorName) ? "Ground Floor" : table.FloorName));
+            }
+        }
+        catch (Exception ex)
+        {
+            if (showErrors)
+                await DisplayAlert("Table dashboard unavailable", ex.Message, "OK");
+        }
     }
 
     private async Task LoadOrdersAsync(DashboardViewModel vm)
