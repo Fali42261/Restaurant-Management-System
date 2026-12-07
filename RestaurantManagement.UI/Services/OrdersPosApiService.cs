@@ -33,6 +33,9 @@ public sealed class OrdersPosApiService
     public Task<PagedResult<BillDto>?> GetBillsAsync(CancellationToken ct = default) =>
         SendAsync<PagedResult<BillDto>>(HttpMethod.Get, AppConfig.Routes.Bills, null, ct);
 
+    public Task<List<FloorApiModel>?> GetFloorsAsync(CancellationToken ct = default) =>
+        SendAsync<List<FloorApiModel>>(HttpMethod.Get, AppConfig.Routes.Floors, null, ct);
+
     public Task<List<TableDto>?> GetTablesAsync(CancellationToken ct = default) =>
         SendAsync<List<TableDto>>(HttpMethod.Get, AppConfig.Routes.Tables, null, ct);
 
@@ -162,6 +165,8 @@ public sealed class TableDto
     public string Name { get; set; } = "";
     public int Seats { get; set; }
     public string Status { get; set; } = "";
+    public Guid FloorId { get; set; }
+    public string FloorName { get; set; } = "";
 }
 
 public sealed class TableOrderResult
