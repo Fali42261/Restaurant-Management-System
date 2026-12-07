@@ -196,8 +196,8 @@
                                 <VerticalStackLayout Spacing="10">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <VerticalStackLayout Spacing="2">
-                                            <Label Text="Create Table Order" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
-                                            <Label Text="{Binding SelectedTable.Name, StringFormat='Selected: {0}'}" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/>
+                                            <Label Text="{Binding SelectedTable.Name, StringFormat='{0} – Order'}" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
+                                            <Label Text="Select menu items and manage quantities" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
                                         </VerticalStackLayout>
                                         <Button Grid.Column="1" Text="✕" Clicked="CloseTableOrderPanelClicked" BackgroundColor="#EEF2FF" TextColor="#334155" Padding="8,3" FontSize="12"/>
                                     </Grid>
