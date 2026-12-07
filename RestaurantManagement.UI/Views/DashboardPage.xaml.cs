@@ -2,6 +2,7 @@ using RestaurantManagement.UI.Services;
 using RestaurantManagement.UI.Services.Api;
 using RestaurantManagement.UI.Configuration;
 using System.Text.Json;
+using System.Globalization;
 using RestaurantManagement.UI.Models;
 using RestaurantManagement.UI.ViewModels;
 
@@ -16,6 +17,8 @@ public partial class DashboardPage : ContentPage
     private string _selectedBillingCycle = "Monthly";
     private string? _currentSubscriptionPlanCode;
     private readonly Dictionary<string, Guid> _productIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Guid> _menuCategoryIds = new(StringComparer.OrdinalIgnoreCase);
+    private Guid? _editingMenuProductId;
     private readonly List<byte[]> _menuItemImageBytes = [];
     private readonly Dictionary<string, Guid> _orderIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<TableDto> _tables = [];
@@ -1349,182 +1352,206 @@ public partial class DashboardPage : ContentPage
     private async Task LoadProductsAsync(DashboardViewModel vm)
     {
         _productIds.Clear();
+        _menuCategoryIds.Clear();
         vm.SelfServiceProducts.Clear();
-        vm.SetMenuLoadStatus("Refreshing menu items...");
+        vm.SetMenuLoadStatus("Loading categories and dishes from the API...");
         try
         {
-            var page = await new OrdersPosApiService().GetProductsAsync();
+            var service = new OrdersPosApiService();
+            var categoryRows = await service.SendMenuRequestAsync<List<CategoryDto>>(HttpMethod.Get, "api/v1/categories") ?? [];
+            foreach (var category in categoryRows.Where(x => x.IsActive))
+                _menuCategoryIds[category.Name] = category.CategoryId;
+            vm.SetMenuCategories(categoryRows.Where(x => x.IsActive).Select(x => x.Name));
+
+            var page = await service.GetProductsAsync();
             var products = page?.Items ?? [];
             var menuItems = new List<MenuProduct>();
-
             foreach (var product in products)
             {
                 var category = string.IsNullOrWhiteSpace(product.CategoryName)
                     ? (string.IsNullOrWhiteSpace(product.Category) ? "Uncategorised" : product.Category)
                     : product.CategoryName;
-
-                menuItems.Add(new MenuProduct(
-                    product.Name, category, product.Price,
-                    product.Description ?? "No description available.",
-                    product.IsAvailable));
-
+                menuItems.Add(new MenuProduct(product.Name, category, product.Price, product.Description ?? "",
+                    product.IsAvailable, productId: product.ProductId, imageUrl: product.ImageUrl));
                 if (product.IsAvailable)
                 {
                     _productIds[product.Name] = product.ProductId;
-                    vm.SelfServiceProducts.Add(new MenuProduct(
-                        product.Name, category, product.Price, product.Description ?? ""));
+                    vm.SelfServiceProducts.Add(new MenuProduct(product.Name, category, product.Price,
+                        product.Description ?? "", productId: product.ProductId, imageUrl: product.ImageUrl));
                 }
             }
-
+            vm.SetMenuProducts(menuItems);
             vm.TableOrderSearchText = "";
             vm.FilterSelfServiceProducts();
-
-            // Menu Management currently displays its approved dummy UI preview; keep API products for POS only.
             vm.SetMenuLoadStatus(products.Count == 0
-                ? "No menu items found. Items added to your restaurant menu will appear here."
-                : $"Showing {products.Count} menu item(s) from your restaurant.");
+                ? "No dishes found. Use Add New Dish to create the first menu item."
+                : $"Showing {products.Count} dish(es) from your restaurant.");
+            if (FindByName("SelectedMenuCategoryTitle") is Label categoryTitle)
+                categoryTitle.Text = vm.SelectedMenuCategory == "All categories" ? "All Dishes" : vm.SelectedMenuCategory;
         }
-        catch (Exception ex)
+        catch (Exception ex) { vm.SetMenuLoadStatus($"Unable to load menu data: {ex.Message}"); }
+    }
+
+    private async void AddMenuCategoryClicked(object sender, EventArgs e)
+    {
+        var name = await DisplayPromptAsync("Add New Category", "Enter category name", "Submit", "Cancel", "e.g. Desserts", 120);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
         {
-            vm.SetMenuLoadStatus($"Unable to load menu items: {ex.Message}");
+            var service = new OrdersPosApiService();
+            await service.SendMenuRequestAsync<object>(HttpMethod.Post, "api/v1/categories", new { Name = name.Trim(), SortOrder = 0, IsActive = true });
+            if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
         }
+        catch (Exception ex) { await DisplayAlert("Unable to add category", ex.Message, "OK"); }
     }
 
-    // Menu Management is currently a visual dummy-data preview. CRUD is intentionally not persisted.
-    private async void AddDummyCategoryClicked(object sender, EventArgs e)
+    private async void EditMenuCategoryClicked(object sender, EventArgs e)
     {
-        await DisplayAlert("Category preview", "Category creation will be enabled after the dummy UI is approved.", "OK");
+        var name = (sender as Button)?.CommandParameter?.ToString();
+        if (string.IsNullOrWhiteSpace(name) || !_menuCategoryIds.TryGetValue(name, out var id)) return;
+        var updated = await DisplayPromptAsync("Edit Category", "Update category name", "Submit", "Cancel", "Category name", 120, initialValue: name);
+        if (string.IsNullOrWhiteSpace(updated)) return;
+        try
+        {
+            var service = new OrdersPosApiService();
+            await service.SendMenuRequestAsync<object>(HttpMethod.Put, $"api/v1/categories/{id}", new { Name = updated.Trim(), SortOrder = 0, IsActive = true });
+            if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
+        }
+        catch (Exception ex) { await DisplayAlert("Unable to update category", ex.Message, "OK"); }
     }
 
-    private async void EditDummyCategoryClicked(object sender, EventArgs e)
+    private async void DeleteMenuCategoryClicked(object sender, EventArgs e)
     {
-        var category = (sender as Button)?.CommandParameter?.ToString() ?? "Category";
-        await DisplayAlert("Edit category", $"'{category}' is shown as a UI preview. No changes are saved.", "OK");
+        var name = (sender as Button)?.CommandParameter?.ToString();
+        if (string.IsNullOrWhiteSpace(name) || !_menuCategoryIds.TryGetValue(name, out var id)) return;
+        var submit = await DisplayAlert("Confirm Delete", $"Are you sure you want to delete the category '{name}'?", "Submit", "Cancel");
+        if (!submit) return;
+        try
+        {
+            var service = new OrdersPosApiService();
+            await service.SendMenuRequestAsync<object>(HttpMethod.Delete, $"api/v1/categories/{id}");
+            if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
+        }
+        catch (Exception ex) { await DisplayAlert("Unable to delete category", ex.Message, "OK"); }
     }
 
-    private async void DeleteDummyCategoryClicked(object sender, EventArgs e)
+    private void MenuCategorySelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        var category = (sender as Button)?.CommandParameter?.ToString() ?? "Category";
-        await DisplayAlert("Delete category", $"'{category}' is demo content only. No category was deleted.", "OK");
+        if (BindingContext is not DashboardViewModel vm) return;
+        var selected = e.CurrentSelection.FirstOrDefault()?.ToString() ?? "All categories";
+        vm.SelectedMenuCategory = selected;
+        if (FindByName("SelectedMenuCategoryTitle") is Label title)
+            title.Text = selected == "All categories" ? "All Dishes" : selected;
     }
 
-    private void AddDummyMenuItemClicked(object sender, EventArgs e)
+    private void MenuAvailabilityFilterChanged(object sender, EventArgs e)
     {
-        MenuItemNameEntry.Text = string.Empty;
-        MenuItemCategoryEntry.Text = string.Empty;
-        MenuItemPriceEntry.Text = string.Empty;
-        MenuItemDescriptionEntry.Text = string.Empty;
+        if (sender is Picker picker && BindingContext is DashboardViewModel vm && picker.SelectedItem is string filter)
+            vm.MenuAvailabilityFilter = filter;
+    }
+
+    private void AddMenuItemClicked(object sender, EventArgs e)
+    {
+        _editingMenuProductId = null;
+        MenuItemPopupTitle.Text = "Add New Dish";
+        MenuItemNameEntry.Text = "";
+        var selected = ((DashboardViewModel)BindingContext).SelectedMenuCategory;
+        MenuItemCategoryEntry.Text = selected == "All categories" ? "" : selected;
+        MenuItemPriceEntry.Text = "";
+        MenuItemDescriptionEntry.Text = "";
+        MenuItemImageUrlEntry.Text = "";
         MenuItemAvailabilityPicker.SelectedIndex = 0;
         ClearMenuItemImages();
         MenuItemPopup.IsVisible = true;
     }
 
-    private async void ChooseMenuItemImagesClicked(object sender, EventArgs e)
+    private void EditMenuItemClicked(object sender, EventArgs e)
     {
-        try
-        {
-            var files = await Microsoft.Maui.Storage.FilePicker.PickMultipleAsync(new Microsoft.Maui.Storage.PickOptions
-            {
-                PickerTitle = "Select menu item images",
-                FileTypes = Microsoft.Maui.Storage.FilePickerFileType.Images
-            });
-
-            foreach (var file in files)
-            {
-                await using var stream = await file.OpenReadAsync();
-                using var memory = new MemoryStream();
-                await stream.CopyToAsync(memory);
-                var bytes = memory.ToArray();
-                if (bytes.Length == 0) continue;
-
-                _menuItemImageBytes.Add(bytes);
-                MenuItemImagePreview.Children.Add(new Border
-                {
-                    Stroke = Color.FromArgb("#DCE5F5"),
-                    StrokeThickness = 1,
-                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 8 },
-                    Padding = 2,
-                    Content = new Image
-                    {
-                        Source = ImageSource.FromStream(() => new MemoryStream(bytes)),
-                        WidthRequest = 62,
-                        HeightRequest = 62,
-                        Aspect = Aspect.AspectFill
-                    }
-                });
-            }
-
-            MenuItemImageCountLabel.Text = _menuItemImageBytes.Count == 0
-                ? "No images selected"
-                : $"{_menuItemImageBytes.Count} image(s) selected";
-        }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Image selection failed", ex.Message, "OK");
-        }
-    }
-
-    private void ClearMenuItemImagesClicked(object sender, EventArgs e) => ClearMenuItemImages();
-
-    private void ClearMenuItemImages()
-    {
-        _menuItemImageBytes.Clear();
-        MenuItemImagePreview.Children.Clear();
-        MenuItemImageCountLabel.Text = "No images selected";
-    }
-
-    private void CancelMenuItemPopup(object sender, EventArgs e)
-    {
-        MenuItemPopup.IsVisible = false;
+        if ((sender as Button)?.CommandParameter is not MenuProduct product) return;
+        _editingMenuProductId = product.ProductId;
+        MenuItemPopupTitle.Text = "Edit Dish";
+        MenuItemNameEntry.Text = product.Name;
+        MenuItemCategoryEntry.Text = product.Category;
+        MenuItemPriceEntry.Text = product.Price.ToString(CultureInfo.InvariantCulture);
+        MenuItemDescriptionEntry.Text = product.Description;
+        MenuItemImageUrlEntry.Text = product.ImageUrl;
+        MenuItemAvailabilityPicker.SelectedIndex = product.IsAvailable ? 0 : 1;
         ClearMenuItemImages();
+        MenuItemPopup.IsVisible = true;
     }
 
     private async void SaveMenuItemPopup(object sender, EventArgs e)
     {
         var name = MenuItemNameEntry.Text?.Trim();
         var category = MenuItemCategoryEntry.Text?.Trim();
-        var price = MenuItemPriceEntry.Text?.Trim();
-
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(category) || string.IsNullOrWhiteSpace(price))
+        var description = MenuItemDescriptionEntry.Text?.Trim();
+        var imageUrl = MenuItemImageUrlEntry.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(category) ||
+            !decimal.TryParse(MenuItemPriceEntry.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var price) || price <= 0)
         {
-            await DisplayAlert("Required fields", "Please enter item name, category and price.", "OK");
+            await DisplayAlert("Required fields", "Enter a dish name, category and a valid price greater than zero.", "OK");
             return;
         }
-
-        var imageCount = _menuItemImageBytes.Count;
-        var availability = MenuItemAvailabilityPicker.SelectedItem?.ToString() ?? "Available";
-        MenuItemPopup.IsVisible = false;
-        await DisplayAlert("Preview only", $"'{name}' in category '{category}' is a UI preview. Images selected: {imageCount}. Availability: {availability}. API and database saving will be connected in the next phase.", "OK");
-        ClearMenuItemImages();
+        if (!_menuCategoryIds.ContainsKey(category))
+        {
+            await DisplayAlert("Select category", "Please enter an existing category name or create the category first.", "OK");
+            return;
+        }
+        var available = MenuItemAvailabilityPicker.SelectedIndex != 1;
+        try
+        {
+            var service = new OrdersPosApiService();
+            var payload = new { Name = name, Category = category, Description = description, Price = price, ImageUrl = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl };
+            if (_editingMenuProductId.HasValue)
+            {
+                await service.SendMenuRequestAsync<object>(HttpMethod.Put, $"api/v1/products/{_editingMenuProductId.Value}", payload);
+                await service.SendMenuRequestAsync<object>(HttpMethod.Put, $"api/v1/products/{_editingMenuProductId.Value}/availability", new { IsAvailable = available });
+            }
+            else
+            {
+                await service.SendMenuRequestAsync<object>(HttpMethod.Post, "api/v1/products", payload);
+                if (!available)
+                {
+                    var refreshed = await service.GetProductsAsync();
+                    var created = refreshed?.Items?.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+                    if (created != null)
+                        await service.SendMenuRequestAsync<object>(HttpMethod.Put, $"api/v1/products/{created.ProductId}/availability", new { IsAvailable = false });
+                }
+            }
+            MenuItemPopup.IsVisible = false;
+            ClearMenuItemImages();
+            if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
+        }
+        catch (Exception ex) { await DisplayAlert("Unable to save dish", ex.Message, "OK"); }
     }
 
-    private async void EditDummyMenuItemClicked(object sender, EventArgs e)
+    private async void DeleteMenuItemClicked(object sender, EventArgs e)
     {
-        var item = (sender as Button)?.CommandParameter?.ToString() ?? "Menu item";
-        await DisplayAlert("Edit menu item", $"'{item}' is demo content only. The edit form will be added in the next phase.", "OK");
-    }
-
-    private async void DeleteDummyMenuItemClicked(object sender, EventArgs e)
-    {
-        var item = (sender as Button)?.CommandParameter?.ToString() ?? "Menu item";
-        await DisplayAlert("Delete menu item", $"'{item}' is demo content only. No item was deleted.", "OK");
+        if ((sender as Button)?.CommandParameter is not MenuProduct product || product.ProductId == Guid.Empty) return;
+        var submit = await DisplayAlert("Confirm Delete", $"Are you sure you want to delete '{product.Name}'?", "Submit", "Cancel");
+        if (!submit) return;
+        try
+        {
+            var service = new OrdersPosApiService();
+            await service.SendMenuRequestAsync<object>(HttpMethod.Delete, $"api/v1/products/{product.ProductId}");
+            if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
+        }
+        catch (Exception ex) { await DisplayAlert("Unable to delete dish", ex.Message, "OK"); }
     }
 
     private async void RefreshMenuClicked(object sender, EventArgs e)
     {
-        await DisplayAlert("Menu preview", "This Menu Management page is using dummy UI content. API integration will be added after UI approval.", "OK");
+        if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
     }
 
     private void MenuSearchTextChanged(object sender, TextChangedEventArgs e)
     {
-        if (BindingContext is DashboardViewModel vm)
-            vm.MenuSearchText = e.NewTextValue ?? "";
+        if (BindingContext is DashboardViewModel vm) vm.MenuSearchText = e.NewTextValue ?? "";
     }
 
     private void MenuCategoryChanged(object sender, EventArgs e)
     {
-        if (sender is Picker picker && BindingContext is DashboardViewModel vm &&
-            picker.SelectedItem is string category)
+        if (sender is Picker picker && BindingContext is DashboardViewModel vm && picker.SelectedItem is string category)
             vm.SelectedMenuCategory = category;
     }
 
