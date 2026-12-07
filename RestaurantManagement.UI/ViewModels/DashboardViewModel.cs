@@ -614,23 +614,24 @@ public sealed class DashboardViewModel : BaseViewModel
     {
         MenuManagementProducts.Clear();
         foreach (var product in products) MenuManagementProducts.Add(product);
-
-        MenuCategories.Clear();
-        MenuCategories.Add("All categories");
-        foreach (var category in MenuManagementProducts.Select(p => p.Category)
-                     .Where(c => !string.IsNullOrWhiteSpace(c))
-                     .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c))
-            MenuCategories.Add(category);
-
-        if (!MenuCategories.Contains(SelectedMenuCategory))
-            SelectedMenuCategory = "All categories";
-
         OnPropertyChanged(nameof(MenuTotalCount));
         OnPropertyChanged(nameof(MenuEmpty));
         OnPropertyChanged(nameof(MenuAvailableCount));
         OnPropertyChanged(nameof(MenuUnavailableCount));
         OnPropertyChanged(nameof(MenuCategoryCount));
         RefreshFilteredMenuProducts();
+    }
+
+    public void SetMenuCategories(IEnumerable<string> categories)
+    {
+        MenuCategories.Clear();
+        MenuCategories.Add("All categories");
+        foreach (var category in categories.Where(c => !string.IsNullOrWhiteSpace(c))
+                     .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c))
+            MenuCategories.Add(category);
+        if (!MenuCategories.Contains(SelectedMenuCategory))
+            SelectedMenuCategory = "All categories";
+        OnPropertyChanged(nameof(MenuCategoryCount));
     }
 
     public void SetMenuLoadStatus(string status) => MenuLoadStatus = status;
@@ -1032,8 +1033,13 @@ public sealed class FloorRecord : BaseViewModel
 
 public sealed class MenuProduct
 {
-    public MenuProduct(string name, string category, decimal price, string description, bool isAvailable = true, bool isVeg = true)
-    { Name = name; Category = category; Price = price; Description = description; IsAvailable = isAvailable; IsVeg = isVeg; }
+    public MenuProduct(string name, string category, decimal price, string description, bool isAvailable = true, bool isVeg = true, Guid productId = default, string? imageUrl = null)
+    {
+        ProductId = productId; Name = name; Category = category; Price = price;
+        Description = description; IsAvailable = isAvailable; IsVeg = isVeg;
+        ImageUrl = imageUrl ?? string.Empty;
+    }
+    public Guid ProductId { get; }
     public string Name { get; }
     public string Category { get; }
     public decimal Price { get; }
@@ -1041,6 +1047,7 @@ public sealed class MenuProduct
     public string Description { get; }
     public bool IsAvailable { get; }
     public bool IsVeg { get; }
+    public string ImageUrl { get; }
     public string FoodTypeDotColor => IsVeg ? "#16A34A" : "#DC2626";
     public string AvailabilityText => IsAvailable ? "Available" : "Unavailable";
 }
