@@ -232,24 +232,15 @@ public partial class DashboardPage : ContentPage
         if (FindByName("MenuItemFormGrid") is not Grid form ||
             FindByName("MenuItemImagePanel") is not VerticalStackLayout imagePanel ||
             FindByName("MenuItemFieldsPanel") is not VerticalStackLayout fieldsPanel) return;
+
+        // File upload is not supported by the current catalog API; use the Image URL field.
+        imagePanel.IsVisible = false;
         form.ColumnDefinitions.Clear();
         form.RowDefinitions.Clear();
-        if (width < 760)
-        {
-            form.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            form.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            form.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            Grid.SetColumn(imagePanel, 0); Grid.SetRow(imagePanel, 0);
-            Grid.SetColumn(fieldsPanel, 0); Grid.SetRow(fieldsPanel, 1);
-        }
-        else
-        {
-            form.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(230)));
-            form.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            form.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            Grid.SetColumn(imagePanel, 0); Grid.SetRow(imagePanel, 0);
-            Grid.SetColumn(fieldsPanel, 1); Grid.SetRow(fieldsPanel, 0);
-        }
+        form.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        form.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        Grid.SetColumn(imagePanel, 0); Grid.SetRow(imagePanel, 0);
+        Grid.SetColumn(fieldsPanel, 0); Grid.SetRow(fieldsPanel, 0);
     }
 
     private void ApplyResponsiveCardWidths(double cardWidth)
