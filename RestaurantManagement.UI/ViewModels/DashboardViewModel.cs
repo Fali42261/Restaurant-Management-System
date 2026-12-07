@@ -10,6 +10,7 @@ public sealed class DashboardViewModel : BaseViewModel
     private string _searchText = "";
     private string _menuSearchText = "";
     private string _selectedMenuCategory = "All categories";
+    private string _menuAvailabilityFilter = "All dishes";
     private string _menuLoadStatus = "Loading menu items...";
     private string _selectedSection = "Dashboard";
     private int _orderSequence = 2000;
@@ -603,6 +604,11 @@ public sealed class DashboardViewModel : BaseViewModel
         get => _selectedMenuCategory;
         set { if (SetProperty(ref _selectedMenuCategory, value ?? "All categories")) RefreshFilteredMenuProducts(); }
     }
+    public string MenuAvailabilityFilter
+    {
+        get => _menuAvailabilityFilter;
+        set { if (SetProperty(ref _menuAvailabilityFilter, value ?? "All dishes")) RefreshFilteredMenuProducts(); }
+    }
     public int MenuTotalCount => MenuManagementProducts.Count;
     public bool MenuEmpty => MenuManagementProducts.Count == 0;
     public bool MenuFilterEmpty => MenuManagementProducts.Count > 0 && FilteredMenuProducts.Count == 0;
@@ -643,6 +649,9 @@ public sealed class DashboardViewModel : BaseViewModel
         var category = SelectedMenuCategory;
         var filtered = MenuManagementProducts.Where(p =>
             (category == "All categories" || p.Category.Equals(category, StringComparison.OrdinalIgnoreCase)) &&
+            (MenuAvailabilityFilter == "All dishes" ||
+             (MenuAvailabilityFilter == "Available" && p.IsAvailable) ||
+             (MenuAvailabilityFilter == "Unavailable" && !p.IsAvailable)) &&
             (string.IsNullOrWhiteSpace(search) ||
              p.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
              p.Category.Contains(search, StringComparison.OrdinalIgnoreCase) ||
