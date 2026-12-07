@@ -355,7 +355,24 @@ END CATCH", P("@Id", id));
             return Conflict(new {success=false,message="Kitchen ticket status transition is not allowed."});
         if(outcome!="Updated")
             return Conflict(new {success=false,message="Kitchen ticket was changed by another request. Refresh and try again."});
-        return Success(null,"Kitchen ticket updated.");
+
+        var tableStatus = status switch
+        {
+            "Preparing" => "Preparing",
+            "Ready" => "Ready",
+            "Served" => "Served",
+            _ => null
+        };
+        if (tableStatus is not null)
+        {
+            await Db.ExecuteAsync(@"UPDATE t SET t.Status=@Status,t.UpdatedAt=SYSUTCDATETIME()
+FROM dbo.RestaurantTables t
+INNER JOIN dbo.Orders o ON o.TableId=t.TableId AND o.IsDeleted=0
+INNER JOIN dbo.KitchenTickets kt ON kt.OrderId=o.OrderId
+WHERE kt.TicketId=@TicketId AND t.IsDeleted=0",
+                P("@Status",tableStatus),P("@TicketId",id));
+        }
+        return Success(null,"Kitchen ticket and linked table status updated.");
     }
 
     [HttpGet("bills/{id:guid}")]
