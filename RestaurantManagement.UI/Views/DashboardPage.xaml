@@ -1201,7 +1201,7 @@
             <ScrollView VerticalScrollBarVisibility="Default"><VerticalStackLayout Spacing="14">
                 <Grid ColumnDefinitions="*,Auto">
                     <VerticalStackLayout Spacing="3">
-                        <Label Text="Add Menu Item" FontSize="21" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#93C5FD}"/>
+                        <Label x:Name="MenuItemPopupTitle" Text="Add New Dish" FontSize="21" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#93C5FD}"/>
                         <Label Text="Add item details and upload one or more food photos" FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
                     </VerticalStackLayout>
                     <Button Grid.Column="1" Text="✕" Clicked="CancelMenuItemPopup" BackgroundColor="{AppThemeBinding Light=#EEF2FF, Dark=#172554}" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#DCE6FF}" WidthRequest="36" HeightRequest="36" Padding="0"/>
@@ -1252,6 +1252,7 @@
                         <VerticalStackLayout Spacing="5">
                             <Label Text="Description" FontSize="11" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
                             <Editor x:Name="MenuItemDescriptionEntry" Placeholder="Write a short description about this item..." AutoSize="TextChanges" HeightRequest="96" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#172554}"/>
+                            <Entry x:Name="MenuItemImageUrlEntry" Placeholder="Dish image URL (https://...)" Keyboard="Url" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#172554}"/>
                         </VerticalStackLayout>
                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="9" Margin="0,5,0,0">
                             <Label Text="Fields marked for menu setup" FontSize="10" TextColor="{AppThemeBinding Light=#94A3B8, Dark=#7185A8}" VerticalTextAlignment="Center"/>
