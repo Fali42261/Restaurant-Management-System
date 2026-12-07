@@ -201,9 +201,12 @@
                                         </VerticalStackLayout>
                                         <Button Grid.Column="1" Text="✕" Clicked="CloseTableOrderPanelClicked" BackgroundColor="#EEF2FF" TextColor="#334155" Padding="8,3" FontSize="12"/>
                                     </Grid>
-                                    <Label Text="Choose menu items" FontSize="14" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
+                                    <Label Text="Search menu items" FontSize="14" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
+                                    <Entry x:Name="TableOrderSearchEntry" Placeholder="Type at least 2 characters to search..." TextChanged="TableOrderSearchChanged"
+                                           BackgroundColor="{AppThemeBinding Light=#F1F5F9, Dark=#1E293B}" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"
+                                           PlaceholderColor="#94A3B8" ClearButtonVisibility="WhileEditing"/>
                                     <Label Text="{Binding MenuLoadStatus}" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
-                                    <CollectionView ItemsSource="{Binding SelfServiceProducts}" HeightRequest="225" SelectionMode="None">
+                                    <CollectionView ItemsSource="{Binding FilteredSelfServiceProducts}" HeightRequest="225" SelectionMode="None">
                                         <CollectionView.ItemTemplate><DataTemplate>
                                             <Grid ColumnDefinitions="*,Auto" Padding="5,7" ColumnSpacing="8">
                                                 <VerticalStackLayout Spacing="2">
@@ -241,11 +244,11 @@
                                         <Label Text="Order Total" FontSize="14" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
                                         <Label Grid.Column="1" Text="{Binding TableOrderSubtotalText}" FontSize="18" FontAttributes="Bold" TextColor="#2563EB"/>
                                     </Grid>
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                        <Button Text="Clear" Clicked="ClearTableOrderClicked" BackgroundColor="#F1F5F9" TextColor="#475569" FontSize="12" Padding="12,8"/>
-                                        <Button Grid.Column="1" Text="Send Order to KOT  →" Clicked="SendTableOrderToKotClicked" BackgroundColor="#2563EB" TextColor="White" FontAttributes="Bold" FontSize="13" Padding="12,9"/>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <Button Text="KOT" Clicked="SendTableOrderToKotClicked" BackgroundColor="#167B45" TextColor="White" FontAttributes="Bold" FontSize="13" Padding="12,10"/>
+                                        <Button Grid.Column="1" Text="Billing" Clicked="GenerateTableBillClicked" BackgroundColor="#2563A8" TextColor="White" FontAttributes="Bold" FontSize="13" Padding="12,10"/>
                                     </Grid>
-                                    <Label Text="Order will be saved and forwarded to the kitchen KOT queue." FontSize="10" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
+                                    <Label Text="KOT sends the order to the kitchen. Billing generates an unpaid invoice; payment and table closure happen later at cashier." FontSize="10" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
                                 </VerticalStackLayout>
                             </Border>
                         </Grid>
