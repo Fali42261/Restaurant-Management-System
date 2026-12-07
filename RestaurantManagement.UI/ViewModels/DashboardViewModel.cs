@@ -120,6 +120,7 @@ public sealed class DashboardViewModel : BaseViewModel
             new("Butter Naan", "Breads", 45m, "Soft tandoor-baked naan."),
             new("Gulab Jamun", "Desserts", 80m, "Two pieces served warm.")
         };
+        FilteredSelfServiceProducts = new ObservableCollection<MenuProduct>();
         MenuManagementProducts = new ObservableCollection<MenuProduct>();
         FilteredMenuProducts = new ObservableCollection<MenuProduct>();
         MenuCategories = new ObservableCollection<string> { "All categories" };
@@ -570,6 +571,24 @@ public sealed class DashboardViewModel : BaseViewModel
     public int PaidBillCount => Bills.Count(b => b.Status == "Paid");
     public int UnpaidBillCount => Bills.Count(b => b.Status == "Unpaid");
     public ObservableCollection<MenuProduct> SelfServiceProducts { get; }
+    public ObservableCollection<MenuProduct> FilteredSelfServiceProducts { get; }
+    private string _tableOrderSearchText = "";
+    public string TableOrderSearchText
+    {
+        get => _tableOrderSearchText;
+        set { if (SetProperty(ref _tableOrderSearchText, value)) FilterSelfServiceProducts(); }
+    }
+
+    public void FilterSelfServiceProducts()
+    {
+        var query = (TableOrderSearchText ?? "").Trim();
+        var matches = query.Length < 2
+            ? Enumerable.Empty<MenuProduct>()
+            : SelfServiceProducts.Where(p => p.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || p.Category.Contains(query, StringComparison.OrdinalIgnoreCase));
+        FilteredSelfServiceProducts.Clear();
+        foreach (var product in matches) FilteredSelfServiceProducts.Add(product);
+    }
     public ObservableCollection<MenuProduct> MenuManagementProducts { get; }
     public ObservableCollection<MenuProduct> FilteredMenuProducts { get; }
     public ObservableCollection<string> MenuCategories { get; }
@@ -940,7 +959,7 @@ public sealed class TableRecord : BaseViewModel
     public string DetailText { get => _detailText; private set => SetProperty(ref _detailText, value); }
     public string ActionText => Status switch { "Available" => "Start Order", "Reserved" => "Seat Guest", "Order Placed" => "Send to KOT", "Preparing" => "Mark Ready", "Ready" => "Serve", "Served" => "Start Dining", "Dining" => "Request Bill", "Bill Pending" => "Checkout", _ => "Next" };
     public string StatusColor => Status switch { "Available" => "#368C55", "Reserved" => "#B17B16", "Occupied" => "#23658A", "Cleaning" => "#8A5BB5", "OutOfService" => "#B94B45", "Order Placed" => "#23658A", "Preparing" => "#8A5BB5", "Ready" => "#B45B21", "Served" or "Dining" => "#075B63", "Bill Pending" => "#B94B45", _ => "#536159" };
-    public Color CardColor => Color.FromArgb(Status is "Served" or "Dining" ? "#DDF1F7" : Status == "Available" ? "#F4F7F7" : "#E8F4FA");
+    public Color CardColor => Color.FromArgb(Status == "Available" ? "#FFFFFF" : Status is "Served" or "Dining" ? "#DCEEFF" : "#E5E7EB");
     public Brush BorderBrush => new SolidColorBrush(Color.FromArgb(Status == "Available" ? "#CFDADD" : Status == "Reserved" ? "#E5C86A" : "#A8D3E6"));
 
     public void SetStatus(string status)
