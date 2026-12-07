@@ -555,170 +555,87 @@
                         </CollectionView>
                     </VerticalStackLayout>
 
-                    <VerticalStackLayout IsVisible="{Binding IsMenuManagementSection}" Spacing="16">
-                        <VerticalStackLayout Spacing="3">
-                            <Label Text="Menu Management" FontSize="25" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />
-                            <Label Text="Manage all menu items category-wise." FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
-                        </VerticalStackLayout>
-
+                    <VerticalStackLayout IsVisible="{Binding IsMenuManagementSection}" Spacing="12">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                            <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#263A5E}" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="9">
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7">
-                                    <Label Text="⌕" FontSize="19" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
-                                    <Entry Grid.Column="1" Placeholder="Search menu..." FontSize="12" HeightRequest="34" />
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="Menu Management" FontSize="25" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />
+                                <Label Text="Manage categories and dishes for your restaurant." FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Text="↻ Refresh" Clicked="RefreshMenuClicked" BackgroundColor="#E8EEFF" TextColor="#1E40AF" FontSize="11" Padding="12,7" VerticalOptions="Center"/>
+                        </Grid>
+                        <Grid x:Name="MenuManagementWorkspace" ColumnDefinitions="230,*" ColumnSpacing="14" RowDefinitions="Auto">
+                            <Border Grid.Column="0" Style="{StaticResource DashboardCardStyle}" Padding="12">
+                                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="Dishes Category" FontSize="17" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" VerticalTextAlignment="Center"/>
+                                        <Label Grid.Column="1" Text="{Binding MenuCategoryCount}" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
+                                    </Grid>
+                                    <CollectionView Grid.Row="1" x:Name="MenuCategoryList" ItemsSource="{Binding MenuCategories}" SelectionMode="Single" SelectionChanged="MenuCategorySelectionChanged">
+                                        <CollectionView.ItemsLayout><LinearItemsLayout Orientation="Vertical" ItemSpacing="7"/></CollectionView.ItemsLayout>
+                                        <CollectionView.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#263A5E}" StrokeThickness="1" StrokeShape="RoundRectangle 9" Padding="9" BackgroundColor="{AppThemeBinding Light=White, Dark=#172554}">
+                                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="3">
+                                                        <Label Text="{Binding .}" FontSize="12" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" VerticalTextAlignment="Center" LineBreakMode="TailTruncation"/>
+                                                        <Button Grid.Column="1" Text="✎" Clicked="EditMenuCategoryClicked" CommandParameter="{Binding .}" FontSize="11" Padding="5,2" BackgroundColor="Transparent" TextColor="#2563EB"/>
+                                                        <Button Grid.Column="2" Text="×" Clicked="DeleteMenuCategoryClicked" CommandParameter="{Binding .}" FontSize="14" Padding="5,2" BackgroundColor="Transparent" TextColor="#BE123C"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </CollectionView.ItemTemplate>
+                                    </CollectionView>
+                                    <Button Grid.Row="2" Text="＋ Add New Category" Clicked="AddMenuCategoryClicked" BackgroundColor="#2563A6" TextColor="White" FontSize="12" Padding="10,9"/>
                                 </Grid>
                             </Border>
-                            <Button Grid.Column="1" Text="Add Item" Clicked="AddDummyMenuItemClicked" BackgroundColor="#E8EEFF" TextColor="#1E40AF" FontSize="11" Padding="12,7" VerticalOptions="Center"/>
+                            <VerticalStackLayout Grid.Column="1" Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <Label Text="Manage Dishes" FontSize="21" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" VerticalTextAlignment="Center"/>
+                                    <Button Grid.Column="1" Text="＋ Add New Dish" Clicked="AddMenuItemClicked" BackgroundColor="#2563A6" TextColor="White" FontSize="12" Padding="13,8"/>
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Border Style="{StaticResource DashboardCardStyle}" Padding="8">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7">
+                                            <Label Text="⌕" FontSize="19" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
+                                            <Entry Grid.Column="1" Placeholder="Search dishes..." Text="{Binding MenuSearchText}" FontSize="12" HeightRequest="36"/>
+                                        </Grid>
+                                    </Border>
+                                    <Picker x:Name="MenuAvailabilityFilter" Grid.Column="1" Title="Filter" WidthRequest="125" FontSize="12" SelectedIndexChanged="MenuAvailabilityFilterChanged">
+                                        <Picker.Items><x:String>All dishes</x:String><x:String>Available</x:String><x:String>Unavailable</x:String></Picker.Items>
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label x:Name="SelectedMenuCategoryTitle" Text="All Dishes" FontSize="17" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" VerticalTextAlignment="Center"/>
+                                    <Label Grid.Column="1" Text="{Binding MenuTotalCount, StringFormat='{0} dishes'}" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
+                                </Grid>
+                                <CollectionView x:Name="MenuDishesList" ItemsSource="{Binding FilteredMenuProducts}" SelectionMode="None">
+                                    <CollectionView.ItemsLayout><GridItemsLayout x:Name="MenuDishesItemsLayout" Orientation="Vertical" Span="3" HorizontalItemSpacing="10" VerticalItemSpacing="10"/></CollectionView.ItemsLayout>
+                                    <CollectionView.EmptyView>
+                                        <VerticalStackLayout Padding="18" Spacing="6">
+                                            <Label Text="No dishes found" FontSize="15" FontAttributes="Bold" HorizontalTextAlignment="Center" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
+                                            <Label Text="Add a dish or change your search/filter." FontSize="11" HorizontalTextAlignment="Center" TextColor="{AppThemeBinding Light=#94A3B8, Dark=#7186A8}"/>
+                                        </VerticalStackLayout>
+                                    </CollectionView.EmptyView>
+                                    <CollectionView.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource DashboardCardStyle}" Padding="9">
+                                                <VerticalStackLayout Spacing="6">
+                                                    <Image Source="{Binding ImageUrl}" Aspect="AspectFill" HeightRequest="112" BackgroundColor="{AppThemeBinding Light=#EEF2FF, Dark=#172554}"/>
+                                                    <Label Text="{Binding Category}" FontSize="10" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
+                                                    <Label Text="{Binding Name}" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" LineBreakMode="TailTruncation" MaxLines="2"/>
+                                                    <Label Text="{Binding PriceText}" FontSize="13" FontAttributes="Bold" TextColor="#2563EB"/>
+                                                    <Label Text="{Binding AvailabilityText}" FontSize="10" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
+                                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                                                        <Button Text="Edit" Clicked="EditMenuItemClicked" CommandParameter="{Binding .}" FontSize="10" Padding="6,5" BackgroundColor="#E8EEFF" TextColor="#2563EB"/>
+                                                        <Button Grid.Column="1" Text="Delete" Clicked="DeleteMenuItemClicked" CommandParameter="{Binding .}" FontSize="10" Padding="6,5" BackgroundColor="#FFF1F2" TextColor="#BE123C"/>
+                                                    </Grid>
+                                                </VerticalStackLayout>
+                                            </Border>
+                                        </DataTemplate>
+                                    </CollectionView.ItemTemplate>
+                                </CollectionView>
+                                <Label Text="{Binding MenuLoadStatus}" FontSize="10" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
+                            </VerticalStackLayout>
                         </Grid>
-
-                        <VerticalStackLayout Spacing="9">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label Text="Biryani" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}"/>
-                                <Label Grid.Column="1" Text="Total 5 items" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
-                            </Grid>
-                            <FlexLayout x:Name="SelfServiceMenuFlexOne" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Start">
-                                <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
-                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
-                                        <Image Source="https://images.unsplash.com/photo-1563379091339-03246963d96c?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
-                                            <Label Text="Chicken Dum Biryani" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
-                                            <Label Text="₹249" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/>
-                                        </VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center">
-                                            <Button Text="Edit" Clicked="EditDummyMenuItemClicked" CommandParameter="Chicken Dum Biryani" FontSize="9" Padding="7,3" BackgroundColor="#E8EEFF" TextColor="#2563EB"/>
-                                            <Button Text="Delete" Clicked="DeleteDummyMenuItemClicked" CommandParameter="Chicken Dum Biryani" FontSize="9" Padding="7,3" BackgroundColor="#FFF1F2" TextColor="#BE123C"/>
-                                        </VerticalStackLayout>
-                                    </Grid>
-                                </Border>
-                                <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
-                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
-                                        <Image Source="https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
-                                            <Label Text="Mutton Biryani" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
-                                            <Label Text="₹329" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/>
-                                        </VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center">
-                                            <Button Text="Edit" Clicked="EditDummyMenuItemClicked" CommandParameter="Mutton Biryani" FontSize="9" Padding="7,3" BackgroundColor="#E8EEFF" TextColor="#2563EB"/>
-                                            <Button Text="Delete" Clicked="DeleteDummyMenuItemClicked" CommandParameter="Mutton Biryani" FontSize="9" Padding="7,3" BackgroundColor="#FFF1F2" TextColor="#BE123C"/>
-                                        </VerticalStackLayout>
-                                    </Grid>
-                                </Border>
-                                <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
-                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
-                                        <Image Source="https://images.unsplash.com/photo-1563379091339-03246963d96c?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
-                                            <Label Text="Veg Biryani" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
-                                            <Label Text="₹199" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/>
-                                        </VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center">
-                                            <Button Text="Edit" Clicked="EditDummyMenuItemClicked" CommandParameter="Veg Biryani" FontSize="9" Padding="7,3" BackgroundColor="#E8EEFF" TextColor="#2563EB"/>
-                                            <Button Text="Delete" Clicked="DeleteDummyMenuItemClicked" CommandParameter="Veg Biryani" FontSize="9" Padding="7,3" BackgroundColor="#FFF1F2" TextColor="#BE123C"/>
-                                        </VerticalStackLayout>
-                                    </Grid>
-                                </Border>
-                                <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
-                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
-                                        <Image Source="https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
-                                            <Label Text="Egg Biryani" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
-                                            <Label Text="₹179" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/>
-                                        </VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center">
-                                            <Button Text="Edit" Clicked="EditDummyMenuItemClicked" CommandParameter="Egg Biryani" FontSize="9" Padding="7,3" BackgroundColor="#E8EEFF" TextColor="#2563EB"/>
-                                            <Button Text="Delete" Clicked="DeleteDummyMenuItemClicked" CommandParameter="Egg Biryani" FontSize="9" Padding="7,3" BackgroundColor="#FFF1F2" TextColor="#BE123C"/>
-                                        </VerticalStackLayout>
-                                    </Grid>
-                                </Border>
-                                <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
-                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
-                                        <Image Source="https://images.unsplash.com/photo-1563379091339-03246963d96c?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
-                                            <Label Text="Chicken Tikka Biryani" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
-                                            <Label Text="₹289" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/>
-                                        </VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center">
-                                            <Button Text="Edit" Clicked="EditDummyMenuItemClicked" CommandParameter="Chicken Tikka Biryani" FontSize="9" Padding="7,3" BackgroundColor="#E8EEFF" TextColor="#2563EB"/>
-                                            <Button Text="Delete" Clicked="DeleteDummyMenuItemClicked" CommandParameter="Chicken Tikka Biryani" FontSize="9" Padding="7,3" BackgroundColor="#FFF1F2" TextColor="#BE123C"/>
-                                        </VerticalStackLayout>
-                                    </Grid>
-                                </Border>
-                            </FlexLayout>
-                        </VerticalStackLayout>
-
-                        <VerticalStackLayout Spacing="9">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label Text="Dal" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}"/>
-                                <Label Grid.Column="1" Text="Total 5 items" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
-                            </Grid>
-                            <FlexLayout x:Name="SelfServiceMenuFlexTwo" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Start">
-                                <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
-                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
-                                        <Image Source="https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="Dal Tadka" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/><Label Text="₹149" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/></VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center"><Button Text="Edit" Clicked="EditDummyMenuItemClicked" CommandParameter="Dal Tadka" FontSize="9" Padding="7,3" BackgroundColor="#E8EEFF" TextColor="#2563EB"/><Button Text="Delete" Clicked="DeleteDummyMenuItemClicked" CommandParameter="Dal Tadka" FontSize="9" Padding="7,3" BackgroundColor="#FFF1F2" TextColor="#BE123C"/></VerticalStackLayout>
-                                    </Grid>
-                                </Border>
-                                <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
-                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
-                                        <Image Source="https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="Dal Fry" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/><Label Text="₹139" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/></VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center"><Button Text="Edit" Clicked="EditDummyMenuItemClicked" CommandParameter="Dal Fry" FontSize="9" Padding="7,3" BackgroundColor="#E8EEFF" TextColor="#2563EB"/><Button Text="Delete" Clicked="DeleteDummyMenuItemClicked" CommandParameter="Dal Fry" FontSize="9" Padding="7,3" BackgroundColor="#FFF1F2" TextColor="#BE123C"/></VerticalStackLayout>
-                                    </Grid>
-                                </Border>
-                                <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
-                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
-                                        <Image Source="https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="Dal Makhani" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/><Label Text="₹189" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/></VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center"><Button Text="Edit" Clicked="EditDummyMenuItemClicked" CommandParameter="Dal Makhani" FontSize="9" Padding="7,3" BackgroundColor="#E8EEFF" TextColor="#2563EB"/><Button Text="Delete" Clicked="DeleteDummyMenuItemClicked" CommandParameter="Dal Makhani" FontSize="9" Padding="7,3" BackgroundColor="#FFF1F2" TextColor="#BE123C"/></VerticalStackLayout>
-                                    </Grid>
-                                </Border>
-                                <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
-                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
-                                        <Image Source="https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="Yellow Dal" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/><Label Text="₹129" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/></VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center"><Button Text="Edit" Clicked="EditDummyMenuItemClicked" CommandParameter="Yellow Dal" FontSize="9" Padding="7,3" BackgroundColor="#E8EEFF" TextColor="#2563EB"/><Button Text="Delete" Clicked="DeleteDummyMenuItemClicked" CommandParameter="Yellow Dal" FontSize="9" Padding="7,3" BackgroundColor="#FFF1F2" TextColor="#BE123C"/></VerticalStackLayout>
-                                    </Grid>
-                                </Border>
-                                <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
-                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
-                                        <Image Source="https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="Chana Dal" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/><Label Text="₹139" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/></VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center"><Button Text="Edit" Clicked="EditDummyMenuItemClicked" CommandParameter="Chana Dal" FontSize="9" Padding="7,3" BackgroundColor="#E8EEFF" TextColor="#2563EB"/><Button Text="Delete" Clicked="DeleteDummyMenuItemClicked" CommandParameter="Chana Dal" FontSize="9" Padding="7,3" BackgroundColor="#FFF1F2" TextColor="#BE123C"/></VerticalStackLayout>
-                                    </Grid>
-                                </Border>
-                            </FlexLayout>
-                        </VerticalStackLayout>
-
-                        <VerticalStackLayout Spacing="9">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label Text="Roti" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}"/>
-                                <Label Grid.Column="1" Text="Total 3 items" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
-                            </Grid>
-                            <FlexLayout x:Name="SelfServiceMenuFlexThree" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Start">
-                                <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
-                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
-                                        <Image Source="https://images.unsplash.com/photo-1601050690597-df0568f70950?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="Tandoori Roti" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/><Label Text="₹25" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/></VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center"><Button Text="Edit" Clicked="EditDummyMenuItemClicked" CommandParameter="Tandoori Roti" FontSize="9" Padding="7,3" BackgroundColor="#E8EEFF" TextColor="#2563EB"/><Button Text="Delete" Clicked="DeleteDummyMenuItemClicked" CommandParameter="Tandoori Roti" FontSize="9" Padding="7,3" BackgroundColor="#FFF1F2" TextColor="#BE123C"/></VerticalStackLayout>
-                                    </Grid>
-                                </Border>
-                                <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
-                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
-                                        <Image Source="https://images.unsplash.com/photo-1601050690597-df0568f70950?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="Butter Naan" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/><Label Text="₹45" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/></VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center"><Button Text="Edit" Clicked="EditDummyMenuItemClicked" CommandParameter="Butter Naan" FontSize="9" Padding="7,3" BackgroundColor="#E8EEFF" TextColor="#2563EB"/><Button Text="Delete" Clicked="DeleteDummyMenuItemClicked" CommandParameter="Butter Naan" FontSize="9" Padding="7,3" BackgroundColor="#FFF1F2" TextColor="#BE123C"/></VerticalStackLayout>
-                                    </Grid>
-                                </Border>
-                                <Border WidthRequest="235" Margin="0,0,10,10" Padding="9" Style="{StaticResource DashboardCardStyle}">
-                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
-                                        <Image Source="https://images.unsplash.com/photo-1601050690597-df0568f70950?w=120&amp;h=120&amp;fit=crop" WidthRequest="48" HeightRequest="48" Aspect="AspectFill"/>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="Plain Roti" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/><Label Text="₹15" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/></VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center"><Button Text="Edit" Clicked="EditDummyMenuItemClicked" CommandParameter="Plain Roti" FontSize="9" Padding="7,3" BackgroundColor="#E8EEFF" TextColor="#2563EB"/><Button Text="Delete" Clicked="DeleteDummyMenuItemClicked" CommandParameter="Plain Roti" FontSize="9" Padding="7,3" BackgroundColor="#FFF1F2" TextColor="#BE123C"/></VerticalStackLayout>
-                                    </Grid>
-                                </Border>
-                            </FlexLayout>
-                        </VerticalStackLayout>
-                        <Label Text="Demo content only • Categories and menu items are not connected to the API or database yet." FontSize="10" HorizontalTextAlignment="Center" TextColor="{AppThemeBinding Light=#94A3B8, Dark=#7186A8}" Margin="0,4,0,8"/>
                     </VerticalStackLayout>
 
                     <VerticalStackLayout IsVisible="{Binding IsSettingsSection}" Spacing="14">
