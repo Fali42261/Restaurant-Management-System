@@ -39,6 +39,7 @@ public partial class DashboardPage : ContentPage
             vm.RefreshTableTimers();
             _ = LoadOrdersAsync(vm);
             _ = LoadTableDashboardDataAsync(vm);
+            _ = LoadProductsAsync(vm);
             // Subscription endpoints are intentionally called only when the user
             // opens Subscription from the menu (or presses its refresh button).
             _tableTimer.Start();
@@ -102,6 +103,32 @@ public partial class DashboardPage : ContentPage
         ConfigureSummaryGrid((Grid)FindByName("TableStatusGrid"), width < 390 ? 1 : width < 650 ? 2 : 4);
         ConfigureSummaryGrid((Grid)FindByName("FloorSummaryGrid"), width < 390 ? 1 : width < 650 ? 2 : 3);
         ConfigureResponsiveGrid((Grid)FindByName("BottomGrid"), width < 760, 1.25);
+
+        if (FindByName("MenuManagementWorkspace") is Grid menuWorkspace &&
+            FindByName("MenuCategoriesPanel") is View categoryPanel &&
+            FindByName("MenuDishesPanel") is View dishesPanel)
+        {
+            menuWorkspace.ColumnDefinitions.Clear();
+            menuWorkspace.RowDefinitions.Clear();
+            if (width < 760)
+            {
+                menuWorkspace.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+                menuWorkspace.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                menuWorkspace.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                Grid.SetColumn(categoryPanel, 0); Grid.SetRow(categoryPanel, 0);
+                Grid.SetColumn(dishesPanel, 0); Grid.SetRow(dishesPanel, 1);
+            }
+            else
+            {
+                menuWorkspace.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(230)));
+                menuWorkspace.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+                menuWorkspace.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                Grid.SetColumn(categoryPanel, 0); Grid.SetRow(categoryPanel, 0);
+                Grid.SetColumn(dishesPanel, 1); Grid.SetRow(dishesPanel, 0);
+            }
+        }
+        if (FindByName("MenuDishesItemsLayout") is GridItemsLayout menuItemsLayout)
+            menuItemsLayout.Span = width < 520 ? 1 : width < 900 ? 2 : 3;
 
         var contentWidth = Math.Max(260, width - (compact ? 24 : 256));
         var columns = width < 650 ? 1 : width < 1050 ? 2 : 3;
