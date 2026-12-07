@@ -210,10 +210,7 @@
                                         <CollectionView.ItemTemplate><DataTemplate>
                                             <Grid ColumnDefinitions="*,Auto" Padding="5,7" ColumnSpacing="8">
                                                 <VerticalStackLayout Spacing="2">
-                                                    <HorizontalStackLayout Spacing="5">
-                                                        <Label Text="●" TextColor="{Binding FoodTypeDotColor}" FontSize="10" VerticalTextAlignment="Center"/>
-                                                        <Label Text="{Binding Name}" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
-                                                    </HorizontalStackLayout>
+                                                    <Label Text="{Binding Name}" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
                                                     <Label Text="{Binding Category}" FontSize="10" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
                                                     <Label Text="{Binding PriceText}" FontSize="12" FontAttributes="Bold" TextColor="#2563EB"/>
                                                 </VerticalStackLayout>
