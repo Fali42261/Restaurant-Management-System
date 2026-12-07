@@ -39,6 +39,15 @@ public sealed class OrdersPosApiService
     public Task<CheckoutResult?> CheckoutAsync(PosCheckoutRequest request, CancellationToken ct = default) =>
         SendAsync<CheckoutResult>(HttpMethod.Post, AppConfig.Routes.PosCheckout, request, ct);
 
+    public Task<TableOrderResult?> CreateTableOrderAsync(Guid tableId, List<PosCheckoutItem> items, CancellationToken ct = default) =>
+        SendAsync<TableOrderResult>(HttpMethod.Post, AppConfig.Routes.Orders.Replace("?pageNumber=1&pageSize=100", ""),
+            new { CustomerName = "Walk-in Guest", OrderType = "Dine In", TableId = tableId, Discount = 0m, Tax = 0m,
+                PaymentMethod = "Unpaid", CashReceived = 0m,
+                Items = items.Select(x => new { x.ProductId, x.Quantity, UnitPrice = 0m, x.Notes }).ToList() }, ct);
+
+    public Task<GeneratedInvoiceDto?> CreateInvoiceForOrderAsync(Guid orderId, CancellationToken ct = default) =>
+        SendAsync<GeneratedInvoiceDto>(HttpMethod.Post, $"api/v1/orders/{orderId}/bill", null, ct);
+
     public Task<object?> CreateBillAsync(CreateBillApiRequest request, CancellationToken ct = default) =>
         SendAsync<object>(HttpMethod.Post, AppConfig.Routes.CreateBill, request, ct);
 
@@ -153,6 +162,22 @@ public sealed class TableDto
     public string Name { get; set; } = "";
     public int Seats { get; set; }
     public string Status { get; set; } = "";
+}
+
+public sealed class TableOrderResult
+{
+    public Guid OrderId { get; set; }
+    public string OrderNumber { get; set; } = "";
+    public decimal Total { get; set; }
+    public string Status { get; set; } = "";
+}
+
+public sealed class GeneratedInvoiceDto
+{
+    public Guid BillId { get; set; }
+    public string InvoiceNumber { get; set; } = "";
+    public string Status { get; set; } = "";
+    public decimal Total { get; set; }
 }
 
 public sealed class CheckoutResult
