@@ -869,6 +869,38 @@ public sealed class DashboardViewModel : BaseViewModel
         OnPropertyChanged(nameof(CartTotalText));
     }
 
+    public void ReplaceReservations(IEnumerable<ReservationRecord> reservations)
+    {
+        Reservations.Clear();
+        foreach (var reservation in reservations.OrderByDescending(r => r.ReservationDate).ThenByDescending(r => r.ReservationTime))
+            Reservations.Add(reservation);
+        NotifyReservationCounts();
+    }
+
+    public void AddApiReservation(ReservationRecord reservation)
+    {
+        Reservations.Insert(0, reservation);
+        NotifyReservationCounts();
+    }
+
+    public void ApplyReservationUpdate(ReservationRecord reservation, string guestName, string phone, DateTime date, TimeSpan time, string table, int guests)
+    {
+        reservation.UpdateDetails(guestName, phone, date, time, table, guests);
+        NotifyReservationCounts();
+    }
+
+    public void ApplyReservationStatus(ReservationRecord reservation, string status)
+    {
+        reservation.SetStatus(status);
+        NotifyReservationCounts();
+    }
+
+    public void RemoveReservation(ReservationRecord reservation)
+    {
+        Reservations.Remove(reservation);
+        NotifyReservationCounts();
+    }
+
     public void AddReservation(string guestName, string phone, DateTime date, TimeSpan time, string table, int guests)
     {
         if (string.IsNullOrWhiteSpace(guestName) || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(table) || guests < 1) return;
@@ -1180,9 +1212,10 @@ public sealed class ReservationRecord : BaseViewModel
     private int _guests;
     private string _status;
 
-    public ReservationRecord(string reservationId, string guestName, string phone, DateTime reservationDate, TimeSpan reservationTime, string table, int guests, string status)
+    public ReservationRecord(string reservationId, string guestName, string phone, DateTime reservationDate, TimeSpan reservationTime, string table, int guests, string status, int apiId = 0)
     {
         ReservationId = reservationId;
+        ApiId = apiId;
         _guestName = guestName;
         _phone = phone;
         _reservationDate = reservationDate;
@@ -1193,6 +1226,7 @@ public sealed class ReservationRecord : BaseViewModel
     }
 
     public string ReservationId { get; }
+    public int ApiId { get; }
     public string GuestName { get => _guestName; private set => SetProperty(ref _guestName, value); }
     public string Phone { get => _phone; private set => SetProperty(ref _phone, value); }
     public DateTime ReservationDate { get => _reservationDate; private set { if (SetProperty(ref _reservationDate, value)) OnPropertyChanged(nameof(DateText)); } }
