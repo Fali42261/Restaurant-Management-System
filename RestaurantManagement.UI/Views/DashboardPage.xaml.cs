@@ -324,7 +324,8 @@ public partial class DashboardPage : ContentPage
         }
         catch (Exception ex)
         {
-            vm.SetReportLoadStatus("Unable to load live reports. Check API connection and SQL script.");
+            vm.ApplyReportData(null, [], [], []);
+            vm.SetReportLoadStatus("No report data available. Check API connection and SQL script.");
             if (showErrors) await DisplayAlert("Reports unavailable", ex.Message, "OK");
         }
     }
