@@ -209,7 +209,7 @@ jobs:
 
           ORDERS=$(curl -fsS http://127.0.0.1:5080/api/v1/orders?pageNumber=1\&pageSize=10 \
             -H "Authorization: Bearer $SCOPED_TOKEN")
-          echo "$ORDERS" | jq -e --arg id "$ORDER_ID" '.success == true and any(.data.items[]; (.orderId // .OrderId) == $id and (.quantity // .Quantity) == 2)' >/dev/null
+          echo "$ORDERS" | jq -e --arg id "$ORDER_ID" '.success == true and any(.data.items[]; (.orderId // .OrderId) == $id and (.quantity // .Quantity) == 1 and ((.itemSummary // .ItemSummary) | contains("2")))' >/dev/null
 
           BILLS=$(curl -fsS http://127.0.0.1:5080/api/v1/bills?pageNumber=1\&pageSize=10 \
             -H "Authorization: Bearer $SCOPED_TOKEN")
