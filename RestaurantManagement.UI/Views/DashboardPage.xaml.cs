@@ -308,6 +308,33 @@ public partial class DashboardPage : ContentPage
         }
     }
 
+    private async Task LoadReportsAsync(DashboardViewModel vm, bool showErrors = false)
+    {
+        try
+        {
+            vm.SetReportLoadStatus("Loading live reports...");
+            var (from, to) = vm.GetReportDateRange();
+            var service = new AuthService();
+            var summaryTask = service.GetReportsSummaryAsync(from, to);
+            var paymentsTask = service.GetReportPaymentsAsync(from, to);
+            var statusesTask = service.GetReportOrderStatusesAsync(from, to);
+            var staffTask = service.GetReportStaffPerformanceAsync(from, to);
+            await Task.WhenAll(summaryTask, paymentsTask, statusesTask, staffTask);
+            vm.ApplyReportData(await summaryTask, await paymentsTask, await statusesTask, await staffTask);
+        }
+        catch (Exception ex)
+        {
+            vm.SetReportLoadStatus("Unable to load live reports. Check API connection and SQL script.");
+            if (showErrors) await DisplayAlert("Reports unavailable", ex.Message, "OK");
+        }
+    }
+
+    private async void RefreshReportsClicked(object sender, EventArgs e)
+    {
+        if (BindingContext is DashboardViewModel vm)
+            await LoadReportsAsync(vm, showErrors: true);
+    }
+
     private void AttachViewModel(DashboardViewModel vm)
     {
         // StoreGodownView owns its own BindingContext for its inventory lists,
@@ -315,6 +342,9 @@ public partial class DashboardPage : ContentPage
         StoreGodownHost.IsVisible = vm.IsStoreGodownSection;
         vm.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName == nameof(DashboardViewModel.ReportPeriod) &&
+                vm.SelectedSection.Equals("Reports", StringComparison.OrdinalIgnoreCase))
+                _ = LoadReportsAsync(vm);
             if (e.PropertyName == nameof(DashboardViewModel.SelectedSection))
             {
                 StoreGodownHost.IsVisible = vm.IsStoreGodownSection;
@@ -332,6 +362,8 @@ public partial class DashboardPage : ContentPage
                     _ = StoreGodownModule.LoadAsync();
                 else if (vm.SelectedSection.Equals("Subscription", StringComparison.OrdinalIgnoreCase))
                     _ = LoadSubscriptionDataAsync();
+                else if (vm.SelectedSection.Equals("Reports", StringComparison.OrdinalIgnoreCase))
+                    _ = LoadReportsAsync(vm);
                 CloseTransientPopups();
                 ConfigureResponsiveLayout(Width, Height);
             }
