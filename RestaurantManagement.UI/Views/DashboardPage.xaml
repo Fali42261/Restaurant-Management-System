@@ -493,7 +493,7 @@
                             <Button Grid.Column="1" Text="＋ Add Booking" Clicked="OpenReservationPopup" BackgroundColor="#2563EB" TextColor="White" FontSize="12" Padding="13,8" VerticalOptions="Center"/>
                         </Grid>
                         <Border BackgroundColor="{AppThemeBinding Light=#EEF4FF, Dark=#1A2B4A}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10">
-                            <Label Text="Demo mode • Bookings and status changes are stored locally on this screen only. No API/database connection." FontSize="11" TextColor="{AppThemeBinding Light=#1E40AF, Dark=#B9C5BF}"/>
+                            <Label Text="Live bookings • Connected to your restaurant API and SQL database." FontSize="11" TextColor="{AppThemeBinding Light=#1E40AF, Dark=#B9C5BF}"/>
                         </Border>
                         <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                             <Border BackgroundColor="{AppThemeBinding Light=#EAF0FF, Dark=#1A2B4A}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10">
@@ -505,6 +505,11 @@
                             <Border Grid.Column="2" BackgroundColor="{AppThemeBinding Light=#E8F5EC, Dark=#20382A}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10">
                                 <VerticalStackLayout><Label Text="CONFIRMED" FontSize="10" TextColor="#17804A"/><Label Text="{Binding ConfirmedReservationCount}" FontSize="22" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#17804A, Dark=#8AD5A7}"/></VerticalStackLayout>
                             </Border>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
+                            <DatePicker x:Name="ReservationFilterDatePicker" DateSelected="ReservationFilterChanged" />
+                            <Picker x:Name="ReservationStatusFilterPicker" Grid.Column="1" Title="All statuses" SelectedIndexChanged="ReservationFilterChanged"/>
+                            <Button Grid.Column="2" Text="↻" Clicked="RefreshReservationsClicked" BackgroundColor="#EAF0FF" TextColor="#2563EB" Padding="12,7"/>
                         </Grid>
                         <Label Text="Booking List" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
                         <CollectionView ItemsSource="{Binding Reservations}" SelectionMode="None" HeightRequest="500">
@@ -532,12 +537,18 @@
                                                 <Label Grid.Row="1" Text="{Binding TimeText}" FontSize="12" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#B9C5BF}"/>
                                                 <Label Grid.Row="1" Grid.Column="1" Text="{Binding Table, StringFormat='Table {0}'}" FontSize="12" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#B9B9BF}"/>
                                             </Grid>
-                                            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
-                                                <Label Text="{Binding GuestCountText}" FontSize="12" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#B9C5BF}" VerticalOptions="Center"/>
-                                                <Button Grid.Column="1" Text="Edit" Clicked="EditReservationClicked" FontSize="10" Padding="9,5" BackgroundColor="#EAF0FF" TextColor="#2563EB"/>
-                                                <Button Grid.Column="2" Text="Confirm" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.ConfirmReservationCommand}" CommandParameter="{Binding .}" FontSize="10" Padding="9,5" BackgroundColor="#E8F5EC" TextColor="#17804A"/>
-                                                <Button Grid.Column="3" Text="Cancel" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.CancelReservationCommand}" CommandParameter="{Binding .}" FontSize="10" Padding="9,5" BackgroundColor="#FEE2E2" TextColor="#B91C1C"/>
-                                            </Grid>
+                                            <Label Text="{Binding GuestCountText}" FontSize="12" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#B9C5BF}"/>
+                                            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                                                <HorizontalStackLayout Spacing="6">
+                                                    <Button Text="Edit" Clicked="EditReservationClicked" FontSize="10" Padding="9,5" BackgroundColor="#EAF0FF" TextColor="#2563EB"/>
+                                                    <Button Text="Confirm" Clicked="ConfirmReservationClicked" FontSize="10" Padding="9,5" BackgroundColor="#E8F5EC" TextColor="#17804A"/>
+                                                    <Button Text="Seat" Clicked="SeatReservationClicked" FontSize="10" Padding="9,5" BackgroundColor="#E0F2FE" TextColor="#0369A1"/>
+                                                    <Button Text="Complete" Clicked="CompleteReservationClicked" FontSize="10" Padding="9,5" BackgroundColor="#E8F5EC" TextColor="#17804A"/>
+                                                    <Button Text="Cancel" Clicked="CancelReservationClicked" FontSize="10" Padding="9,5" BackgroundColor="#FEE2E2" TextColor="#B91C1C"/>
+                                                    <Button Text="No Show" Clicked="NoShowReservationClicked" FontSize="10" Padding="9,5" BackgroundColor="#FFF5E5" TextColor="#A56A12"/>
+                                                    <Button Text="Delete" Clicked="DeleteReservationClicked" FontSize="10" Padding="9,5" BackgroundColor="#FEE2E2" TextColor="#B91C1C"/>
+                                                </HorizontalStackLayout>
+                                            </ScrollView>
                                         </VerticalStackLayout>
                                     </Border>
                                 </DataTemplate>
@@ -1374,9 +1385,10 @@
                     <TimePicker x:Name="ReservationTimePicker" Grid.Column="1" Time="19:00:00"/>
                 </Grid>
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                    <Entry x:Name="ReservationTableEntry" Placeholder="Table (e.g. T4)"/>
+                    <Picker x:Name="ReservationTablePicker" Title="Select floor / table" ItemDisplayBinding="{Binding Name}"/>
                     <Entry x:Name="ReservationGuestsEntry" Grid.Column="1" Placeholder="Guests" Keyboard="Numeric"/>
                 </Grid>
+                <Entry x:Name="ReservationNotesEntry" Placeholder="Special request (optional)" MaxLength="1000"/>
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                     <Button Text="Cancel" Clicked="CancelReservationPopup" BackgroundColor="#E8EEFF" TextColor="#1E40AF"/>
                     <Button Grid.Column="1" x:Name="ReservationSaveButton" Text="Save Booking" Clicked="SaveReservationPopup" BackgroundColor="#2563EB" TextColor="White"/>
