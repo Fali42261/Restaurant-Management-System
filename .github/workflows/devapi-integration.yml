@@ -164,9 +164,9 @@ jobs:
           echo "$ACTIVATED" | jq -e '.success == true and ((.data.status // .data.Status) == "Active") and ((.data.planCode // .data.PlanCode) == "PRO")' >/dev/null
           CURRENT=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/current -H "Authorization: Bearer $SCOPED_TOKEN")
           echo "$CURRENT" | jq -e '.success == true and ((.data.status // .data.Status) == "Active") and ((.data.planCode // .data.PlanCode) == "PRO")' >/dev/null
-          AUDIT_COUNT=$(sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.SubscriptionAudit WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0 AND ActionType IN (N'Created',N'Replaced',N'Activated');")
+          AUDIT_COUNT=$(sqlcmd -S localhost,1433 -d swapDigitDb -U sa -P "$SA_PASSWORD" -C -b -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.SubscriptionAudit WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0 AND ActionType IN (N'Created',N'Replaced',N'Activated');")
           echo "Subscription audit count for restaurant $RESTAURANT_ID: [$AUDIT_COUNT]"
-          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -Q "SELECT ActionType, COUNT(*) AS EventCount FROM dbo.SubscriptionAudit WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0 GROUP BY ActionType ORDER BY ActionType;"
+          sqlcmd -S localhost,1433 -d swapDigitDb -U sa -P "$SA_PASSWORD" -C -b -Q "SELECT ActionType, COUNT(*) AS EventCount FROM dbo.SubscriptionAudit WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0 GROUP BY ActionType ORDER BY ActionType;"
           test "$AUDIT_COUNT" -ge 3
 
 
@@ -244,7 +244,7 @@ jobs:
             -H "Authorization: Bearer $SCOPED_TOKEN")
           echo "$KOTS" | jq -e --arg order "$ORDER_ID" 'any(.data.items[]; ((.orderId // .OrderId) | tostring) == $order)' >/dev/null
 
-          DB_CHECK=$(sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -h -1 -W \
+          DB_CHECK=$(sqlcmd -S localhost,1433 -d swapDigitDb -U sa -P "$SA_PASSWORD" -C -b -h -1 -W \
             -Q "SET NOCOUNT ON; SELECT COUNT(1) FROM dbo.Restaurants WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0; SELECT COUNT(1) FROM dbo.UserRestaurants ur INNER JOIN dbo.Roles r ON r.RoleId=ur.RoleId WHERE ur.UserId=$USER_ID AND ur.RestaurantId=$RESTAURANT_ID AND r.RoleName=N'Owner' AND ur.IsDeleted=0; SELECT COUNT(1) FROM dbo.RefreshTokens WHERE UserId=$USER_ID;")
           echo "$DB_CHECK"
           test -n "$DB_CHECK"
