@@ -86,9 +86,8 @@ COMMIT TRANSACTION;",
         var json=JsonSerializer.Serialize(lines);
         var rows=await Db.QueryAsync(@"SET XACT_ABORT ON;
 BEGIN TRANSACTION;
-DECLARE @OrderId INT,@BillId INT,@TicketId INT,@OrderNumber NVARCHAR(40),@InvoiceNumber NVARCHAR(50);
+DECLARE @OrderId INT,@TicketId INT,@OrderNumber NVARCHAR(40);
 SET @OrderNumber='ORD-'+UPPER(REPLACE(CONVERT(VARCHAR(36),NEWID()),'-',''));
-SET @InvoiceNumber='INV-'+UPPER(REPLACE(CONVERT(VARCHAR(36),NEWID()),'-',''));
 INSERT dbo.Orders(RestaurantId,OrderNumber,OrderType,RestaurantTableId,CustomerName,Subtotal,DiscountAmount,TaxAmount,TotalAmount,OrderStatus,PaymentStatus,CreatedBy,CreatedDate,IsDeleted)
 VALUES(@RestaurantId,@OrderNumber,@OrderType,@TableId,@CustomerName,@Subtotal,@Discount,@Tax,@Total,'Placed',
 CASE WHEN @PaymentMethod='Unpaid' THEN 'Pending' ELSE 'Paid' END,@UserId,SYSUTCDATETIME(),0);
@@ -100,24 +99,16 @@ INSERT dbo.KitchenTickets(RestaurantId,OrderId,TicketNumber,TicketStatus,Created
 VALUES(@RestaurantId,@OrderId,'KOT-'+@OrderNumber,'New',@UserId,SYSUTCDATETIME(),0);
 SET @TicketId=CONVERT(INT,SCOPE_IDENTITY());
 IF @TableId IS NOT NULL UPDATE dbo.RestaurantTables SET TableStatus='Order Placed',UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE RestaurantTableId=@TableId AND RestaurantId=@RestaurantId;
-INSERT dbo.Bills(RestaurantId,OrderId,InvoiceNumber,Subtotal,DiscountAmount,TaxAmount,TotalAmount,AmountPaid,BillStatus,CreatedBy,CreatedDate,IsDeleted)
-VALUES(@RestaurantId,@OrderId,@InvoiceNumber,@Subtotal,@Discount,@Tax,@Total,
-CASE WHEN @PaymentMethod='Unpaid' THEN 0 ELSE @Total END,
-CASE WHEN @PaymentMethod='Unpaid' THEN 'Unpaid' ELSE 'Paid' END,@UserId,SYSUTCDATETIME(),0);
-SET @BillId=CONVERT(INT,SCOPE_IDENTITY());
-IF @PaymentMethod<>'Unpaid'
- INSERT dbo.Payments(RestaurantId,OrderId,BillId,PaymentMethod,Amount,PaymentStatus,PaidDate,CreatedBy,CreatedDate,IsDeleted)
- VALUES(@RestaurantId,@OrderId,@BillId,@PaymentMethod,@Total,'Completed',SYSUTCDATETIME(),@UserId,SYSUTCDATETIME(),0);
 COMMIT TRANSACTION;
-SELECT @OrderId AS OrderId,@OrderNumber AS OrderNumber,@BillId AS BillId,@InvoiceNumber AS InvoiceNumber,
- @TicketId AS TicketId,@Subtotal AS Subtotal,@Discount AS Discount,@Tax AS Tax,@Total AS Total,
- CASE WHEN @PaymentMethod='Unpaid' THEN 'Unpaid' ELSE 'Paid' END AS PaymentStatus,'New' AS KotStatus;",
+SELECT @OrderId AS OrderId,@OrderNumber AS OrderNumber,@TicketId AS TicketId,
+ @Subtotal AS Subtotal,@Discount AS Discount,@Tax AS Tax,@Total AS Total,
+ 'Unpaid' AS PaymentStatus,'New' AS KotStatus;",
             P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),
             P("@OrderType",type),P("@TableId",request.TableId),P("@CustomerName",request.CustomerName?.Trim()),
             P("@Subtotal",subtotal),P("@Discount",request.Discount),P("@Tax",request.Tax),P("@Total",total),
             P("@PaymentMethod",payment),P("@ItemsJson",json));
         if(rows.Count==0)return StatusCode(500,new {success=false,message="Checkout did not return a saved order."});
-        return CreatedResult(rows[0],"Order, KOT and invoice saved successfully.");
+        return CreatedResult(rows[0],"Order and KOT saved successfully. Billing remains separate.");
     }
 }
 
