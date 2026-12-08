@@ -901,7 +901,7 @@
                                 </VerticalStackLayout>
                             </Grid>
                         </Border>
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="9" RowDefinitions="Auto,Auto" RowSpacing="9">
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="9" RowDefinitions="Auto,Auto,Auto" RowSpacing="9">
                             <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 11" Padding="13">
                                 <VerticalStackLayout Spacing="4">
                                     <Label Text="OUTSTANDING" FontSize="10" TextColor="#A56A12" />
