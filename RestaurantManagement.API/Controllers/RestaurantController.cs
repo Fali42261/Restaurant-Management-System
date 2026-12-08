@@ -103,22 +103,36 @@ WHERE RestaurantTableId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",P("@
         return n==0?NotFound():Success(null,"Table status updated.");
     }
 
-    [HttpGet("orders/{id:guid}")]
-    public async Task<IActionResult> Order(Guid id)
+    [HttpGet("orders/{id:int}")]
+    public async Task<IActionResult> Order(int id)
     {
-        var rows=await Db.QueryAsync("SELECT OrderId,OrderNumber,CustomerName,OrderType,TableId,Subtotal,Discount,Tax,Total,PaymentMethod,CashReceived,Status,CreatedAt FROM dbo.Orders WHERE OrderId=@Id AND IsDeleted=0",P("@Id",id));
-        if(rows.Count==0) return NotFound();
-        var items=await Db.QueryAsync("SELECT oi.OrderItemId,oi.ProductId,p.Name AS ProductName,oi.Quantity,oi.UnitPrice,oi.Notes FROM dbo.OrderItems oi INNER JOIN dbo.Products p ON p.ProductId=oi.ProductId WHERE oi.OrderId=@Id ORDER BY oi.OrderItemId",P("@Id",id));
+        var rows=await Db.QueryAsync(@"SELECT o.OrderId,o.OrderNumber,o.CustomerName,o.OrderType,o.RestaurantTableId AS TableId,
+o.Subtotal,o.DiscountAmount AS Discount,o.TaxAmount AS Tax,o.TotalAmount AS Total,o.PaymentStatus AS PaymentMethod,
+o.OrderStatus AS Status,o.CreatedDate AS CreatedAt
+FROM dbo.Orders o WHERE o.OrderId=@Id AND o.RestaurantId=@RestaurantId AND o.IsDeleted=0",P("@Id",id),P("@RestaurantId",CurrentRestaurantId));
+        if(rows.Count==0)return NotFound();
+        var items=await Db.QueryAsync(@"SELECT oi.OrderItemId,oi.ProductId,oi.ProductName,oi.Quantity,oi.UnitPrice,oi.Notes
+FROM dbo.OrderItems oi WHERE oi.OrderId=@Id AND oi.RestaurantId=@RestaurantId AND oi.IsDeleted=0 ORDER BY oi.OrderItemId",P("@Id",id),P("@RestaurantId",CurrentRestaurantId));
         return Success(new {order=rows[0],items});
     }
 
-    [HttpGet("orders")] public async Task<IActionResult> Orders([FromQuery] string? status, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 25)
+    [HttpGet("orders")]
+    public async Task<IActionResult> Orders([FromQuery]string? status,[FromQuery]int pageNumber=1,[FromQuery]int pageSize=100)
     {
-        var page = Math.Max(1, pageNumber); var size = Math.Clamp(pageSize, 1, 100);
-        var rows = await Db.QueryProcedureAsync("dbo.usp_Orders_ListPaged", P("@PageNumber", page), P("@PageSize", size + 1), P("@Status", status));
-        var hasMore = rows.Count > size; if (hasMore) rows.RemoveAt(size);
-        return Success(new { items = rows, pageNumber = page, pageSize = size, hasMore });
+        var page=Math.Max(1,pageNumber);var size=Math.Clamp(pageSize,1,100);
+        var rows=await Db.QueryAsync(@"SELECT o.OrderId,o.OrderNumber,o.CustomerName,o.OrderType,o.RestaurantTableId AS TableId,
+o.TotalAmount AS Total,o.OrderStatus AS Status,o.CreatedDate AS CreatedAt,
+COUNT(oi.OrderItemId) AS Quantity,
+STRING_AGG(CONCAT(oi.ProductName,' × ',CONVERT(VARCHAR(20),oi.Quantity)),', ') AS ItemSummary
+FROM dbo.Orders o LEFT JOIN dbo.OrderItems oi ON oi.OrderId=o.OrderId AND oi.RestaurantId=o.RestaurantId AND oi.IsDeleted=0
+WHERE o.RestaurantId=@RestaurantId AND o.IsDeleted=0 AND (@Status IS NULL OR o.OrderStatus=@Status)
+GROUP BY o.OrderId,o.OrderNumber,o.CustomerName,o.OrderType,o.RestaurantTableId,o.TotalAmount,o.OrderStatus,o.CreatedDate
+ORDER BY o.CreatedDate DESC OFFSET @Offset ROWS FETCH NEXT @Take ROWS ONLY",
+            P("@RestaurantId",CurrentRestaurantId),P("@Status",string.IsNullOrWhiteSpace(status)?null:status.Trim()),P("@Offset",(page-1)*size),P("@Take",size+1));
+        var hasMore=rows.Count>size;if(hasMore)rows.RemoveAt(size);
+        return Success(new {items=rows,pageNumber=page,pageSize=size,hasMore});
     }
+
     [HttpPost("orders")]
     public async Task<IActionResult> CreateOrder(CreateOrderRequest r)
     {
@@ -171,22 +185,21 @@ END CATCH;";
         return CreatedResult(new {orderId,orderNumber=number,subtotal,discount=r.Discount,tax=r.Tax,total,status="Unpaid",kotStatus="New"});
     }
 
-    [HttpPost("orders/{id:guid}/bill")]
+    [HttpPost("orders/{id:int}/bill")]
     [Authorize(Roles="Owner,Manager,Staff")]
-    public async Task<IActionResult> CreateOrderBill(Guid id)
+    public async Task<IActionResult> CreateOrderBill(int id)
     {
-        var rows=await Db.QueryAsync("SELECT o.OrderId,o.CustomerName,o.OrderType,o.TableId,o.Subtotal,o.Discount,o.Tax,o.Total,o.Status FROM dbo.Orders o WHERE o.OrderId=@Id AND o.IsDeleted=0",P("@Id",id));
-        if(rows.Count==0) return NotFound();
-        var existing=await Db.QueryAsync("SELECT BillId,InvoiceNumber,Status FROM dbo.Bills WHERE OrderId=@Id AND Status<>'Cancelled'",P("@Id",id));
-        if(existing.Count>0) return Conflict(new {success=false,message="An invoice has already been generated for this order.",billId=existing[0]["BillId"],invoiceNumber=existing[0]["InvoiceNumber"],status=existing[0]["Status"]});
-        var order=rows[0];
-        var billId=Guid.NewGuid();
-        var invoice="INV-"+billId.ToString("N").ToUpperInvariant();
-        await Db.ExecuteAsync(@"INSERT dbo.Bills(BillId,InvoiceNumber,OrderId,CustomerName,OrderType,Subtotal,Discount,Tax,Total,PaymentMethod,AmountPaid,Status,CreatedAt)
-VALUES(@Bill,@Invoice,@Order,@Customer,@Type,@Sub,@Discount,@Tax,@Total,'Unpaid',0,'Unpaid',SYSUTCDATETIME())",
-            P("@Bill",billId),P("@Invoice",invoice),P("@Order",id),P("@Customer",string.IsNullOrWhiteSpace(order["CustomerName"]?.ToString())?"Walk-in Guest":order["CustomerName"]),
-            P("@Type",order["OrderType"]),P("@Sub",order["Subtotal"]),P("@Discount",order["Discount"]),P("@Tax",order["Tax"]),P("@Total",order["Total"]));
-        return CreatedResult(new {billId,invoiceNumber=invoice,status="Unpaid",total=order["Total"]},"Unpaid invoice generated.");
+        var rows=await Db.QueryAsync(@"SELECT OrderId,Subtotal,DiscountAmount,TaxAmount,TotalAmount FROM dbo.Orders
+WHERE OrderId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",P("@Id",id),P("@RestaurantId",CurrentRestaurantId));
+        if(rows.Count==0)return NotFound();
+        var existing=await Db.QueryAsync("SELECT BillId,InvoiceNumber,BillStatus AS Status FROM dbo.Bills WHERE OrderId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",P("@Id",id),P("@RestaurantId",CurrentRestaurantId));
+        if(existing.Count>0)return Conflict(new {success=false,message="An invoice has already been generated for this order.",billId=existing[0]["BillId"],invoiceNumber=existing[0]["InvoiceNumber"],status=existing[0]["Status"]});
+        var order=rows[0];var invoice="INV-"+Guid.NewGuid().ToString("N").ToUpperInvariant();
+        var billId=Convert.ToInt32(await Db.ScalarAsync(@"INSERT dbo.Bills(RestaurantId,OrderId,InvoiceNumber,Subtotal,DiscountAmount,TaxAmount,TotalAmount,AmountPaid,BillStatus,CreatedBy,CreatedDate,IsDeleted)
+OUTPUT INSERTED.BillId VALUES(@RestaurantId,@OrderId,@Invoice,@Subtotal,@Discount,@Tax,@Total,0,'Unpaid',@UserId,SYSUTCDATETIME(),0)",
+            P("@RestaurantId",CurrentRestaurantId),P("@OrderId",id),P("@Invoice",invoice),P("@Subtotal",order["Subtotal"]),P("@Discount",order["DiscountAmount"]),
+            P("@Tax",order["TaxAmount"]),P("@Total",order["TotalAmount"]),P("@UserId",CurrentUserId)));
+        return CreatedResult(new {billId,invoiceNumber=invoice,status="Unpaid",total=order["TotalAmount"]},"Unpaid invoice generated.");
     }
 
     [HttpPut("orders/{id:guid}/items"),Authorize(Roles="Owner,Manager,Staff")]
