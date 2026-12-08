@@ -136,53 +136,45 @@ ORDER BY o.CreatedDate DESC OFFSET @Offset ROWS FETCH NEXT @Take ROWS ONLY",
     [HttpPost("orders")]
     public async Task<IActionResult> CreateOrder(CreateOrderRequest r)
     {
-        if(r.Items is null||r.Items.Count==0||r.Items.Count>100||r.Items.Any(x=>x is null||x.Quantity<1||x.Quantity>1000||x.Notes?.Length>300))
-            return BadRequest(new {success=false,message="An order must contain 1 to 100 lines, each with quantity from 1 to 1000."});
-        if(string.IsNullOrWhiteSpace(r.OrderType)||!new[]{"DineIn","Dine-In","Dine In","Takeaway","Take Away","Delivery"}.Contains(r.OrderType,StringComparer.OrdinalIgnoreCase))
-            return BadRequest(new {success=false,message="Invalid order type."});
-        if(r.CustomerName?.Length>150||r.Tax>9999999999999999m||r.Discount<0||r.Tax<0)
-            return BadRequest(new {success=false,message="Customer name, discount or tax amount is invalid."});
+        if(r.Items is null||r.Items.Count is <1 or >100||r.Items.Any(x=>x.ProductId<=0||x.Quantity is <1 or >1000||x.Notes?.Length>500))
+            return BadRequest(new {success=false,message="An order must contain 1 to 100 valid product lines."});
+        var orderType=(r.OrderType??"").Replace(" ","").Replace("-","").ToLowerInvariant();
+        if(orderType is not ("dinein" or "takeaway" or "delivery"))return BadRequest(new {success=false,message="Invalid order type."});
+        if(r.CustomerName?.Length>150||r.Discount<0||r.Tax<0)return BadRequest(new {success=false,message="Customer name, discount or tax is invalid."});
+        if(orderType=="dinein"&&!r.TableId.HasValue)return BadRequest(new {success=false,message="A table must be selected for dine-in orders."});
         if(r.TableId.HasValue)
         {
-            var table=await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.RestaurantTables WHERE TableId=@Id AND IsDeleted=0",P("@Id",r.TableId.Value));
-            if(Convert.ToInt32(table)==0) return BadRequest(new {success=false,message="Selected table does not belong to this restaurant or is inactive."});
+            var table=await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.RestaurantTables WHERE RestaurantTableId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",
+                P("@Id",r.TableId.Value),P("@RestaurantId",CurrentRestaurantId));
+            if(Convert.ToInt32(table)==0)return BadRequest(new {success=false,message="Selected table does not belong to this restaurant."});
         }
         var ids=r.Items.Select(x=>x.ProductId).Distinct().ToArray();
-        var parameters=ids.Select((id,index)=>P("@Product"+index,id)).ToArray();
-        var sql="SELECT ProductId,Price FROM dbo.Products WHERE IsDeleted=0 AND IsAvailable=1 AND ProductId IN ("+string.Join(",",ids.Select((_,index)=>"@Product"+index))+")";
-        var products=await Db.QueryAsync(sql,parameters);
-        if(products.Count!=ids.Length) return BadRequest(new {success=false,message="One or more products do not exist, are unavailable, or belong to another restaurant."});
-        var prices=products.ToDictionary(x=>Guid.Parse(x["ProductId"]!.ToString()!),x=>Convert.ToDecimal(x["Price"]));
-        var subtotal=r.Items.Sum(x=>prices[x.ProductId]*x.Quantity);
-        if(r.Discount>subtotal) return BadRequest(new {success=false,message="Discount cannot exceed the order subtotal."});
-        var total=subtotal-r.Discount+r.Tax;
-        if(total<=0||total>9999999999999999m) return BadRequest(new {success=false,message="Order total must be greater than zero and within the supported amount range."});
-        if((r.OrderType.Equals("DineIn",StringComparison.OrdinalIgnoreCase)||r.OrderType.Equals("Dine-In",StringComparison.OrdinalIgnoreCase)||r.OrderType.Equals("Dine In",StringComparison.OrdinalIgnoreCase))&&!r.TableId.HasValue)
-            return BadRequest(new {success=false,message="A table must be selected for dine-in orders."});
-
-        var orderId=Guid.NewGuid();
-        var number="ORD-"+orderId.ToString("N")[..16].ToUpperInvariant();
-        var itemsJson=System.Text.Json.JsonSerializer.Serialize(r.Items.Select(x=>new {x.ProductId,x.Quantity,UnitPrice=prices[x.ProductId],x.Notes}));
-        var batch=@"
+        var parameters=ids.Select((id,index)=>P("@P"+index,id)).Append(P("@RestaurantId",CurrentRestaurantId)).ToArray();
+        var products=await Db.QueryAsync("SELECT ProductId,ProductName,Price FROM dbo.Products WHERE RestaurantId=@RestaurantId AND IsDeleted=0 AND IsAvailable=1 AND ProductId IN ("+string.Join(",",ids.Select((_,i)=>"@P"+i))+")",parameters);
+        if(products.Count!=ids.Length)return BadRequest(new {success=false,message="One or more products are unavailable or belong to another restaurant."});
+        var byId=products.ToDictionary(x=>Convert.ToInt32(x["ProductId"]),x=>x);
+        var subtotal=r.Items.Sum(x=>Convert.ToDecimal(byId[x.ProductId]["Price"])*x.Quantity);
+        if(r.Discount>subtotal)return BadRequest(new {success=false,message="Discount cannot exceed subtotal."});
+        var total=subtotal-r.Discount+r.Tax;if(total<=0)return BadRequest(new {success=false,message="Order total must be greater than zero."});
+        var json=System.Text.Json.JsonSerializer.Serialize(r.Items.Select(x=>new {x.ProductId,ProductName=byId[x.ProductId]["ProductName"]?.ToString(),x.Quantity,UnitPrice=Convert.ToDecimal(byId[x.ProductId]["Price"]),LineTotal=Convert.ToDecimal(byId[x.ProductId]["Price"])*x.Quantity,x.Notes}));
+        var number="ORD-"+Guid.NewGuid().ToString("N")[..16].ToUpperInvariant();
+        var rows=await Db.QueryAsync(@"SET XACT_ABORT ON;
 BEGIN TRANSACTION;
-BEGIN TRY
- INSERT dbo.Orders(OrderId,OrderNumber,CustomerName,OrderType,TableId,Subtotal,Discount,Tax,Total,PaymentMethod,CashReceived,Status,CreatedBy,CreatedAt,IsDeleted)
- VALUES(@Id,@No,@Customer,@Type,@Table,@Sub,@Discount,@Tax,@Total,'Unpaid',0,'Placed',@User,SYSUTCDATETIME(),0);
- INSERT dbo.OrderItems(OrderItemId,OrderId,ProductId,Quantity,UnitPrice,Notes)
- SELECT NEWID(),@Id,j.ProductId,j.Quantity,j.UnitPrice,j.Notes
- FROM OPENJSON(@ItemsJson) WITH(ProductId uniqueidentifier '$.ProductId',Quantity int '$.Quantity',UnitPrice decimal(18,2) '$.UnitPrice',Notes nvarchar(300) '$.Notes') j;
- INSERT dbo.KitchenTickets(TicketId,OrderId,Status,CreatedAt) VALUES(NEWID(),@Id,'New',SYSUTCDATETIME());
- IF @Table IS NOT NULL
-   UPDATE dbo.RestaurantTables SET Status='Order Placed',UpdatedAt=SYSUTCDATETIME() WHERE TableId=@Table AND IsDeleted=0;
- COMMIT TRANSACTION;
-END TRY
-BEGIN CATCH
- IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
- THROW;
-END CATCH;";
-        await Db.ExecuteAsync(batch,P("@Id",orderId),P("@No",number),P("@Customer",r.CustomerName),P("@Type",r.OrderType),P("@Table",r.TableId),
-            P("@Sub",subtotal),P("@Discount",r.Discount),P("@Tax",r.Tax),P("@Total",total),P("@User",CurrentUserId),P("@ItemsJson",itemsJson));
-        return CreatedResult(new {orderId,orderNumber=number,subtotal,discount=r.Discount,tax=r.Tax,total,status="Unpaid",kotStatus="New"});
+INSERT dbo.Orders(RestaurantId,OrderNumber,OrderType,RestaurantTableId,CustomerName,Subtotal,DiscountAmount,TaxAmount,TotalAmount,OrderStatus,PaymentStatus,CreatedBy,CreatedDate,IsDeleted)
+VALUES(@RestaurantId,@Number,@Type,@Table,@Customer,@Subtotal,@Discount,@Tax,@Total,'Placed','Pending',@UserId,SYSUTCDATETIME(),0);
+DECLARE @OrderId INT=CONVERT(INT,SCOPE_IDENTITY());
+INSERT dbo.OrderItems(RestaurantId,OrderId,ProductId,ProductName,Quantity,UnitPrice,DiscountAmount,LineTotal,Notes,CreatedBy,CreatedDate,IsDeleted)
+SELECT @RestaurantId,@OrderId,j.ProductId,j.ProductName,j.Quantity,j.UnitPrice,0,j.LineTotal,j.Notes,@UserId,SYSUTCDATETIME(),0
+FROM OPENJSON(@ItemsJson) WITH(ProductId INT '$.ProductId',ProductName NVARCHAR(160) '$.ProductName',Quantity DECIMAL(18,3) '$.Quantity',UnitPrice DECIMAL(18,2) '$.UnitPrice',LineTotal DECIMAL(18,2) '$.LineTotal',Notes NVARCHAR(500) '$.Notes') j;
+INSERT dbo.KitchenTickets(RestaurantId,OrderId,TicketNumber,TicketStatus,CreatedBy,CreatedDate,IsDeleted)
+VALUES(@RestaurantId,@OrderId,'KOT-'+@Number,'New',@UserId,SYSUTCDATETIME(),0);
+IF @Table IS NOT NULL UPDATE dbo.RestaurantTables SET TableStatus='Order Placed',UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE RestaurantTableId=@Table AND RestaurantId=@RestaurantId;
+COMMIT TRANSACTION;
+SELECT @OrderId AS OrderId,@Number AS OrderNumber,'Pending' AS PaymentStatus,'New' AS KotStatus;",
+            P("@RestaurantId",CurrentRestaurantId),P("@Number",number),P("@Type",orderType=="dinein"?"DineIn":orderType=="takeaway"?"Takeaway":"Delivery"),
+            P("@Table",r.TableId),P("@Customer",r.CustomerName?.Trim()),P("@Subtotal",subtotal),P("@Discount",r.Discount),P("@Tax",r.Tax),P("@Total",total),
+            P("@UserId",CurrentUserId),P("@ItemsJson",json));
+        return rows.Count==0?StatusCode(500,new {success=false,message="Order was not saved."}):CreatedResult(rows[0]);
     }
 
     [HttpPost("orders/{id:int}/bill")]
@@ -202,95 +194,82 @@ OUTPUT INSERTED.BillId VALUES(@RestaurantId,@OrderId,@Invoice,@Subtotal,@Discoun
         return CreatedResult(new {billId,invoiceNumber=invoice,status="Unpaid",total=order["TotalAmount"]},"Unpaid invoice generated.");
     }
 
-    [HttpPut("orders/{id:guid}/items"),Authorize(Roles="Owner,Manager,Staff")]
-    public async Task<IActionResult> ReplaceOrderItems(Guid id,ReplaceOrderItemsRequest request)
+    [HttpPut("orders/{id:int}/items"),Authorize(Roles="Owner,Manager,Staff")]
+    public async Task<IActionResult> ReplaceOrderItems(int id,ReplaceOrderItemsRequest request)
     {
-        if(request.Items is null||request.Items.Count==0||request.Items.Count>100||request.Items.Any(x=>x.Quantity<1||x.Quantity>1000))
-            return BadRequest(new {success=false,message="An order must contain 1 to 100 lines, each with quantity from 1 to 1000."});
-        var orders=await Db.QueryAsync("SELECT Discount,Tax,Status FROM dbo.Orders WHERE OrderId=@Id AND IsDeleted=0",P("@Id",id));
-        if(orders.Count==0) return NotFound();
-        if(orders[0]["Status"]?.ToString() is "Completed" or "Cancelled")
-            return Conflict(new {success=false,message="Completed or cancelled orders cannot be edited."});
-        var paid=await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.Bills WHERE OrderId=@Id AND AmountPaid>0",P("@Id",id));
-        if(Convert.ToInt32(paid)>0) return Conflict(new {success=false,message="An order with any payment received cannot be edited."});
+        if(request.Items is null||request.Items.Count is <1 or >100||request.Items.Any(x=>x.ProductId<=0||x.Quantity is <1 or >1000))
+            return BadRequest(new {success=false,message="An order must contain 1 to 100 valid product lines."});
+        var orders=await Db.QueryAsync("SELECT DiscountAmount,TaxAmount,OrderStatus FROM dbo.Orders WHERE OrderId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",P("@Id",id),P("@RestaurantId",CurrentRestaurantId));
+        if(orders.Count==0)return NotFound();
+        if(orders[0]["OrderStatus"]?.ToString() is "Completed" or "Cancelled")return Conflict(new {success=false,message="Completed or cancelled orders cannot be edited."});
+        var paid=await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.Bills WHERE OrderId=@Id AND RestaurantId=@RestaurantId AND AmountPaid>0 AND IsDeleted=0",P("@Id",id),P("@RestaurantId",CurrentRestaurantId));
+        if(Convert.ToInt32(paid)>0)return Conflict(new {success=false,message="An order with payment received cannot be edited."});
         var ids=request.Items.Select(x=>x.ProductId).Distinct().ToArray();
-        var parameters=ids.Select((product,index)=>P("@Product"+index,product)).ToArray();
-        var products=await Db.QueryAsync("SELECT ProductId,Price FROM dbo.Products WHERE IsDeleted=0 AND IsAvailable=1 AND ProductId IN ("+string.Join(",",ids.Select((_,index)=>"@Product"+index))+")",parameters);
-        if(products.Count!=ids.Length) return BadRequest(new {success=false,message="One or more products are unavailable or belong to another restaurant."});
-        var prices=products.ToDictionary(x=>Guid.Parse(x["ProductId"]!.ToString()!),x=>Convert.ToDecimal(x["Price"]));
-        var subtotal=request.Items.Sum(x=>prices[x.ProductId]*x.Quantity);
-        var discount=Convert.ToDecimal(orders[0]["Discount"]); var tax=Convert.ToDecimal(orders[0]["Tax"]); var total=subtotal-discount+tax;
-        if(total<=0||total>9999999999999999m||discount>subtotal) return BadRequest(new {success=false,message="Updated order total is invalid."});
-        var json=System.Text.Json.JsonSerializer.Serialize(request.Items.Select(x=>new {x.ProductId,x.Quantity,UnitPrice=prices[x.ProductId],x.Notes}));
+        var pars=ids.Select((v,i)=>P("@P"+i,v)).Append(P("@RestaurantId",CurrentRestaurantId)).ToArray();
+        var products=await Db.QueryAsync("SELECT ProductId,ProductName,Price FROM dbo.Products WHERE RestaurantId=@RestaurantId AND IsDeleted=0 AND IsAvailable=1 AND ProductId IN ("+string.Join(",",ids.Select((_,i)=>"@P"+i))+")",pars);
+        if(products.Count!=ids.Length)return BadRequest(new {success=false,message="One or more products are unavailable."});
+        var byId=products.ToDictionary(x=>Convert.ToInt32(x["ProductId"]),x=>x);
+        var subtotal=request.Items.Sum(x=>Convert.ToDecimal(byId[x.ProductId]["Price"])*x.Quantity);
+        var discount=Convert.ToDecimal(orders[0]["DiscountAmount"]);var tax=Convert.ToDecimal(orders[0]["TaxAmount"]);var total=subtotal-discount+tax;
+        if(total<=0||discount>subtotal)return BadRequest(new {success=false,message="Updated order total is invalid."});
+        var json=System.Text.Json.JsonSerializer.Serialize(request.Items.Select(x=>new {x.ProductId,ProductName=byId[x.ProductId]["ProductName"]?.ToString(),x.Quantity,UnitPrice=Convert.ToDecimal(byId[x.ProductId]["Price"]),LineTotal=Convert.ToDecimal(byId[x.ProductId]["Price"])*x.Quantity,x.Notes}));
         await Db.ExecuteAsync(@"SET XACT_ABORT ON;
 BEGIN TRANSACTION;
-BEGIN TRY
- DELETE dbo.OrderItems WHERE OrderId=@Id;
- INSERT dbo.OrderItems(OrderItemId,OrderId,ProductId,Quantity,UnitPrice,Notes)
- SELECT NEWID(),@Id,j.ProductId,j.Quantity,j.UnitPrice,j.Notes
- FROM OPENJSON(@ItemsJson) WITH(ProductId uniqueidentifier '$.ProductId',Quantity int '$.Quantity',UnitPrice decimal(18,2) '$.UnitPrice',Notes nvarchar(300) '$.Notes') j;
- UPDATE dbo.Orders SET Subtotal=@Subtotal,Total=@Total,UpdatedAt=SYSUTCDATETIME() WHERE OrderId=@Id AND IsDeleted=0;
- UPDATE dbo.Bills SET Subtotal=@Subtotal,Total=@Total,Status=CASE WHEN AmountPaid>=@Total THEN 'Paid' ELSE 'Unpaid' END WHERE OrderId=@Id AND Status<>'Paid';
- COMMIT TRANSACTION;
-END TRY
-BEGIN CATCH
- IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
- THROW;
-END CATCH",P("@Id",id),P("@ItemsJson",json),P("@Subtotal",subtotal),P("@Total",total));
-        return Success(new {orderId=id,subtotal,discount,tax,total},"Order items updated using current restaurant product prices.");
+DELETE dbo.OrderItems WHERE OrderId=@Id AND RestaurantId=@RestaurantId;
+INSERT dbo.OrderItems(RestaurantId,OrderId,ProductId,ProductName,Quantity,UnitPrice,DiscountAmount,LineTotal,Notes,CreatedBy,CreatedDate,IsDeleted)
+SELECT @RestaurantId,@Id,j.ProductId,j.ProductName,j.Quantity,j.UnitPrice,0,j.LineTotal,j.Notes,@UserId,SYSUTCDATETIME(),0
+FROM OPENJSON(@ItemsJson) WITH(ProductId INT '$.ProductId',ProductName NVARCHAR(160) '$.ProductName',Quantity DECIMAL(18,3) '$.Quantity',UnitPrice DECIMAL(18,2) '$.UnitPrice',LineTotal DECIMAL(18,2) '$.LineTotal',Notes NVARCHAR(500) '$.Notes') j;
+UPDATE dbo.Orders SET Subtotal=@Subtotal,TotalAmount=@Total,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE OrderId=@Id AND RestaurantId=@RestaurantId;
+UPDATE dbo.Bills SET Subtotal=@Subtotal,TotalAmount=@Total,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE OrderId=@Id AND RestaurantId=@RestaurantId AND BillStatus='Unpaid' AND IsDeleted=0;
+COMMIT TRANSACTION;",P("@Id",id),P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),P("@ItemsJson",json),P("@Subtotal",subtotal),P("@Total",total));
+        return Success(new {orderId=id,subtotal,discount,tax,total},"Order items updated.");
     }
 
-    [HttpPut("orders/{id:guid}")]
-    public async Task<IActionResult> UpdateOrder(Guid id,UpdateOrderRequest r)
+    [HttpPut("orders/{id:int}")]
+    public async Task<IActionResult> UpdateOrder(int id,UpdateOrderRequest r)
     {
-        var orderTypes=new[]{"DineIn","Dine-In","Takeaway","Take Away","Delivery"};
+        var types=new[]{"DineIn","Dine-In","Takeaway","Take Away","Delivery"};
         var statuses=new[]{"Placed","Preparing","Ready","Completed","Cancelled"};
-        if(!orderTypes.Contains(r.OrderType,StringComparer.OrdinalIgnoreCase)||!statuses.Contains(r.Status,StringComparer.OrdinalIgnoreCase))
+        if(!types.Contains(r.OrderType,StringComparer.OrdinalIgnoreCase)||!statuses.Contains(r.Status,StringComparer.OrdinalIgnoreCase))
             return BadRequest(new {success=false,message="Invalid order type or status."});
-        if(r.CustomerName?.Length>150) return BadRequest(new {success=false,message="Customer name cannot exceed 150 characters."});
-        if((r.OrderType.Equals("DineIn",StringComparison.OrdinalIgnoreCase)||r.OrderType.Equals("Dine-In",StringComparison.OrdinalIgnoreCase)||r.OrderType.Equals("Dine In",StringComparison.OrdinalIgnoreCase))&&!r.TableId.HasValue) return BadRequest(new {success=false,message="A table must be selected for dine-in orders."});
+        if(r.CustomerName?.Length>150)return BadRequest(new {success=false,message="Customer name cannot exceed 150 characters."});
         if(r.TableId.HasValue)
         {
-            var table=await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.RestaurantTables WHERE TableId=@Id AND IsDeleted=0",P("@Id",r.TableId.Value));
-            if(Convert.ToInt32(table)==0) return BadRequest(new {success=false,message="Selected table does not belong to this restaurant."});
+            var table=await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.RestaurantTables WHERE RestaurantTableId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",P("@Id",r.TableId.Value),P("@RestaurantId",CurrentRestaurantId));
+            if(Convert.ToInt32(table)==0)return BadRequest(new {success=false,message="Selected table does not belong to this restaurant."});
         }
-        var status=statuses.First(x=>x.Equals(r.Status,StringComparison.OrdinalIgnoreCase));
-        var n=await Db.ExecuteAsync("UPDATE dbo.Orders SET CustomerName=@Customer,OrderType=@Type,TableId=@Table,Status=@Status,UpdatedAt=SYSUTCDATETIME() WHERE OrderId=@Id AND IsDeleted=0",
-            P("@Customer",r.CustomerName?.Trim()),P("@Type",r.OrderType),P("@Table",r.TableId),P("@Status",status),P("@Id",id));
+        var n=await Db.ExecuteAsync(@"UPDATE dbo.Orders SET CustomerName=@Customer,OrderType=@Type,RestaurantTableId=@Table,OrderStatus=@Status,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+WHERE OrderId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",P("@Customer",r.CustomerName?.Trim()),P("@Type",r.OrderType),P("@Table",r.TableId),P("@Status",r.Status),P("@UserId",CurrentUserId),P("@Id",id),P("@RestaurantId",CurrentRestaurantId));
         return n==0?NotFound():Success(null,"Order updated.");
     }
-    [HttpDelete("orders/{id:guid}")]
-    public async Task<IActionResult> DeleteOrder(Guid id)
-    {
-        var order = await Db.QueryAsync("SELECT Status FROM dbo.Orders WHERE OrderId=@Id AND IsDeleted=0", P("@Id", id));
-        if (order.Count == 0) return NotFound();
-        var paid = Convert.ToInt32(await Db.ScalarAsync(
-            "SELECT COUNT(1) FROM dbo.Bills WHERE OrderId=@Id AND AmountPaid>0", P("@Id", id)));
-        if (paid > 0)
-            return Conflict(new { success = false, message = "An order with payment received cannot be deleted. Refund or resolve the bill first." });
 
+    [HttpDelete("orders/{id:int}")]
+    public async Task<IActionResult> DeleteOrder(int id)
+    {
+        var order=await Db.QueryAsync("SELECT OrderStatus FROM dbo.Orders WHERE OrderId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",P("@Id",id),P("@RestaurantId",CurrentRestaurantId));
+        if(order.Count==0)return NotFound();
+        var paid=Convert.ToInt32(await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.Bills WHERE OrderId=@Id AND RestaurantId=@RestaurantId AND AmountPaid>0 AND IsDeleted=0",P("@Id",id),P("@RestaurantId",CurrentRestaurantId)));
+        if(paid>0)return Conflict(new {success=false,message="An order with payment received cannot be deleted."});
         await Db.ExecuteAsync(@"SET XACT_ABORT ON;
 BEGIN TRANSACTION;
-BEGIN TRY
- UPDATE dbo.Bills SET Status='Cancelled' WHERE OrderId=@Id AND AmountPaid=0 AND Status='Unpaid';
- UPDATE dbo.KitchenTickets SET Status='Cancelled',UpdatedAt=SYSUTCDATETIME()
- WHERE OrderId=@Id AND Status IN('New','Preparing','Ready');
- UPDATE dbo.Orders SET IsDeleted=1,Status='Cancelled',UpdatedAt=SYSUTCDATETIME()
- WHERE OrderId=@Id AND IsDeleted=0;
- COMMIT TRANSACTION;
-END TRY
-BEGIN CATCH
- IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
- THROW;
-END CATCH", P("@Id", id));
-        return Success(null, "Order cancelled and its unpaid invoice was cancelled.");
+UPDATE dbo.Bills SET BillStatus='Cancelled',UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE OrderId=@Id AND RestaurantId=@RestaurantId AND AmountPaid=0 AND BillStatus='Unpaid' AND IsDeleted=0;
+UPDATE dbo.KitchenTickets SET TicketStatus='Cancelled',UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE OrderId=@Id AND RestaurantId=@RestaurantId AND TicketStatus IN('New','Preparing','Ready') AND IsDeleted=0;
+UPDATE dbo.Orders SET IsDeleted=1,OrderStatus='Cancelled',UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE OrderId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0;
+IF EXISTS(SELECT 1 FROM dbo.Orders WHERE OrderId=@Id AND RestaurantTableId IS NOT NULL)
+ UPDATE t SET TableStatus='Available',UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+ FROM dbo.RestaurantTables t INNER JOIN dbo.Orders o ON o.RestaurantTableId=t.RestaurantTableId WHERE o.OrderId=@Id AND t.RestaurantId=@RestaurantId;
+COMMIT TRANSACTION;",P("@Id",id),P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId));
+        return Success(null,"Order cancelled and unpaid invoice cancelled.");
     }
-    [HttpPut("orders/{id:guid}/status")] public async Task<IActionResult> OrderStatus(Guid id,UpdateStatusRequest r)
+
+    [HttpPut("orders/{id:int}/status")]
+    public async Task<IActionResult> OrderStatus(int id,UpdateStatusRequest r)
     {
         var allowed=new[]{"Placed","Preparing","Ready","Completed","Cancelled"};
-        if(!allowed.Contains(r.Status,StringComparer.OrdinalIgnoreCase)) return BadRequest(new {success=false,message="Invalid order status."});
+        if(!allowed.Contains(r.Status,StringComparer.OrdinalIgnoreCase))return BadRequest(new {success=false,message="Invalid order status."});
         var status=allowed.First(x=>x.Equals(r.Status,StringComparison.OrdinalIgnoreCase));
-        var n=await Db.ExecuteAsync("UPDATE dbo.Orders SET Status=@Status,UpdatedAt=SYSUTCDATETIME() WHERE OrderId=@Id AND IsDeleted=0",P("@Status",status),P("@Id",id));
+        var n=await Db.ExecuteAsync("UPDATE dbo.Orders SET OrderStatus=@Status,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE OrderId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",
+            P("@Status",status),P("@UserId",CurrentUserId),P("@Id",id),P("@RestaurantId",CurrentRestaurantId));
         return n==0?NotFound():Success(null,"Order status updated.");
     }
 
