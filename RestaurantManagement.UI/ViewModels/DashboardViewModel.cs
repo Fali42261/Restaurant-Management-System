@@ -339,7 +339,7 @@ public sealed class DashboardViewModel : BaseViewModel
     public ObservableCollection<TableRecord> VisibleTables { get; }
     public ObservableCollection<FloorRecord> Floors { get; }
     public ObservableCollection<string> FloorFilterOptions { get; }
-    public bool IsTableListEmpty => Tables.Count == 0;
+    public bool IsTableListEmpty => VisibleTables.Count == 0;
     public bool IsFloorListEmpty => Floors.Count == 0;
 
     public string SelectedFloorFilter
@@ -445,6 +445,7 @@ public sealed class DashboardViewModel : BaseViewModel
         var filtered = selected == "All Floors" ? Tables.ToList() : Tables.Where(t => t.FloorName == selected).ToList();
         VisibleTables.Clear();
         foreach (var table in filtered) VisibleTables.Add(table);
+        OnPropertyChanged(nameof(IsTableListEmpty));
     }
     public ObservableCollection<OrderRecord> Orders { get; }
 
