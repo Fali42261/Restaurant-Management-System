@@ -405,10 +405,10 @@
 
                     <VerticalStackLayout IsVisible="{Binding IsKotSection}" Spacing="14">
                         <VerticalStackLayout Spacing="3">
-                            <Label Text="Kitchen Order Tickets" FontSize="25" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />                            <Label Text="Track sample kitchen tickets and move orders through preparation locally." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
+                            <Label Text="Kitchen Order Tickets" FontSize="25" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />                            <Label Text="Track live kitchen tickets and update preparation status." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
                             <Label Text="{Binding KitchenDataStatus}" FontSize="11" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
-                            <Label Text="Demo mode: ticket status changes stay on this screen and are not saved to the API/database." FontSize="10" TextColor="{AppThemeBinding Light=#8A5A12, Dark=#F5C46B}" />
-                            <Button Text="Refresh demo board" Command="{Binding RefreshKitchenCommand}" HorizontalOptions="Start" BackgroundColor="#EAF0FF" TextColor="#2563EB" FontSize="12" Padding="12,6" />
+                            <Label Text="Ticket status changes are saved to the restaurant database." FontSize="10" TextColor="{AppThemeBinding Light=#8A5A12, Dark=#F5C46B}" />
+                            <Button Text="Refresh kitchen tickets" Command="{Binding RefreshKitchenCommand}" HorizontalOptions="Start" BackgroundColor="#EAF0FF" TextColor="#2563EB" FontSize="12" Padding="12,6" />
                         </VerticalStackLayout>
                         <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                             <Border BackgroundColor="{AppThemeBinding Light=#FFF5E5, Dark=#3A3020}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10"><VerticalStackLayout><Label Text="NEW" FontSize="10" TextColor="#A56A12"/><Label Text="{Binding NewKotCount}" FontSize="22" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#8A5A12, Dark=#F5C46B}"/></VerticalStackLayout></Border>
