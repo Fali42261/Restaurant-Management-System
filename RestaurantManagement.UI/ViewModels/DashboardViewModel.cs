@@ -585,40 +585,66 @@ public sealed class DashboardViewModel : BaseViewModel
     public int ConfirmedReservationCount => Reservations.Count(r => r.Status == "Confirmed");
     public decimal TotalSales => Bills.Where(b => b.Status == "Paid").Sum(b => b.Amount);
     public string TotalSalesText => $"₹{TotalSales:N0}";
+    private decimal _reportRevenue;
+    private decimal _reportOutstanding;
+    private int _reportPaidBills, _reportUnpaidBills, _reportOrderCount, _reportCompletedOrders, _reportOpenOrders, _reportCancelledOrders, _reportReservations;
+    private string _reportLoadStatus = "Reports have not been loaded yet.";
     public string ReportPeriod { get => _reportPeriod; set { if (SetProperty(ref _reportPeriod, value)) NotifyReportSummary(); } }
     public IReadOnlyList<string> ReportPeriodOptions { get; } = new[] { "Today", "Last 7 Days", "Last 30 Days", "This Month" };
-    private DateTime ReportStart => ReportPeriod switch
-    {
-        "Last 7 Days" => DateTime.Today.AddDays(-6),
-        "Last 30 Days" => DateTime.Today.AddDays(-29),
-        "This Month" => new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1),
-        _ => DateTime.Today
-    };
-    private bool InReportRange(DateTime value) => value >= ReportStart && value < DateTime.Today.AddDays(1);
-    public decimal ReportRevenue => Bills.Where(b => b.Status == "Paid" && InReportRange(b.CreatedAt)).Sum(b => b.Amount);
+    public string ReportLoadStatus { get => _reportLoadStatus; private set => SetProperty(ref _reportLoadStatus, value); }
+    public ObservableCollection<ReportPaymentRow> ReportPayments { get; } = new();
+    public ObservableCollection<ReportOrderStatusRow> ReportOrderStatuses { get; } = new();
+    public ObservableCollection<ReportStaffPerformanceRow> ReportStaffPerformance { get; } = new();
+    public decimal ReportRevenue => _reportRevenue;
     public string ReportRevenueText => $"₹{ReportRevenue:N0}";
-    public decimal ReportOutstanding => Bills.Where(b => b.Status == "Unpaid" && InReportRange(b.CreatedAt)).Sum(b => b.Amount);
+    public decimal ReportOutstanding => _reportOutstanding;
     public string ReportOutstandingText => $"₹{ReportOutstanding:N0}";
-    public int ReportPaidBills => Bills.Count(b => b.Status == "Paid" && InReportRange(b.CreatedAt));
-    public int ReportUnpaidBills => Bills.Count(b => b.Status == "Unpaid" && InReportRange(b.CreatedAt));
-    public int ReportOrderCount => Orders.Count(o => InReportRange(o.CreatedAt));
-    public int ReportCompletedOrders => Orders.Count(o => InReportRange(o.CreatedAt) && o.Status == "Completed");
-    public int ReportOpenOrders => Orders.Count(o => InReportRange(o.CreatedAt) && o.Status != "Completed" && o.Status != "Cancelled");
-    public int ReportReservations => Reservations.Count(r => InReportRange(r.ReservationDate) && r.Status != "Canceled" && r.Status != "Cancelled");
-    public int ReportDineInOrders => Orders.Count(o => InReportRange(o.CreatedAt) && o.TableName.StartsWith("Table", StringComparison.OrdinalIgnoreCase));
-    public int ReportTakeawayOrders => Orders.Count(o => InReportRange(o.CreatedAt) && o.TableName.Contains("Takeaway", StringComparison.OrdinalIgnoreCase));
-    public int ReportSelfServiceOrders => Orders.Count(o => InReportRange(o.CreatedAt) && o.TableName.Contains("Self Service", StringComparison.OrdinalIgnoreCase));
-    public double ReportDineInProgress => ReportOrderCount == 0 ? 0 : (double)ReportDineInOrders / ReportOrderCount;
-    public double ReportTakeawayProgress => ReportOrderCount == 0 ? 0 : (double)ReportTakeawayOrders / ReportOrderCount;
-    public double ReportSelfServiceProgress => ReportOrderCount == 0 ? 0 : (double)ReportSelfServiceOrders / ReportOrderCount;
-    public string ReportAverageBillText => ReportPaidBills == 0 ? "₹0" : $"₹{ReportRevenue / ReportPaidBills:N0}";
+    public int ReportPaidBills => _reportPaidBills;
+    public int ReportUnpaidBills => _reportUnpaidBills;
+    public int ReportOrderCount => _reportOrderCount;
+    public int ReportCompletedOrders => _reportCompletedOrders;
+    public int ReportOpenOrders => _reportOpenOrders;
+    public int ReportCancelledOrders => _reportCancelledOrders;
+    public int ReportReservations => _reportReservations;
     public int ReportTotalBills => ReportPaidBills + ReportUnpaidBills;
-    public decimal ReportCashSales => Bills.Where(b => b.Status == "Paid" && InReportRange(b.CreatedAt) && b.PaymentMethod.Equals("Cash", StringComparison.OrdinalIgnoreCase)).Sum(b => b.Amount);
-    public decimal ReportUpiSales => Bills.Where(b => b.Status == "Paid" && InReportRange(b.CreatedAt) && b.PaymentMethod.Equals("UPI", StringComparison.OrdinalIgnoreCase)).Sum(b => b.Amount);
-    public decimal ReportOtherPaymentSales => Bills.Where(b => b.Status == "Paid" && InReportRange(b.CreatedAt) && !b.PaymentMethod.Equals("Cash", StringComparison.OrdinalIgnoreCase) && !b.PaymentMethod.Equals("UPI", StringComparison.OrdinalIgnoreCase)).Sum(b => b.Amount);
+    public string ReportAverageBillText => ReportPaidBills == 0 ? "₹0" : $"₹{ReportRevenue / ReportPaidBills:N0}";
+    public decimal ReportCashSales => ReportPayments.Where(p => p.PaymentMethod.Equals("Cash", StringComparison.OrdinalIgnoreCase)).Sum(p => p.TotalAmount);
+    public decimal ReportUpiSales => ReportPayments.Where(p => p.PaymentMethod.Equals("UPI", StringComparison.OrdinalIgnoreCase)).Sum(p => p.TotalAmount);
+    public decimal ReportOtherPaymentSales => ReportPayments.Where(p => !p.PaymentMethod.Equals("Cash", StringComparison.OrdinalIgnoreCase) && !p.PaymentMethod.Equals("UPI", StringComparison.OrdinalIgnoreCase)).Sum(p => p.TotalAmount);
     public string ReportCashSalesText => $"₹{ReportCashSales:N0}";
     public string ReportUpiSalesText => $"₹{ReportUpiSales:N0}";
     public string ReportOtherPaymentSalesText => $"₹{ReportOtherPaymentSales:N0}";
+    public (DateTime From, DateTime To) GetReportDateRange()
+    {
+        var today = DateTime.Today;
+        return ReportPeriod switch
+        {
+            "Last 7 Days" => (today.AddDays(-6), today),
+            "Last 30 Days" => (today.AddDays(-29), today),
+            "This Month" => (new DateTime(today.Year, today.Month, 1), today),
+            _ => (today, today)
+        };
+    }
+    public void ApplyReportData(ReportsSummary? summary, IEnumerable<ReportPaymentRow> payments, IEnumerable<ReportOrderStatusRow> statuses, IEnumerable<ReportStaffPerformanceRow> staff)
+    {
+        _reportRevenue = summary?.PaidRevenue ?? 0;
+        _reportOutstanding = summary?.OutstandingAmount ?? 0;
+        _reportPaidBills = summary?.PaidBills ?? 0;
+        _reportUnpaidBills = summary?.UnpaidBills ?? 0;
+        _reportOrderCount = summary?.TotalOrders ?? 0;
+        _reportCompletedOrders = summary?.CompletedOrders ?? 0;
+        _reportOpenOrders = summary?.OpenOrders ?? 0;
+        _reportCancelledOrders = summary?.CancelledOrders ?? 0;
+        _reportReservations = summary?.Reservations ?? 0;
+        ReportPayments.Clear(); foreach (var item in payments) ReportPayments.Add(item);
+        ReportOrderStatuses.Clear(); foreach (var item in statuses) ReportOrderStatuses.Add(item);
+        ReportStaffPerformance.Clear(); foreach (var item in staff) ReportStaffPerformance.Add(item);
+        NotifyReportSummary();
+        var range = GetReportDateRange();
+        ReportLoadStatus = $"Live database data • {range.From:dd MMM yyyy} – {range.To:dd MMM yyyy}";
+    }
+    public void SetReportLoadStatus(string message) => ReportLoadStatus = message;
+
     public int PaidBillCount => Bills.Count(b => b.Status == "Paid");
     public int UnpaidBillCount => Bills.Count(b => b.Status == "Unpaid");
     public ObservableCollection<MenuProduct> SelfServiceProducts { get; }
@@ -951,11 +977,8 @@ public sealed class DashboardViewModel : BaseViewModel
         OnPropertyChanged(nameof(ReportOutstanding)); OnPropertyChanged(nameof(ReportOutstandingText));
         OnPropertyChanged(nameof(ReportPaidBills)); OnPropertyChanged(nameof(ReportUnpaidBills));
         OnPropertyChanged(nameof(ReportOrderCount)); OnPropertyChanged(nameof(ReportCompletedOrders));
-        OnPropertyChanged(nameof(ReportOpenOrders)); OnPropertyChanged(nameof(ReportReservations));
-        OnPropertyChanged(nameof(ReportDineInOrders)); OnPropertyChanged(nameof(ReportTakeawayOrders));
-        OnPropertyChanged(nameof(ReportSelfServiceOrders)); OnPropertyChanged(nameof(ReportDineInProgress));
-        OnPropertyChanged(nameof(ReportTakeawayProgress)); OnPropertyChanged(nameof(ReportSelfServiceProgress));
-        OnPropertyChanged(nameof(ReportAverageBillText));
+        OnPropertyChanged(nameof(ReportOpenOrders)); OnPropertyChanged(nameof(ReportCancelledOrders));
+        OnPropertyChanged(nameof(ReportReservations)); OnPropertyChanged(nameof(ReportAverageBillText));
         OnPropertyChanged(nameof(ReportTotalBills));
         OnPropertyChanged(nameof(ReportCashSales)); OnPropertyChanged(nameof(ReportUpiSales)); OnPropertyChanged(nameof(ReportOtherPaymentSales));
         OnPropertyChanged(nameof(ReportCashSalesText)); OnPropertyChanged(nameof(ReportUpiSalesText)); OnPropertyChanged(nameof(ReportOtherPaymentSalesText));
