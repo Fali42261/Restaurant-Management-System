@@ -9,9 +9,9 @@ public sealed record ChangePasswordRequest(string Email, string CurrentPassword,
 public sealed record CreateProductRequest(string Name, string Category, string? Description, decimal Price, string? ImageUrl);
 public sealed record CreateFloorRequest(string Name);
 public sealed record UpdateFloorRequest(string Name);
-public sealed record UpdateTableRequest(string Name, int Seats, Guid FloorId);
+public sealed record UpdateTableRequest(string Name, int Seats, int FloorId);
 public sealed record UpdateOrderRequest(string? CustomerName, string OrderType, Guid? TableId, string Status);
-public sealed record CreateTableRequest(string Name, int Seats, Guid FloorId);
+public sealed record CreateTableRequest(string Name, int Seats, int FloorId);
 public sealed record CreateOrderRequest(string? CustomerName, string OrderType, Guid? TableId, decimal Discount, decimal Tax, string PaymentMethod, decimal CashReceived, List<OrderItemRequest> Items);
 public sealed record OrderItemRequest(Guid ProductId, int Quantity, decimal UnitPrice, string? Notes);
 public sealed record CreateReservationRequest(string GuestName, string MobileNumber, DateTime ReservationDate, TimeSpan ReservationTime, int GuestCount, Guid? TableId, string? Notes);
