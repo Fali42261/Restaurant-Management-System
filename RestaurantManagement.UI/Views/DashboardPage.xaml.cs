@@ -477,8 +477,8 @@ public partial class DashboardPage : ContentPage
             if (table is null)
             {
                 var digits = new string(selectedName.Where(char.IsDigit).ToArray());
-                if (!string.IsNullOrWhiteSpace(digits))
-                    table = _tables.FirstOrDefault(t => new string((t.Name ?? "").Where(char.IsDigit).ToArray()) == digits);
+                if (int.TryParse(digits, out var selectedNumber))
+                    table = _tables.FirstOrDefault(t => int.TryParse(new string((t.Name ?? "").Where(char.IsDigit).ToArray()), out var tableNumber) && tableNumber == selectedNumber);
             }
             if (table is null)
             {
@@ -1726,8 +1726,8 @@ public partial class DashboardPage : ContentPage
         if (selectedTable is null)
         {
             var enteredDigits = new string(orderTarget.Where(char.IsDigit).ToArray());
-            if (!string.IsNullOrWhiteSpace(enteredDigits))
-                selectedTable = tableRows.FirstOrDefault(t => new string(t.Name.Where(char.IsDigit).ToArray()) == enteredDigits);
+            if (int.TryParse(enteredDigits, out var enteredNumber))
+                selectedTable = tableRows.FirstOrDefault(t => int.TryParse(new string(t.Name.Where(char.IsDigit).ToArray()), out var tableNumber) && tableNumber == enteredNumber);
         }
         int? tableId = selectedTable?.TableId;
         var orderType = tableId.HasValue ? "DineIn" :
