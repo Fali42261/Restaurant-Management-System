@@ -25,8 +25,12 @@ public sealed class ReportsController(SqlDataAccess db) : ApiControllerBase(db)
         if (!ValidRange(from, to))
             return BadRequest(new { success = false, message = "Date range is invalid or exceeds 24 months." });
 
+        if (CurrentRestaurantId <= 0)
+            return BadRequest(new { success = false, message = "Select a restaurant first." });
+
         return Success(await Db.QueryProcedureAsync(
             "dbo.usp_Dashboard_Sales",
+            P("@RestaurantId", CurrentRestaurantId),
             P("@FromUtc", from.Date),
             P("@ToUtcExclusive", to.Date.AddDays(1))));
     }
@@ -37,8 +41,12 @@ public sealed class ReportsController(SqlDataAccess db) : ApiControllerBase(db)
         if (!ValidRange(from, to))
             return BadRequest(new { success = false, message = "Date range is invalid or exceeds 24 months." });
 
+        if (CurrentRestaurantId <= 0)
+            return BadRequest(new { success = false, message = "Select a restaurant first." });
+
         return Success(await Db.QueryProcedureAsync(
             "dbo.usp_Dashboard_TopProducts",
+            P("@RestaurantId", CurrentRestaurantId),
             P("@FromUtc", from.Date),
             P("@ToUtcExclusive", to.Date.AddDays(1))));
     }
