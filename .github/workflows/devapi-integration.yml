@@ -200,6 +200,14 @@ jobs:
             -H "Authorization: Bearer $SCOPED_TOKEN")
           echo "$DASHBOARD" | jq -e '.success == true and (.data.todayOrders // .data.TodayOrders) == 0 and (.data.todayReservations // .data.TodayReservations) == 0 and (.data.totalTables // .data.TotalTables) == 0' >/dev/null
 
+          ANALYTICS_DATE=$(date -u +%F)
+          SALES_ANALYTICS=$(curl -fsS "http://127.0.0.1:5080/api/v1/reports/sales?from=$ANALYTICS_DATE&to=$ANALYTICS_DATE" \
+            -H "Authorization: Bearer $SCOPED_TOKEN")
+          echo "$SALES_ANALYTICS" | jq -e '.success == true and (.data | type) == "array"' >/dev/null
+          TOP_PRODUCTS=$(curl -fsS "http://127.0.0.1:5080/api/v1/reports/top-products?from=$ANALYTICS_DATE&to=$ANALYTICS_DATE" \
+            -H "Authorization: Bearer $SCOPED_TOKEN")
+          echo "$TOP_PRODUCTS" | jq -e '.success == true and (.data | type) == "array"' >/dev/null
+
           ROTATED=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/auth/refresh \
             -H 'Content-Type: application/json' \
             -d "$(jq -n --arg token "$RESTAURANT_REFRESH" '{refreshToken:$token}')")
