@@ -220,9 +220,15 @@ jobs:
           PRODUCT_ID=$(echo "$PRODUCT" | jq -r '.data.productId // .data.ProductId')
           test -n "$PRODUCT_ID" && test "$PRODUCT_ID" != "null"
 
+          DINING_TABLE=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/tables \
+            -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' \
+            -d "$(jq -n --arg floorId "$BASELINE_FLOOR_ID" '{name:"CI DineIn Table",seats:4,floorId:$floorId}')")
+          DINING_TABLE_ID=$(echo "$DINING_TABLE" | jq -r '.data.tableId // .data.TableId')
+          test -n "$DINING_TABLE_ID" && test "$DINING_TABLE_ID" != "null"
+
           CHECKOUT=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/pos/checkout \
             -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' \
-            -d "$(jq -n --arg product "$PRODUCT_ID" '{customerName:"CI POS Guest",orderType:"Takeaway",tableId:null,discount:0,tax:0,paymentMethod:"Cash",cashReceived:20,items:[{productId:$product,quantity:2,notes:"no onion"}]}')")
+            -d "$(jq -n --arg product "$PRODUCT_ID" --arg table "$DINING_TABLE_ID" '{customerName:"CI POS Guest",orderType:"DineIn",tableId:($table|tonumber),discount:0,tax:0,paymentMethod:"Cash",cashReceived:20,items:[{productId:$product,quantity:2,notes:"no onion"}]}')")
           echo "$CHECKOUT" | jq -e '.success == true and (.data.paymentStatus // .data.PaymentStatus) == "Paid"' >/dev/null
           ORDER_ID=$(echo "$CHECKOUT" | jq -r '.data.orderId // .data.OrderId')
           INVOICE=$(echo "$CHECKOUT" | jq -r '.data.invoiceNumber // .data.InvoiceNumber')
@@ -248,6 +254,17 @@ jobs:
           KOTS=$(curl -fsS http://127.0.0.1:5080/api/v1/kots?pageNumber=1\&pageSize=10 \
             -H "Authorization: Bearer $SCOPED_TOKEN")
           echo "$KOTS" | jq -e --arg order "$ORDER_ID" 'any(.data.items[]; ((.orderId // .OrderId) | tostring) == $order)' >/dev/null
+          TICKET_ID=$(echo "$KOTS" | jq -r --arg order "$ORDER_ID" '.data.items[] | select(((.orderId // .OrderId) | tostring) == $order) | (.ticketId // .TicketId)')
+          test -n "$TICKET_ID" && test "$TICKET_ID" != "null"
+          for KOT_STATUS in Preparing Ready Served; do
+            curl -fsS -X PUT "http://127.0.0.1:5080/api/v1/kots/$TICKET_ID/status" \
+              -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' \
+              -d "$(jq -n --arg status "$KOT_STATUS" '{status:$status}')" | jq -e '.success == true' >/dev/null
+          done
+          FINAL_ORDERS=$(curl -fsS 'http://127.0.0.1:5080/api/v1/orders?pageNumber=1&pageSize=10' -H "Authorization: Bearer $SCOPED_TOKEN")
+          echo "$FINAL_ORDERS" | jq -e --arg id "$ORDER_ID" 'any(.data.items[]; ((.orderId // .OrderId) | tostring) == $id and (.status // .Status) == "Completed")' >/dev/null
+          FINAL_TABLES=$(curl -fsS http://127.0.0.1:5080/api/v1/tables -H "Authorization: Bearer $SCOPED_TOKEN")
+          echo "$FINAL_TABLES" | jq -e --arg id "$DINING_TABLE_ID" 'any(.data[]; ((.tableId // .TableId) | tostring) == $id and (.status // .Status) == "Available")' >/dev/null
 
           DB_CHECK=$(sqlcmd -S localhost,1433 -d swapDigitDb -U sa -P "$SA_PASSWORD" -C -b -h -1 -W \
             -Q "SET NOCOUNT ON; SELECT COUNT(1) FROM dbo.Restaurants WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0; SELECT COUNT(1) FROM dbo.UserRestaurants ur INNER JOIN dbo.Roles r ON r.RoleId=ur.RoleId WHERE ur.UserId=$USER_ID AND ur.RestaurantId=$RESTAURANT_ID AND r.RoleName=N'Owner' AND ur.IsDeleted=0; SELECT COUNT(1) FROM dbo.RefreshTokens WHERE UserId=$USER_ID;")
