@@ -101,7 +101,6 @@ public partial class StoreGodownView : ContentView
         PopupTitle.Text = "Add Inventory Item";
         SaveItemButton.Text = "Add Item";
         ItemNameEntry.Text = "";
-        CategoryEntry.Text = "";
         UnitEntry.Text = "kg";
         OpeningStockEntry.Text = "0";
         ReorderEntry.Text = "0";
