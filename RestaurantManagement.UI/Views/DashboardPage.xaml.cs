@@ -316,7 +316,12 @@ public partial class DashboardPage : ContentPage
                 UpdateNavigationSelection(vm.SelectedSection);
                 if (vm.SelectedSection.Equals("Orders", StringComparison.OrdinalIgnoreCase))
                     _ = LoadOrdersAsync(vm);
-                else if (vm.SelectedSection.Equals("Self Service", StringComparison.OrdinalIgnoreCase))\n                {\n                    _ = LoadProductsAsync(vm);\n                    _ = LoadTableDashboardDataAsync(vm, showErrors: false);\n                }\n                else if (vm.SelectedSection.Equals("KOT", StringComparison.OrdinalIgnoreCase))
+                else if (vm.SelectedSection.Equals("Self Service", StringComparison.OrdinalIgnoreCase))
+                {
+                    _ = LoadProductsAsync(vm);
+                    _ = LoadTableDashboardDataAsync(vm, showErrors: false);
+                }
+                else if (vm.SelectedSection.Equals("KOT", StringComparison.OrdinalIgnoreCase))
                     _ = vm.RefreshKitchenAsync();
                 else if (vm.SelectedSection.Equals("Store / Godown", StringComparison.OrdinalIgnoreCase))
                     _ = StoreGodownModule.LoadAsync();
