@@ -1212,10 +1212,12 @@ public sealed class ReservationRecord : BaseViewModel
     private int _guests;
     private string _status;
 
-    public ReservationRecord(string reservationId, string guestName, string phone, DateTime reservationDate, TimeSpan reservationTime, string table, int guests, string status, int apiId = 0)
+    public ReservationRecord(string reservationId, string guestName, string phone, DateTime reservationDate, TimeSpan reservationTime, string table, int guests, string status, int apiId = 0, int? tableId = null, string? notes = null)
     {
         ReservationId = reservationId;
         ApiId = apiId;
+        TableId = tableId;
+        Notes = notes ?? "";
         _guestName = guestName;
         _phone = phone;
         _reservationDate = reservationDate;
@@ -1227,6 +1229,8 @@ public sealed class ReservationRecord : BaseViewModel
 
     public string ReservationId { get; }
     public int ApiId { get; }
+    public int? TableId { get; }
+    public string Notes { get; private set; }
     public string GuestName { get => _guestName; private set => SetProperty(ref _guestName, value); }
     public string Phone { get => _phone; private set => SetProperty(ref _phone, value); }
     public DateTime ReservationDate { get => _reservationDate; private set { if (SetProperty(ref _reservationDate, value)) OnPropertyChanged(nameof(DateText)); } }
@@ -1239,7 +1243,7 @@ public sealed class ReservationRecord : BaseViewModel
     public string Status { get => _status; private set { if (SetProperty(ref _status, value)) OnPropertyChanged(nameof(StatusColor)); } }
     public string StatusColor => Status switch { "Confirmed" => "#17804A", "Pending" => "#B7791F", _ => "#B94B45" };
 
-    public void UpdateDetails(string guestName, string phone, DateTime date, TimeSpan time, string table, int guests)
+    public void UpdateDetails(string guestName, string phone, DateTime date, TimeSpan time, string table, int guests, string? notes = null)
     {
         GuestName = guestName;
         Phone = phone;
@@ -1247,6 +1251,7 @@ public sealed class ReservationRecord : BaseViewModel
         ReservationTime = time;
         Table = table;
         Guests = guests;
+        Notes = notes ?? "";
     }
 
     public void SetStatus(string status) => Status = status;
