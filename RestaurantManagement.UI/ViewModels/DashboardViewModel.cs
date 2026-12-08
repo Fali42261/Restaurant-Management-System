@@ -300,7 +300,7 @@ public sealed class DashboardViewModel : BaseViewModel
                     orderType = $"{orderType} • {row.Location}";
 
                 var ticketNumber = string.IsNullOrWhiteSpace(row.OrderNumber)
-                    ? $"KOT-{row.TicketId.ToString("N")[..8].ToUpperInvariant()}"
+                    ? $"KOT-{row.TicketId.ToString("0000")}"
                     : row.OrderNumber;
 
                 KitchenTickets.Add(new KotTicket(
