@@ -1208,6 +1208,7 @@
                                     <Label Grid.Column="6" Text="{Binding RevenueDay6}" FontSize="16" TextColor="#94A3B8" />
                                     <Label Grid.Column="7" Text="{Binding RevenueDay7}" FontSize="16" TextColor="#94A3B8" HorizontalTextAlignment="End" />
                                 </Grid>
+                                <Label Text="No revenue data found for the last 7 days." IsVisible="{Binding IsRevenueDataEmpty}" FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
                             </VerticalStackLayout>
                         </Border>
 
