@@ -4,17 +4,17 @@ namespace RestaurantManagement.UI.Models;
 public sealed record PosCheckoutRequest(
     string? CustomerName,
     string OrderType,
-    Guid? TableId,
+    int? TableId,
     decimal Discount,
     decimal Tax,
     string PaymentMethod,
     decimal CashReceived,
     List<PosCheckoutItem> Items);
 
-public sealed record PosCheckoutItem(Guid ProductId, int Quantity, string? Notes);
-public sealed record ReplaceOrderItem(Guid ProductId, int Quantity, string? Notes = null);
+public sealed record PosCheckoutItem(int ProductId, int Quantity, string? Notes);
+public sealed record ReplaceOrderItem(int ProductId, int Quantity, string? Notes = null);
 public sealed record CreateBillApiRequest(
-    Guid? OrderId,
+    int? OrderId,
     string CustomerName,
     string OrderType,
     decimal Subtotal,
