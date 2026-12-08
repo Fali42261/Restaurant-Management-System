@@ -1102,6 +1102,7 @@ BEGIN
            AND O.CreatedDate>=@FromUtc AND O.CreatedDate<@ToUtcExclusive) AS CancelledOrders,
         (SELECT COUNT(1) FROM dbo.Reservations R
          WHERE R.RestaurantId=@RestaurantId AND R.IsDeleted=0
+           AND R.ReservationStatus NOT IN(N'Completed',N'Cancelled',N'NoShow')
            AND R.ReservationDate>=CONVERT(DATE,@FromUtc)
            AND R.ReservationDate<CONVERT(DATE,@ToUtcExclusive)) AS Reservations
     FROM dbo.Bills B
