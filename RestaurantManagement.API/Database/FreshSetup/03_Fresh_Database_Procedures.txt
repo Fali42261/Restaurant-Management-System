@@ -688,3 +688,77 @@ SELECT SCHEMA_NAME(schema_id) AS SchemaName, name AS ProcedureName, modify_date
 FROM sys.procedures
 WHERE name=N'usp_Dashboard_Summary';
 GO
+
+
+/* ---------------------------------------------------------------------------
+   15. DASHBOARD REVENUE ANALYTICS (LAST 7 DAYS OR SELECTED DATE RANGE)
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Dashboard_Sales
+    @RestaurantId INT,
+    @FromUtc DATETIME2(0),
+    @ToUtcExclusive DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        CONVERT(DATE, B.CreatedDate) AS SaleDate,
+        COUNT(1) AS BillCount,
+        SUM(B.AmountPaid) AS GrossSales,
+        SUM(B.DiscountAmount) AS Discounts,
+        SUM(B.TaxAmount) AS Tax
+    FROM dbo.Bills B
+    WHERE B.RestaurantId = @RestaurantId
+      AND B.IsDeleted = 0
+      AND B.AmountPaid > 0
+      AND B.CreatedDate >= @FromUtc
+      AND B.CreatedDate < @ToUtcExclusive
+    GROUP BY CONVERT(DATE, B.CreatedDate)
+    ORDER BY SaleDate;
+END;
+GO
+
+/* ---------------------------------------------------------------------------
+   16. DASHBOARD TOP PRODUCTS (PAID ORDERS ONLY)
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Dashboard_TopProducts
+    @RestaurantId INT,
+    @FromUtc DATETIME2(0),
+    @ToUtcExclusive DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT TOP (10)
+        OI.ProductName AS Name,
+        SUM(OI.Quantity) AS QuantitySold,
+        SUM(OI.LineTotal) AS Sales
+    FROM dbo.OrderItems OI
+    INNER JOIN dbo.Orders O
+        ON O.OrderId = OI.OrderId
+       AND O.RestaurantId = OI.RestaurantId
+       AND O.IsDeleted = 0
+    WHERE OI.RestaurantId = @RestaurantId
+      AND OI.IsDeleted = 0
+      AND O.CreatedDate >= @FromUtc
+      AND O.CreatedDate < @ToUtcExclusive
+      AND EXISTS
+      (
+          SELECT 1
+          FROM dbo.Bills B
+          WHERE B.OrderId = O.OrderId
+            AND B.RestaurantId = @RestaurantId
+            AND B.IsDeleted = 0
+            AND B.AmountPaid >= B.TotalAmount
+      )
+    GROUP BY OI.ProductName
+    ORDER BY SUM(OI.Quantity) DESC, SUM(OI.LineTotal) DESC, OI.ProductName;
+END;
+GO
+
+/* Dashboard analytics procedure installation verification */
+SELECT SCHEMA_NAME(schema_id) AS SchemaName, name AS ProcedureName, modify_date
+FROM sys.procedures
+WHERE name IN (N'usp_Dashboard_Sales', N'usp_Dashboard_TopProducts')
+ORDER BY name;
+GO
