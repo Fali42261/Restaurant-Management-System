@@ -50,7 +50,7 @@ public static class AppConfig
         public const string ReportsStaffPerformance = "api/v1/reports/staff-performance";
         public const string Products = "api/v1/products?pageNumber=1&pageSize=100";
         public const string Orders = "api/v1/orders?pageNumber=1&pageSize=100";
-        public const string Bills = "api/v1/bills?pageNumber=1&pageSize=100";
+        public const string Bills = "api/v1/pos/bills?pageNumber=1&pageSize=100";
         public const string Floors = "api/v1/floors";
         public const string CreateFloor = "api/v1/floors";
         public const string UpdateFloor = "api/v1/floors/{0}";
