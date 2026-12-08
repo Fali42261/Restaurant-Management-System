@@ -879,13 +879,13 @@
 
 
                     <VerticalStackLayout IsVisible="{Binding IsReportsSection}" Spacing="14">
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                            <VerticalStackLayout Spacing="3">
+                        <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                            <VerticalStackLayout Grid.ColumnSpan="3" Spacing="3">
                                 <Label Text="Business Reports" FontSize="25" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />
                                 <Label Text="Live sales, orders, payments and staff performance." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
                             </VerticalStackLayout>
-                            <Picker Grid.Column="1" Title="Period" WidthRequest="145" ItemsSource="{Binding ReportPeriodOptions}" SelectedItem="{Binding ReportPeriod}" />
-                            <Button Grid.Column="2" Text="↻ Refresh" Clicked="RefreshReportsClicked" BackgroundColor="#2563EB" TextColor="White" FontSize="12" Padding="12,6" />
+                            <Picker Grid.Row="1" Title="Period" WidthRequest="145" ItemsSource="{Binding ReportPeriodOptions}" SelectedItem="{Binding ReportPeriod}" />
+                            <Button Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="↻ Refresh" Clicked="RefreshReportsClicked" BackgroundColor="#2563EB" TextColor="White" FontSize="12" Padding="12,6" />
                         </Grid>
                         <Label Text="{Binding ReportLoadStatus}" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
                         <Border BackgroundColor="{AppThemeBinding Light=#EAF0FF, Dark=#1A2B4A}" StrokeThickness="0" StrokeShape="RoundRectangle 13" Padding="15">
@@ -928,6 +928,20 @@
                                     <Label Text="RESERVATIONS" FontSize="10" TextColor="#8A5BB5" />
                                     <Label Text="{Binding ReportReservations}" FontSize="21" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#8A5BB5, Dark=#C4A1E5}" />
                                     <Label Text="Active bookings" FontSize="11" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Grid.Row="2" BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 11" Padding="13">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="TAX COLLECTED" FontSize="10" TextColor="#23658A" />
+                                    <Label Text="{Binding ReportTaxAmountText}" FontSize="21" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#23658A, Dark=#8AB8F0}" />
+                                    <Label Text="Selected period" FontSize="11" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Grid.Row="2" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 11" Padding="13">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="DISCOUNTS" FontSize="10" TextColor="#A56A12" />
+                                    <Label Text="{Binding ReportDiscountsText}" FontSize="21" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#8A5A12, Dark=#F5C46B}" />
+                                    <Label Text="Selected period" FontSize="11" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
                                 </VerticalStackLayout>
                             </Border>
                         </Grid>
