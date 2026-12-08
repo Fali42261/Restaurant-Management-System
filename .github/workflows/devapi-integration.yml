@@ -72,7 +72,9 @@ jobs:
           export App__Jwt__Audience="swapDigit.Clients"
           export ASPNETCORE_URLS="http://127.0.0.1:5080"
           export ASPNETCORE_ENVIRONMENT=Development
-          dotnet run --project RestaurantManagement.API/RestaurantManagement.API.csproj --configuration Release --no-build --no-launch-profile > /tmp/swapdigit-api.log 2>&1 &
+          API_DLL="RestaurantManagement.API/bin/Release/net10.0/RestaurantManagement.API.dll"
+          test -f "$API_DLL"
+          dotnet "$API_DLL" > /tmp/swapdigit-api.log 2>&1 &
           API_PID=$!
           trap 'kill "$API_PID" 2>/dev/null || true; wait "$API_PID" 2>/dev/null || true' EXIT
 
@@ -97,6 +99,13 @@ jobs:
           fi
           echo "API health check passed:"
           cat /tmp/swapdigit-health.json
+          if ! kill -0 "$API_PID" 2>/dev/null; then
+            echo "API process exited immediately after health check."
+            cat /tmp/swapdigit-api.log || true
+            exit 1
+          fi
+          curl --connect-timeout 2 --max-time 5 -fsS http://127.0.0.1:5080/health >/dev/null
+          echo "API process remains alive and health endpoint is reachable before registration."
 
           REGISTER_RESPONSE=$(curl -sS -X POST http://127.0.0.1:5080/api/v1/auth/register \
             -H 'Content-Type: application/json' \
