@@ -68,20 +68,20 @@ public sealed class DashboardViewModel : BaseViewModel
 
         Floors = new ObservableCollection<FloorRecord>
         {
-            new(Guid.NewGuid(), "Ground Floor"),
-            new(Guid.NewGuid(), "First Floor"),
-            new(Guid.NewGuid(), "Rooftop")
+            new(0, "Ground Floor"),
+            new(0, "First Floor"),
+            new(0, "Rooftop")
         };
         Tables = new ObservableCollection<TableRecord>
         {
-            new(Guid.NewGuid(), "T01", 4, "Occupied", 24, "₹ 1,240.00", "Guest dining • Order ORD-1001", "Ground Floor"),
-            new(Guid.NewGuid(), "T02", 2, "Available", 0, "₹ 0.00", "Ready for guests", "Ground Floor"),
-            new(Guid.NewGuid(), "T03", 6, "Reserved", 0, "₹ 0.00", "Reservation at 7:30 PM", "Ground Floor"),
-            new(Guid.NewGuid(), "T04", 4, "Preparing", 12, "₹ 860.00", "KOT sent • Kitchen preparing", "First Floor"),
-            new(Guid.NewGuid(), "T05", 2, "Available", 0, "₹ 0.00", "Ready for guests", "First Floor"),
-            new(Guid.NewGuid(), "T06", 8, "Ready", 18, "₹ 1,560.00", "Order ready to serve", "First Floor"),
-            new(Guid.NewGuid(), "T07", 4, "Dining", 42, "₹ 2,100.00", "Guest is dining", "Rooftop"),
-            new(Guid.NewGuid(), "T08", 4, "Available", 0, "₹ 0.00", "Ready for guests", "Rooftop")
+            new(0, "T01", 4, "Occupied", 24, "₹ 1,240.00", "Guest dining • Order ORD-1001", "Ground Floor"),
+            new(0, "T02", 2, "Available", 0, "₹ 0.00", "Ready for guests", "Ground Floor"),
+            new(0, "T03", 6, "Reserved", 0, "₹ 0.00", "Reservation at 7:30 PM", "Ground Floor"),
+            new(0, "T04", 4, "Preparing", 12, "₹ 860.00", "KOT sent • Kitchen preparing", "First Floor"),
+            new(0, "T05", 2, "Available", 0, "₹ 0.00", "Ready for guests", "First Floor"),
+            new(0, "T06", 8, "Ready", 18, "₹ 1,560.00", "Order ready to serve", "First Floor"),
+            new(0, "T07", 4, "Dining", 42, "₹ 2,100.00", "Guest is dining", "Rooftop"),
+            new(0, "T08", 4, "Available", 0, "₹ 0.00", "Ready for guests", "Rooftop")
         };
         VisibleTables = new ObservableCollection<TableRecord>(Tables);
         FloorFilterOptions = new ObservableCollection<string> { "All Floors" };
@@ -366,10 +366,10 @@ public sealed class DashboardViewModel : BaseViewModel
         Floors.Clear();
         Tables.Clear();
 
-        foreach (var floor in floors.Where(f => f.FloorId != Guid.Empty && !string.IsNullOrWhiteSpace(f.Name)))
+        foreach (var floor in floors.Where(f => f.FloorId != 0 && !string.IsNullOrWhiteSpace(f.Name)))
             Floors.Add(new FloorRecord(floor.FloorId, floor.Name));
 
-        foreach (var table in tables.Where(t => t.TableId != Guid.Empty && t.FloorId != Guid.Empty))
+        foreach (var table in tables.Where(t => t.TableId != 0 && t.FloorId != 0))
         {
             var floorName = Floors.FirstOrDefault(f => f.Id == table.FloorId)?.Name ?? table.FloorName;
             Tables.Add(new TableRecord(table.TableId, table.Name, table.Seats, table.Status, 0,
@@ -380,10 +380,10 @@ public sealed class DashboardViewModel : BaseViewModel
         NotifyTableCounts();
     }
 
-    public bool AddFloor(Guid id, string name)
+    public bool AddFloor(int id, string name)
     {
         var normalized = name?.Trim() ?? "";
-        if (id == Guid.Empty || normalized.Length == 0 ||
+        if (id == 0 || normalized.Length == 0 ||
             Floors.Any(f => f.Name.Equals(normalized, StringComparison.OrdinalIgnoreCase))) return false;
         Floors.Add(new FloorRecord(id, normalized));
         RefreshFloorFilterOptions();
@@ -411,10 +411,10 @@ public sealed class DashboardViewModel : BaseViewModel
         return true;
     }
 
-    public bool AddTable(Guid id, string name, int seats, string floor)
+    public bool AddTable(int id, string name, int seats, string floor)
     {
         var normalized = name?.Trim() ?? "";
-        if (id == Guid.Empty || normalized.Length == 0 || seats < 1 ||
+        if (id == 0 || normalized.Length == 0 || seats < 1 ||
             Tables.Any(t => t.Name.Equals(normalized, StringComparison.OrdinalIgnoreCase)) ||
             !Floors.Any(f => f.Name == floor)) return false;
         Tables.Add(new TableRecord(id, normalized, seats, "Available", 0, "₹ 0.00", "Ready for guests", floor));
@@ -975,7 +975,7 @@ public sealed class TableRecord : BaseViewModel
     private int _seats;
     private DateTime _startedAt;
 
-    public TableRecord(Guid id, string name, int seats, string status, int elapsedMinutes, string amount, string detail, string floorName)
+    public TableRecord(int id, string name, int seats, string status, int elapsedMinutes, string amount, string detail, string floorName)
     {
         Id = id;
         _name = name;
@@ -988,7 +988,7 @@ public sealed class TableRecord : BaseViewModel
         RefreshElapsed();
     }
 
-    public Guid Id { get; }
+    public int Id { get; }
     public string Name { get => _name; private set => SetProperty(ref _name, value); }
     public int Seats { get => _seats; private set => SetProperty(ref _seats, value); }
     public string FloorName { get => _floorName; set => SetProperty(ref _floorName, value); }
@@ -1065,21 +1065,21 @@ public sealed class OrderRecord : BaseViewModel
 public sealed class FloorRecord : BaseViewModel
 {
     private string _name;
-    public FloorRecord(Guid id, string name) { Id = id; _name = name; }
-    public Guid Id { get; }
+    public FloorRecord(int id, string name) { Id = id; _name = name; }
+    public int Id { get; }
     public string Name { get => _name; set => SetProperty(ref _name, value); }
 }
 
 
 public sealed class MenuProduct
 {
-    public MenuProduct(string name, string category, decimal price, string description, bool isAvailable = true, bool isVeg = true, Guid productId = default, string? imageUrl = null)
+    public MenuProduct(string name, string category, decimal price, string description, bool isAvailable = true, bool isVeg = true, int productId = default, string? imageUrl = null)
     {
         ProductId = productId; Name = name; Category = category; Price = price;
         Description = description; IsAvailable = isAvailable; IsVeg = isVeg;
         ImageUrl = imageUrl ?? string.Empty;
     }
-    public Guid ProductId { get; }
+    public int ProductId { get; }
     public string Name { get; }
     public string Category { get; }
     public decimal Price { get; }
