@@ -40,6 +40,8 @@ OUTPUT INSERTED.FloorId VALUES(@RestaurantId,@Name,0,1,@UserId,SYSUTCDATETIME(),
     [HttpDelete("floors/{id:int}"),Authorize(Roles="Owner,Manager")]
     public async Task<IActionResult> DeleteFloor(int id)
     {
+        var remaining=Convert.ToInt32(await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.Floors WHERE RestaurantId=@RestaurantId AND IsDeleted=0 AND IsActive=1",P("@RestaurantId",CurrentRestaurantId)));
+        if(remaining<=1)return Conflict(new {success=false,message="At least one active floor must remain in the restaurant."});
         var used=Convert.ToInt32(await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.RestaurantTables WHERE RestaurantId=@RestaurantId AND FloorId=@Id AND IsDeleted=0",P("@RestaurantId",CurrentRestaurantId),P("@Id",id)));
         if(used>0)return Conflict(new {success=false,message="Move or delete the floor tables first."});
         var n=await Db.ExecuteAsync("UPDATE dbo.Floors SET IsDeleted=1,IsActive=0,DeletedBy=@UserId,DeletedDate=SYSUTCDATETIME() WHERE FloorId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",P("@UserId",CurrentUserId),P("@Id",id),P("@RestaurantId",CurrentRestaurantId));
