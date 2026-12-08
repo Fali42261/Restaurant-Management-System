@@ -1,12 +1,5 @@
 name: DevApi Build
 on:
-  push:
-    branches: [DevApi]
-    paths:
-      - 'RestaurantManagement.API/**'
-      - '.github/workflows/devapi-build.yml'
-  pull_request:
-    branches: [DevApi]
   workflow_dispatch:
 jobs:
   build:
