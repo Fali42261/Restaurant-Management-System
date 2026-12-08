@@ -1698,6 +1698,12 @@ public partial class DashboardPage : ContentPage
         var tableRows = _tables.Count > 0 ? _tables : await new OrdersPosApiService().GetTablesAsync() ?? [];
         if (_tables.Count == 0) _tables.AddRange(tableRows);
         var selectedTable = tableRows.FirstOrDefault(t => t.Name.Equals(orderTarget, StringComparison.OrdinalIgnoreCase));
+        if (selectedTable is null)
+        {
+            var enteredDigits = new string(orderTarget.Where(char.IsDigit).ToArray());
+            if (!string.IsNullOrWhiteSpace(enteredDigits))
+                selectedTable = tableRows.FirstOrDefault(t => new string(t.Name.Where(char.IsDigit).ToArray()) == enteredDigits);
+        }
         int? tableId = selectedTable?.TableId;
         var orderType = tableId.HasValue ? "DineIn" :
             orderTarget.Equals("Delivery", StringComparison.OrdinalIgnoreCase) ? "Delivery" :
@@ -1725,7 +1731,8 @@ public partial class DashboardPage : ContentPage
             await DisplayAlert("Insufficient cash", $"Cash received must be at least ₹{payable:N2}.", "OK");
             return;
         }
-        if (!await DisplayAlert("Demo payment", $"Save a sample {method} payment of ₹{payable:N2}? No real payment gateway will be used.", "Continue", "Cancel"))
+        if (!method.Equals("Cash", StringComparison.OrdinalIgnoreCase) &&
+            !await DisplayAlert("Demo payment", $"Save a sample {method} payment of ₹{payable:N2}? No real payment gateway will be used.", "Continue", "Cancel"))
             return;
 
         try
