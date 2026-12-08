@@ -1207,7 +1207,13 @@ public partial class DashboardPage : ContentPage
             return;
         }
 
-        vm.DeleteFloor(floor);
+        try
+        {
+            var service = new OrdersPosApiService();
+            await service.SendMenuRequestAsync<object>(HttpMethod.Delete, $"api/v1/floors/{floor.Id}");
+            await LoadTableDashboardDataAsync(vm);
+        }
+        catch (Exception ex) { await DisplayAlert("Unable to delete floor", ex.Message, "OK"); }
     }
 
     private void AddTableClicked(object sender, EventArgs e)
@@ -1242,7 +1248,13 @@ public partial class DashboardPage : ContentPage
         if (sender is not Button { BindingContext: TableRecord table }) return;
         if (!await DisplayAlert("Delete table", $"Delete {table.Name}?", "Delete", "Cancel")) return;
 
-        ((DashboardViewModel)BindingContext).DeleteTable(table);
+        try
+        {
+            var service = new OrdersPosApiService();
+            await service.SendMenuRequestAsync<object>(HttpMethod.Delete, $"api/v1/tables/{table.Id}");
+            if (BindingContext is DashboardViewModel vm) await LoadTableDashboardDataAsync(vm);
+        }
+        catch (Exception ex) { await DisplayAlert("Unable to delete table", ex.Message, "OK"); }
     }
 
     private void CancelManagementPopup(object sender, EventArgs e) => ManagementPopup.IsVisible = false;
@@ -1267,10 +1279,16 @@ public partial class DashboardPage : ContentPage
                 return;
             }
 
-            if (_editingFloor is null)
-                vm.AddFloor(0, name);
-            else
-                vm.UpdateFloor(_editingFloor, name);
+            try
+            {
+                var service = new OrdersPosApiService();
+                if (_editingFloor is null)
+                    await service.SendMenuRequestAsync<object>(HttpMethod.Post, "api/v1/floors", new { Name = name });
+                else
+                    await service.SendMenuRequestAsync<object>(HttpMethod.Put, $"api/v1/floors/{_editingFloor.Id}", new { Name = name });
+                await LoadTableDashboardDataAsync(vm);
+            }
+            catch (Exception ex) { await DisplayAlert("Floor not saved", ex.Message, "OK"); return; }
         }
         else
         {
@@ -1296,10 +1314,17 @@ public partial class DashboardPage : ContentPage
                 return;
             }
 
-            if (_editingTable is null)
-                vm.AddTable(0, name, seats, floor.Name);
-            else
-                vm.UpdateTable(_editingTable, name, seats, floor.Name);
+            try
+            {
+                var service = new OrdersPosApiService();
+                var payload = new { Name = name, Seats = seats, FloorId = floor.Id };
+                if (_editingTable is null)
+                    await service.SendMenuRequestAsync<object>(HttpMethod.Post, "api/v1/tables", payload);
+                else
+                    await service.SendMenuRequestAsync<object>(HttpMethod.Put, $"api/v1/tables/{_editingTable.Id}", payload);
+                await LoadTableDashboardDataAsync(vm);
+            }
+            catch (Exception ex) { await DisplayAlert("Table not saved", ex.Message, "OK"); return; }
         }
 
         ManagementPopup.IsVisible = false;
