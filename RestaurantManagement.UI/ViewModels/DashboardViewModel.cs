@@ -1107,11 +1107,9 @@ public sealed class KotTicket : BaseViewModel
 {
     private string _status;
     private readonly DateTime _createdAt;
-    public KotTicket(Guid ticketId, string ticketNumber, string orderType, string items, string status, DateTime createdAt)
+    public KotTicket(int ticketId, string ticketNumber, string orderType, string items, string status, DateTime createdAt)
     { TicketId = ticketId; TicketNumber = ticketNumber; OrderType = orderType; Items = items; _status = status; _createdAt = createdAt; }
-    public KotTicket(string ticketNumber, string orderType, string items, string status, DateTime createdAt)
-        : this(Guid.NewGuid(), ticketNumber, orderType, items, status, createdAt) { }
-    public Guid TicketId { get; }
+    public int TicketId { get; }
     public string TicketNumber { get; }
     public string OrderType { get; }
     public string Items { get; }
