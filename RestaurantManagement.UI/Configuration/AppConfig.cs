@@ -44,6 +44,10 @@ public static class AppConfig
         public const string DashboardSummary = "api/v1/reports/dashboard";
         public const string DashboardSales = "api/v1/reports/sales";
         public const string DashboardTopProducts = "api/v1/reports/top-products";
+        public const string ReportsSummary = "api/v1/reports/summary";
+        public const string ReportsPayments = "api/v1/reports/payments";
+        public const string ReportsOrderStatuses = "api/v1/reports/order-statuses";
+        public const string ReportsStaffPerformance = "api/v1/reports/staff-performance";
         public const string Products = "api/v1/products?pageNumber=1&pageSize=100";
         public const string Orders = "api/v1/orders?pageNumber=1&pageSize=100";
         public const string Bills = "api/v1/bills?pageNumber=1&pageSize=100";
