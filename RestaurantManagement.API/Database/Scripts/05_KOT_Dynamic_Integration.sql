@@ -7,6 +7,9 @@
     Matches FreshSetup/02_Fresh_Database_Tables.txt (INT identity keys).
 */
 
+USE [swapDigitDb];
+GO
+
 SET NOCOUNT ON;
 GO
 
