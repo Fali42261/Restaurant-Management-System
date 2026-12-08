@@ -1083,8 +1083,8 @@ BEGIN
         COALESCE(SUM(B.DiscountAmount),0) AS Discounts,
         COALESCE(SUM(B.TaxAmount),0) AS TaxAmount,
         COUNT(B.BillId) AS TotalBills,
-        SUM(CASE WHEN B.AmountPaid >= B.TotalAmount AND B.TotalAmount > 0 THEN 1 ELSE 0 END) AS PaidBills,
-        SUM(CASE WHEN B.BalanceAmount > 0 THEN 1 ELSE 0 END) AS UnpaidBills,
+        COALESCE(SUM(CASE WHEN B.AmountPaid >= B.TotalAmount AND B.TotalAmount > 0 THEN 1 ELSE 0 END),0) AS PaidBills,
+        COALESCE(SUM(CASE WHEN B.BalanceAmount > 0 THEN 1 ELSE 0 END),0) AS UnpaidBills,
         (SELECT COUNT(1) FROM dbo.Orders O
          WHERE O.RestaurantId=@RestaurantId AND O.IsDeleted=0
            AND O.CreatedDate>=@FromUtc AND O.CreatedDate<@ToUtcExclusive) AS TotalOrders,
