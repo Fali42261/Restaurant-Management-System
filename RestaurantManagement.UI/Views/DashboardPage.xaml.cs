@@ -335,6 +335,7 @@ public partial class DashboardPage : ContentPage
             await LoadReportsAsync(vm, showErrors: true);
     }
 
+    // Export handlers generate the selected live report and open the platform share sheet.
     private async void ExportReportsPdfClicked(object sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
