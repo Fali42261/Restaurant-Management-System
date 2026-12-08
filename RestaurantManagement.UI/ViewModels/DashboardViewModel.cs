@@ -159,6 +159,7 @@ public sealed class DashboardViewModel : BaseViewModel
         RefreshKitchenCommand = new Command(async () => await RefreshKitchenAsync());
         NotifyOrderCounts();
         _ = LoadDashboardSummaryAsync();
+        _ = LoadDashboardAnalyticsAsync();
     }
 
     public string TodayRevenueText { get => _todayRevenueText; private set => SetProperty(ref _todayRevenueText, value); }
@@ -194,40 +195,87 @@ public sealed class DashboardViewModel : BaseViewModel
     private string _kitchenDataStatus = "Kitchen tickets will load from the restaurant API.";
     public string KitchenDataStatus { get => _kitchenDataStatus; private set => SetProperty(ref _kitchenDataStatus, value); }
 
-    private void InitializeSampleDashboardData()
+    private async Task LoadDashboardAnalyticsAsync()
     {
-        // Business Dashboard uses local demo figures during the static UI phase.
-        TodayRevenueText = "₹28,450";
-        ActiveOrdersText = "12";
-        TodayOrdersDetailText = "38 orders today";
-        OccupiedTablesText = "8/12";
-        AvailableTablesText = "4 available";
-        TodayReservationsText = "6";
-        UpcomingGuestsText = "18 upcoming guests";
-        DashboardDataStatus = "Sample dashboard preview • figures are illustrative and are not connected to the API/database.";
+        try
+        {
+            var api = new AuthService();
+            var from = DateTime.Today.AddDays(-6);
+            var to = DateTime.Today;
 
-        var daily = new[] { 18400d, 22600d, 19800d, 25400d, 21200d, 30100d, 28450d };
-        var max = daily.Max();
-        RevenueBar1Height = daily[0] / max * 145d;
-        RevenueBar2Height = daily[1] / max * 145d;
-        RevenueBar3Height = daily[2] / max * 145d;
-        RevenueBar4Height = daily[3] / max * 145d;
-        RevenueBar5Height = daily[4] / max * 145d;
-        RevenueBar6Height = daily[5] / max * 145d;
-        RevenueBar7Height = daily[6] / max * 145d;
+            var sales = await api.GetDashboardSalesAsync(from, to);
+            var dailySales = Enumerable.Range(0, 7)
+                .Select(offset => from.AddDays(offset))
+                .Select(day => new
+                {
+                    Date = day,
+                    Amount = sales
+                        .Where(point => point.SaleDate.Date == day.Date)
+                        .Sum(point => point.GrossSales)
+                })
+                .ToList();
 
-        var firstDay = DateTime.Today.AddDays(-6);
-        RevenueDay1 = firstDay.ToString("ddd");
-        RevenueDay2 = firstDay.AddDays(1).ToString("ddd");
-        RevenueDay3 = firstDay.AddDays(2).ToString("ddd");
-        RevenueDay4 = firstDay.AddDays(3).ToString("ddd");
-        RevenueDay5 = firstDay.AddDays(4).ToString("ddd");
-        RevenueDay6 = firstDay.AddDays(5).ToString("ddd");
-        RevenueDay7 = firstDay.AddDays(6).ToString("ddd");
-        RevenueAxisTop = max.ToString("N0");
-        RevenueAxis75 = (max * .75d).ToString("N0");
-        RevenueAxis50 = (max * .50d).ToString("N0");
-        RevenueAxis25 = (max * .25d).ToString("N0");
+            var maxSales = (double)dailySales.Max(point => point.Amount);
+            var axisMax = maxSales <= 0 ? 1d : Math.Ceiling(maxSales / 1000d) * 1000d;
+            var heights = dailySales
+                .Select(point => maxSales <= 0 ? 2d : Math.Max(2d, (double)point.Amount / axisMax * 145d))
+                .ToArray();
+
+            for (var index = 0; index < dailySales.Count; index++)
+            {
+                SetRevenueBar(index, heights[index]);
+                SetRevenueDay(index, dailySales[index].Date.ToString("ddd"));
+            }
+
+            RevenueAxisTop = axisMax.ToString("N0");
+            RevenueAxis75 = (axisMax * .75d).ToString("N0");
+            RevenueAxis50 = (axisMax * .50d).ToString("N0");
+            RevenueAxis25 = (axisMax * .25d).ToString("N0");
+
+            var topProducts = await api.GetDashboardTopProductsAsync(from, to);
+            DashboardTopProducts.Clear();
+            foreach (var product in topProducts
+                .OrderByDescending(item => item.QuantitySold)
+                .ThenByDescending(item => item.Sales)
+                .Take(10))
+            {
+                DashboardTopProducts.Add(product);
+            }
+
+            DashboardDataStatus = "Live dashboard KPIs, 7-day revenue chart and popular products loaded from the selected restaurant.";
+        }
+        catch
+        {
+            DashboardDataStatus = "Dashboard KPIs may be available, but revenue chart or popular products could not be loaded. Check API/database connection.";
+        }
+    }
+
+    private void SetRevenueBar(int index, double height)
+    {
+        switch (index)
+        {
+            case 0: RevenueBar1Height = height; break;
+            case 1: RevenueBar2Height = height; break;
+            case 2: RevenueBar3Height = height; break;
+            case 3: RevenueBar4Height = height; break;
+            case 4: RevenueBar5Height = height; break;
+            case 5: RevenueBar6Height = height; break;
+            case 6: RevenueBar7Height = height; break;
+        }
+    }
+
+    private void SetRevenueDay(int index, string day)
+    {
+        switch (index)
+        {
+            case 0: RevenueDay1 = day; break;
+            case 1: RevenueDay2 = day; break;
+            case 2: RevenueDay3 = day; break;
+            case 3: RevenueDay4 = day; break;
+            case 4: RevenueDay5 = day; break;
+            case 5: RevenueDay6 = day; break;
+            case 6: RevenueDay7 = day; break;
+        }
     }
 
     private async Task LoadDashboardSummaryAsync()
@@ -245,7 +293,7 @@ public sealed class DashboardViewModel : BaseViewModel
             AvailableTablesText = $"{summary.AvailableTables} available";
             TodayReservationsText = summary.TodayReservations.ToString();
             UpcomingGuestsText = $"{summary.UpcomingGuests} upcoming guests";
-            DashboardDataStatus = "Live dashboard KPIs connected to the selected restaurant.";
+            DashboardDataStatus = "Live dashboard KPIs loaded; analytics are syncing...";
         }
         catch
         {
