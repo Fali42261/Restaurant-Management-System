@@ -35,6 +35,16 @@ public sealed class OrdersPosApiService
     public Task<PagedResult<OrderDto>?> GetOrdersAsync(CancellationToken ct = default) =>
         SendAsync<PagedResult<OrderDto>>(HttpMethod.Get, AppConfig.Routes.Orders, null, ct);
 
+    public Task<PagedResult<KitchenTicketDto>?> GetKitchenTicketsAsync(CancellationToken ct = default) =>
+        SendAsync<PagedResult<KitchenTicketDto>>(HttpMethod.Get, AppConfig.Routes.KitchenTickets, null, ct);
+
+    public Task UpdateKitchenTicketStatusAsync(Guid ticketId, string status, CancellationToken ct = default)
+    {
+        if (ticketId == Guid.Empty) throw new ArgumentException("A valid kitchen ticket is required.", nameof(ticketId));
+        if (string.IsNullOrWhiteSpace(status)) throw new ArgumentException("A kitchen ticket status is required.", nameof(status));
+        return SendAsync<object>(HttpMethod.Put, string.Format(AppConfig.Routes.UpdateKotStatus, ticketId), new { Status = status }, ct);
+    }
+
     public Task<PagedResult<BillDto>?> GetBillsAsync(CancellationToken ct = default) =>
         SendAsync<PagedResult<BillDto>>(HttpMethod.Get, AppConfig.Routes.Bills, null, ct);
 
@@ -153,6 +163,20 @@ public sealed class OrderDto
     public string ItemSummary { get; set; } = "";
     public int Quantity { get; set; }
     public DateTime CreatedAt { get; set; }
+}
+
+public sealed class KitchenTicketDto
+{
+    public Guid TicketId { get; set; }
+    public Guid OrderId { get; set; }
+    public string OrderNumber { get; set; } = "";
+    public string OrderType { get; set; } = "";
+    public Guid? TableId { get; set; }
+    public string Location { get; set; } = "";
+    public string Status { get; set; } = "";
+    public DateTime CreatedAt { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+    public string Items { get; set; } = "";
 }
 
 public sealed class BillDto
