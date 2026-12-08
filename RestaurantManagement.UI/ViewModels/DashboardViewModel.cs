@@ -242,16 +242,24 @@ public sealed class DashboardViewModel : BaseViewModel
         }
         catch
         {
+            TodayRevenueText = "—";
+            ActiveOrdersText = "—";
+            TodayOrdersDetailText = "No data available";
+            OccupiedTablesText = "—";
+            AvailableTablesText = "—";
+            TodayReservationsText = "—";
+            UpcomingGuestsText = "No data available";
             DashboardDataStatus = "Dashboard data could not be loaded. Check API/database connection.";
         }
     }
 
     public async Task RefreshKitchenAsync()
     {
+        KitchenTickets.Clear();
+        NotifyKitchenCounts();
         try
         {
             var result = await new OrdersPosApiService().GetKitchenTicketsAsync();
-            KitchenTickets.Clear();
 
             foreach (var row in result?.Items ?? [])
             {
@@ -276,7 +284,9 @@ public sealed class DashboardViewModel : BaseViewModel
         }
         catch (Exception ex)
         {
-            KitchenDataStatus = $"Kitchen tickets could not be loaded: {ex.Message}";
+            KitchenTickets.Clear();
+            NotifyKitchenCounts();
+            KitchenDataStatus = "No kitchen ticket data available. " + ex.Message;
         }
     }
 
@@ -512,15 +522,11 @@ public sealed class DashboardViewModel : BaseViewModel
     public ICommand IncreasePosQuantityCommand { get; }
     public ICommand DecreasePosQuantityCommand { get; }
     public ICommand RemoveCartLineCommand { get; }
-    public ICommand PlaceSelfServiceOrderCommand { get; }
     public ICommand IncreaseSelfServiceQuantityCommand { get; }
     public ICommand DecreaseSelfServiceQuantityCommand { get; }
     public ICommand AdvanceKotCommand { get; }
     public ICommand RefreshKitchenCommand { get; }
-    public ICommand ConfirmReservationCommand { get; }
-    public ICommand CancelReservationCommand { get; }
     public ICommand ViewBillCommand { get; }
-    public ICommand MarkBillPaidCommand { get; }
     public ObservableCollection<ReservationRecord> Reservations { get; }
     public ObservableCollection<BillRecord> Bills { get; }
     public ReservationRecord? SelectedReservation { get; private set; }
