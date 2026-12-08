@@ -278,15 +278,10 @@ COMMIT TRANSACTION;",P("@Id",id),P("@RestaurantId",CurrentRestaurantId),P("@User
     [HttpGet("reservations/{id:int}")]
     public async Task<IActionResult> Reservation(int id)
     {
-        var rows = await Db.QueryAsync(@"
-SELECT r.ReservationId, r.GuestName, r.MobileNumber, r.ReservationDate, r.ReservationTime,
-       r.GuestCount, r.RestaurantTableId AS TableId, t.TableName, r.ReservationStatus AS Status,
-       r.SpecialRequest AS Notes, r.CreatedDate AS CreatedAt
-FROM dbo.Reservations r
-LEFT JOIN dbo.RestaurantTables t ON t.RestaurantTableId = r.RestaurantTableId
-    AND t.RestaurantId = r.RestaurantId
-WHERE r.ReservationId = @Id AND r.RestaurantId = @RestaurantId AND r.IsDeleted = 0",
-            P("@Id", id), P("@RestaurantId", CurrentRestaurantId));
+        var rows = await Db.QueryProcedureAsync(
+            "dbo.usp_Reservations_GetById",
+            P("@ReservationId", id),
+            P("@RestaurantId", CurrentRestaurantId));
         return rows.Count == 0 ? NotFound() : Success(rows[0]);
     }
 
@@ -299,24 +294,15 @@ WHERE r.ReservationId = @Id AND r.RestaurantId = @RestaurantId AND r.IsDeleted =
     {
         var page = Math.Max(1, pageNumber);
         var size = Math.Clamp(pageSize, 1, 100);
-        var rows = await Db.QueryAsync(@"
-SELECT r.ReservationId, r.GuestName, r.MobileNumber, r.ReservationDate, r.ReservationTime,
-       r.GuestCount, r.RestaurantTableId AS TableId, t.TableName, r.ReservationStatus AS Status,
-       r.SpecialRequest AS Notes, r.CreatedDate AS CreatedAt
-FROM dbo.Reservations r
-LEFT JOIN dbo.RestaurantTables t ON t.RestaurantTableId = r.RestaurantTableId
-    AND t.RestaurantId = r.RestaurantId
-WHERE r.RestaurantId = @RestaurantId AND r.IsDeleted = 0
-  AND (@Date IS NULL OR r.ReservationDate = @Date)
-  AND (@Status IS NULL OR r.ReservationStatus = @Status)
-ORDER BY r.ReservationDate DESC, r.ReservationTime DESC, r.ReservationId DESC
-OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY",
-            P("@RestaurantId", CurrentRestaurantId), P("@Date", date?.Date),
-            P("@Status", string.IsNullOrWhiteSpace(status) ? null : status.Trim()),
-            P("@Offset", (page - 1) * size), P("@PageSize", size + 1));
-        var hasMore = rows.Count > size;
-        if (hasMore) rows.RemoveAt(size);
-        return Success(new { items = rows, pageNumber = page, pageSize = size, hasMore });
+        var rows = await Db.QueryProcedureAsync(
+            "dbo.usp_Reservations_List",
+            P("@RestaurantId", CurrentRestaurantId),
+            P("@PageNumber", page),
+            P("@PageSize", size),
+            P("@ReservationDate", date?.Date),
+            P("@Status", string.IsNullOrWhiteSpace(status) ? null : status.Trim()));
+
+        return Success(new { items = rows, pageNumber = page, pageSize = size });
     }
 
     [HttpPost("reservations")]
@@ -331,44 +317,23 @@ OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY",
             r.ReservationTime < TimeSpan.Zero || r.ReservationTime >= TimeSpan.FromDays(1))
             return BadRequest(new { success = false, message = "Enter valid guest details, guest count and a reservation date/time within the next year." });
 
-        if (r.TableId.HasValue)
-        {
-            var tables = await Db.QueryAsync(@"
-SELECT Capacity FROM dbo.RestaurantTables
-WHERE RestaurantTableId = @TableId AND RestaurantId = @RestaurantId
-  AND IsDeleted = 0 AND TableStatus <> N'OutOfService'",
-                P("@TableId", r.TableId.Value), P("@RestaurantId", CurrentRestaurantId));
-            if (tables.Count == 0)
-                return BadRequest(new { success = false, message = "Selected table was not found in this restaurant." });
-            if (r.GuestCount > Convert.ToInt32(tables[0]["Capacity"]))
-                return BadRequest(new { success = false, message = "Guest count exceeds the selected table capacity." });
+        var rows = await Db.QueryProcedureAsync(
+            "dbo.usp_Reservations_Create",
+            P("@RestaurantId", CurrentRestaurantId),
+            P("@RestaurantTableId", r.TableId),
+            P("@GuestName", r.GuestName.Trim()),
+            P("@MobileNumber", r.MobileNumber.Trim()),
+            P("@ReservationDate", r.ReservationDate.Date),
+            P("@ReservationTime", r.ReservationTime),
+            P("@GuestCount", r.GuestCount),
+            P("@SpecialRequest", r.Notes?.Trim()),
+            P("@UserId", CurrentUserId));
 
-            var conflict = await Db.ScalarAsync(@"
-SELECT COUNT(1) FROM dbo.Reservations
-WHERE RestaurantId = @RestaurantId AND RestaurantTableId = @TableId
-  AND ReservationDate = @Date
-  AND ABS(DATEDIFF(MINUTE, CAST(ReservationTime AS datetime2), CAST(@Time AS datetime2))) < 90
-  AND IsDeleted = 0 AND ReservationStatus IN (N'Pending', N'Confirmed')",
-                P("@RestaurantId", CurrentRestaurantId), P("@TableId", r.TableId.Value),
-                P("@Date", r.ReservationDate.Date), P("@Time", r.ReservationTime));
-            if (Convert.ToInt32(conflict) > 0)
-                return Conflict(new { success = false, message = "This table already has a reservation around the selected time." });
-        }
+        if (rows.Count == 0 || !rows[0].TryGetValue("ReservationId", out var reservationId))
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                new { success = false, message = "Reservation was not created. Please try again." });
 
-        var id = Convert.ToInt32(await Db.ScalarAsync(@"
-INSERT dbo.Reservations
-    (RestaurantId, RestaurantTableId, GuestName, MobileNumber, ReservationDate, ReservationTime,
-     GuestCount, ReservationStatus, SpecialRequest, CreatedBy, CreatedDate, IsDeleted)
-OUTPUT INSERTED.ReservationId
-VALUES
-    (@RestaurantId, @TableId, @GuestName, @MobileNumber, @Date, @Time,
-     @GuestCount, N'Pending', @Notes, @UserId, SYSUTCDATETIME(), 0)",
-            P("@RestaurantId", CurrentRestaurantId), P("@TableId", r.TableId),
-            P("@GuestName", r.GuestName.Trim()), P("@MobileNumber", r.MobileNumber.Trim()),
-            P("@Date", r.ReservationDate.Date), P("@Time", r.ReservationTime),
-            P("@GuestCount", r.GuestCount), P("@Notes", r.Notes?.Trim()),
-            P("@UserId", CurrentUserId)));
-        return CreatedResult(new { reservationId = id });
+        return CreatedResult(new { reservationId = Convert.ToInt32(reservationId) });
     }
 
     [HttpPut("reservations/{id:int}")]
@@ -382,43 +347,20 @@ VALUES
             r.ReservationTime < TimeSpan.Zero || r.ReservationTime >= TimeSpan.FromDays(1))
             return BadRequest(new { success = false, message = "Invalid guest details, guest count or reservation date/time." });
 
-        if (r.TableId.HasValue)
-        {
-            var table = await Db.QueryAsync(@"
-SELECT Capacity FROM dbo.RestaurantTables
-WHERE RestaurantTableId = @TableId AND RestaurantId = @RestaurantId
-  AND IsDeleted = 0 AND TableStatus <> N'OutOfService'",
-                P("@TableId", r.TableId.Value), P("@RestaurantId", CurrentRestaurantId));
-            if (table.Count == 0)
-                return BadRequest(new { success = false, message = "Selected table was not found in this restaurant." });
-            if (r.GuestCount > Convert.ToInt32(table[0]["Capacity"]))
-                return BadRequest(new { success = false, message = "Guest count exceeds table capacity." });
+        var rows = await Db.QueryProcedureAsync(
+            "dbo.usp_Reservations_Update",
+            P("@ReservationId", id),
+            P("@RestaurantId", CurrentRestaurantId),
+            P("@RestaurantTableId", r.TableId),
+            P("@GuestName", r.GuestName.Trim()),
+            P("@MobileNumber", r.MobileNumber.Trim()),
+            P("@ReservationDate", r.ReservationDate.Date),
+            P("@ReservationTime", r.ReservationTime),
+            P("@GuestCount", r.GuestCount),
+            P("@SpecialRequest", r.Notes?.Trim()),
+            P("@UserId", CurrentUserId));
 
-            var conflict = await Db.ScalarAsync(@"
-SELECT COUNT(1) FROM dbo.Reservations
-WHERE RestaurantId = @RestaurantId AND RestaurantTableId = @TableId
-  AND ReservationId <> @Id AND ReservationDate = @Date
-  AND ABS(DATEDIFF(MINUTE, CAST(ReservationTime AS datetime2), CAST(@Time AS datetime2))) < 90
-  AND IsDeleted = 0 AND ReservationStatus IN (N'Pending', N'Confirmed')",
-                P("@RestaurantId", CurrentRestaurantId), P("@TableId", r.TableId.Value),
-                P("@Id", id), P("@Date", r.ReservationDate.Date), P("@Time", r.ReservationTime));
-            if (Convert.ToInt32(conflict) > 0)
-                return Conflict(new { success = false, message = "This table already has a reservation around the selected time." });
-        }
-
-        var affected = await Db.ExecuteAsync(@"
-UPDATE dbo.Reservations
-SET RestaurantTableId = @TableId, GuestName = @GuestName, MobileNumber = @MobileNumber,
-    ReservationDate = @Date, ReservationTime = @Time, GuestCount = @GuestCount,
-    SpecialRequest = @Notes, UpdatedBy = @UserId, UpdatedDate = SYSUTCDATETIME()
-WHERE ReservationId = @Id AND RestaurantId = @RestaurantId AND IsDeleted = 0
-  AND ReservationStatus IN (N'Pending', N'Confirmed')",
-            P("@TableId", r.TableId), P("@GuestName", r.GuestName.Trim()),
-            P("@MobileNumber", r.MobileNumber.Trim()), P("@Date", r.ReservationDate.Date),
-            P("@Time", r.ReservationTime), P("@GuestCount", r.GuestCount),
-            P("@Notes", r.Notes?.Trim()), P("@UserId", CurrentUserId),
-            P("@Id", id), P("@RestaurantId", CurrentRestaurantId));
-        return affected == 0 ? NotFound() : Success(null, "Reservation updated.");
+        return rows.Count == 0 ? NotFound() : Success(null, "Reservation updated.");
     }
 
     [HttpPut("reservations/{id:int}/status")]
@@ -427,13 +369,16 @@ WHERE ReservationId = @Id AND RestaurantId = @RestaurantId AND IsDeleted = 0
         var allowed = new[] { "Pending", "Confirmed", "Cancelled", "Seated", "Completed", "NoShow" };
         if (!allowed.Contains(r.Status, StringComparer.OrdinalIgnoreCase))
             return BadRequest(new { success = false, message = "Invalid reservation status." });
+
         var status = allowed.First(x => x.Equals(r.Status, StringComparison.OrdinalIgnoreCase));
-        var affected = await Db.ExecuteAsync(@"
-UPDATE dbo.Reservations
-SET ReservationStatus = @Status, UpdatedBy = @UserId, UpdatedDate = SYSUTCDATETIME()
-WHERE ReservationId = @Id AND RestaurantId = @RestaurantId AND IsDeleted = 0",
-            P("@Status", status), P("@UserId", CurrentUserId),
-            P("@Id", id), P("@RestaurantId", CurrentRestaurantId));
+        var rows = await Db.QueryProcedureAsync(
+            "dbo.usp_Reservations_UpdateStatus",
+            P("@ReservationId", id),
+            P("@RestaurantId", CurrentRestaurantId),
+            P("@Status", status),
+            P("@UserId", CurrentUserId));
+
+        var affected = rows.Count == 0 ? 0 : Convert.ToInt32(rows[0]["AffectedRows"]);
         return affected == 0 ? NotFound() : Success(null, "Reservation status updated.");
     }
 
@@ -448,11 +393,13 @@ WHERE ReservationId = @Id AND RestaurantId = @RestaurantId AND IsDeleted = 0",
     [HttpDelete("reservations/{id:int}"), Authorize(Roles = "Owner,Manager")]
     public async Task<IActionResult> DeleteReservation(int id)
     {
-        var affected = await Db.ExecuteAsync(@"
-UPDATE dbo.Reservations
-SET IsDeleted = 1, DeletedBy = @UserId, DeletedDate = SYSUTCDATETIME()
-WHERE ReservationId = @Id AND RestaurantId = @RestaurantId AND IsDeleted = 0",
-            P("@UserId", CurrentUserId), P("@Id", id), P("@RestaurantId", CurrentRestaurantId));
+        var rows = await Db.QueryProcedureAsync(
+            "dbo.usp_Reservations_Delete",
+            P("@ReservationId", id),
+            P("@RestaurantId", CurrentRestaurantId),
+            P("@UserId", CurrentUserId));
+
+        var affected = rows.Count == 0 ? 0 : Convert.ToInt32(rows[0]["AffectedRows"]);
         return affected == 0 ? NotFound() : Success(null, "Reservation deleted.");
     }
 
