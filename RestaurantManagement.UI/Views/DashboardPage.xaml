@@ -1385,7 +1385,7 @@
                     <TimePicker x:Name="ReservationTimePicker" Grid.Column="1" Time="19:00:00"/>
                 </Grid>
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                    <Picker x:Name="ReservationTablePicker" Title="Select floor / table" ItemDisplayBinding="{Binding Name}"/>
+                    <Picker x:Name="ReservationTablePicker" Title="Select floor / table" ItemDisplayBinding="{Binding DisplayName}"/>
                     <Entry x:Name="ReservationGuestsEntry" Grid.Column="1" Placeholder="Guests" Keyboard="Numeric"/>
                 </Grid>
                 <Entry x:Name="ReservationNotesEntry" Placeholder="Special request (optional)" MaxLength="1000"/>
