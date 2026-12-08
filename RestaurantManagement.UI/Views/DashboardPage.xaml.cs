@@ -2036,6 +2036,29 @@ public partial class DashboardPage : ContentPage
         if (BindingContext is DashboardViewModel vm) await LoadBillsAsync(vm);
     }
 
+    private async void MarkBillPaidClicked(object sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: BillRecord bill } || BindingContext is not DashboardViewModel vm)
+            return;
+        if (!bill.CanMarkPaid || bill.ApiId <= 0) return;
+        if (!await DisplayAlert("Confirm payment", $"Record payment as Cash and mark invoice {bill.InvoiceNumber} as Paid?", "Confirm", "Cancel"))
+            return;
+
+        try
+        {
+            await new OrdersPosApiService().MarkBillPaidAsync(bill.ApiId);
+            await LoadBillsAsync(vm);
+            await LoadOrdersAsync(vm);
+            await LoadTableDashboardDataAsync(vm, showErrors: false);
+            await DisplayAlert("Payment status updated", $"{bill.InvoiceNumber} is now marked Paid in the restaurant database.", "OK");
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Unable to update bill", ex.Message, "OK");
+        }
+    }
+
+
     private async Task LoadBillsAsync(DashboardViewModel vm)
     {
         vm.Bills.Clear();
@@ -2057,7 +2080,8 @@ public partial class DashboardPage : ContentPage
                     bill.Tax,
                     bill.AmountPaid,
                     0m,
-                    bill.ItemSummary));
+                    bill.ItemSummary,
+                    bill.BillId));
             }
         }
         catch (Exception ex)
