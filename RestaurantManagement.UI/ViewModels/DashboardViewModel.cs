@@ -20,7 +20,9 @@ public sealed class DashboardViewModel : BaseViewModel
     private decimal _posTaxPercent = 5m;
     private decimal _posDiscountAmount;
     private decimal _posTaxAmount;
-    private string _posSearchText = "";\n    private string _selfServiceSearchText = "";\n    private string _selectedSelfServiceCategory = "All categories";
+    private string _posSearchText = "";
+    private string _selfServiceSearchText = "";
+    private string _selectedSelfServiceCategory = "All categories";
     private string _todayRevenueText = "Loading...";
     private string _activeOrdersText = "—";
     private string _todayOrdersDetailText = "Loading live data";
@@ -564,7 +566,9 @@ public sealed class DashboardViewModel : BaseViewModel
     public ICommand IncreasePosQuantityCommand { get; }
     public ICommand DecreasePosQuantityCommand { get; }
     public ICommand RemoveCartLineCommand { get; }
-    public ICommand PlaceSelfServiceOrderCommand { get; }\n    public ICommand IncreaseSelfServiceQuantityCommand { get; }\n    public ICommand DecreaseSelfServiceQuantityCommand { get; }
+    public ICommand PlaceSelfServiceOrderCommand { get; }
+    public ICommand IncreaseSelfServiceQuantityCommand { get; }
+    public ICommand DecreaseSelfServiceQuantityCommand { get; }
     public ICommand AdvanceKotCommand { get; }
     public ICommand RefreshKitchenCommand { get; }
     public ICommand ConfirmReservationCommand { get; }
@@ -843,6 +847,15 @@ public sealed class DashboardViewModel : BaseViewModel
         var line = SelfServiceCart.FirstOrDefault(x => x.ProductName == product.Name);
         if (line == null) SelfServiceCart.Add(new CartLine(product.Name, product.Price));
         else line.Quantity++;
+        NotifySelfServiceCartTotals();
+    }
+
+    private void NotifySelfServiceCartTotals()
+    {
+        OnPropertyChanged(nameof(CartTotalText));
+        OnPropertyChanged(nameof(SelfServiceSubtotalText));
+        OnPropertyChanged(nameof(SelfServiceTaxText));
+        OnPropertyChanged(nameof(SelfServiceTotalText));
     }
 
     private void PlaceSelfServiceOrder()
