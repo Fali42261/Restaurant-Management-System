@@ -68,78 +68,27 @@ public sealed class DashboardViewModel : BaseViewModel
         SupportCommand = new Command(() => Navigate("Help Support"));
         NotificationCommand = new Command(() => { });
 
-        Floors = new ObservableCollection<FloorRecord>
-        {
-            new(0, "Ground Floor"),
-            new(0, "First Floor"),
-            new(0, "Rooftop")
-        };
-        Tables = new ObservableCollection<TableRecord>
-        {
-            new(0, "T01", 4, "Occupied", 24, "₹ 1,240.00", "Guest dining • Order ORD-1001", "Ground Floor"),
-            new(0, "T02", 2, "Available", 0, "₹ 0.00", "Ready for guests", "Ground Floor"),
-            new(0, "T03", 6, "Reserved", 0, "₹ 0.00", "Reservation at 7:30 PM", "Ground Floor"),
-            new(0, "T04", 4, "Preparing", 12, "₹ 860.00", "KOT sent • Kitchen preparing", "First Floor"),
-            new(0, "T05", 2, "Available", 0, "₹ 0.00", "Ready for guests", "First Floor"),
-            new(0, "T06", 8, "Ready", 18, "₹ 1,560.00", "Order ready to serve", "First Floor"),
-            new(0, "T07", 4, "Dining", 42, "₹ 2,100.00", "Guest is dining", "Rooftop"),
-            new(0, "T08", 4, "Available", 0, "₹ 0.00", "Ready for guests", "Rooftop")
-        };
-        VisibleTables = new ObservableCollection<TableRecord>(Tables);
+        Floors = new ObservableCollection<FloorRecord>();
+        Tables = new ObservableCollection<TableRecord>();
+        VisibleTables = new ObservableCollection<TableRecord>();
         FloorFilterOptions = new ObservableCollection<string> { "All Floors" };
-        foreach (var floor in Floors) FloorFilterOptions.Add(floor.Name);
         Floors.CollectionChanged += (_, _) => { RefreshFloorFilterOptions(); OnPropertyChanged(nameof(TotalFloorCount)); };
         Tables.CollectionChanged += (_, _) => { RefreshVisibleTables(); NotifyTableCounts(); OnPropertyChanged(nameof(TotalManagedTableCount)); OnPropertyChanged(nameof(TotalSeatCapacity)); };
 
-        Orders = new ObservableCollection<OrderRecord>
-        {
-            new("ORD-1001", "Paneer Butter Masala, Roti", "Table 01", 3, "Preparing", DateTime.Now.AddMinutes(-12)),
-            new("ORD-1002", "Veg Biryani", "Table 05", 2, "Order Placed", DateTime.Now.AddMinutes(-5)),
-            new("ORD-1003", "Masala Dosa, Coffee", "Takeaway", 2, "Completed", DateTime.Now.AddMinutes(-38))
-        };
+        Orders = new ObservableCollection<OrderRecord>();
         Orders.CollectionChanged += (_, _) => { NotifyOrderCounts(); NotifyReportSummary(); };
-        Reservations = new ObservableCollection<ReservationRecord>
-        {
-            new("RES-1001", "Aarav Sharma", "9876543210", DateTime.Today, new TimeSpan(19, 0, 0), "T3", 4, "Confirmed"),
-            new("RES-1002", "Priya Verma", "9876501234", DateTime.Today, new TimeSpan(19, 30, 0), "T5", 2, "Pending"),
-            new("RES-1003", "Kabir Singh", "9812345670", DateTime.Today.AddDays(1), new TimeSpan(20, 0, 0), "T8", 5, "Confirmed")
-        };
+        Reservations = new ObservableCollection<ReservationRecord>();
         Reservations.CollectionChanged += (_, _) => { NotifyReservationCounts(); NotifyReportSummary(); };
-        Bills = new ObservableCollection<BillRecord>
-        {
-            new("INV-2001", "Aarav Sharma", "Table 01", 1240m, "Paid", DateTime.Now.AddHours(-2), "UPI", 1180m, 0m, 60m, 1240m, 0m, "Paneer Butter Masala × 2, Butter Naan × 4"),
-            new("INV-2002", "Walk-in Guest", "Table 05", 860m, "Unpaid", DateTime.Now.AddMinutes(-45), "Unpaid", 820m, 0m, 40m, 0m, 0m, "Veg Biryani × 2, Cold Coffee × 2"),
-            new("INV-2003", "Priya Verma", "Takeaway", 540m, "Paid", DateTime.Now.AddDays(-1), "Cash", 515m, 0m, 25m, 600m, 60m, "Masala Dosa × 2, Gulab Jamun × 1")
-        };
+        Bills = new ObservableCollection<BillRecord>();
         Bills.CollectionChanged += (_, _) => { NotifySalesSummary(); NotifyReportSummary(); };
-        SelfServiceProducts = new ObservableCollection<MenuProduct>
-        {
-            new("Paneer Tikka", "Starters", 240m, "Char-grilled paneer with house spices."),
-            new("Veg Hakka Noodles", "Chinese", 190m, "Stir-fried noodles with fresh vegetables."),
-            new("Chicken 65", "Starters", 260m, "Spicy fried chicken bites.", isVeg: false),
-            new("Veg Biryani", "Rice & Biryani", 220m, "Aromatic basmati rice with vegetables."),
-            new("Chicken Biryani", "Rice & Biryani", 280m, "Dum-style chicken biryani.", isVeg: false),
-            new("Dal Tadka", "Main Course", 160m, "Yellow lentils tempered with spices."),
-            new("Butter Naan", "Breads", 45m, "Soft tandoor-baked naan."),
-            new("Gulab Jamun", "Desserts", 80m, "Two pieces served warm.")
-        };
+        SelfServiceProducts = new ObservableCollection<MenuProduct>();
         FilteredSelfServiceProducts = new ObservableCollection<MenuProduct>();
         MenuManagementProducts = new ObservableCollection<MenuProduct>();
         FilteredMenuProducts = new ObservableCollection<MenuProduct>();
         MenuCategories = new ObservableCollection<string> { "All categories" };
         SelfServiceCart = new ObservableCollection<CartLine>();
-        PosProducts = new ObservableCollection<MenuProduct>
-        {
-            new("Paneer Butter Masala", "Main Course", 280m, "Creamy tomato gravy with paneer."),
-            new("Veg Biryani", "Rice & Biryani", 220m, "Aromatic basmati rice and vegetables."),
-            new("Chicken Biryani", "Rice & Biryani", 280m, "Classic dum-style chicken biryani.", isVeg: false),
-            new("Masala Dosa", "South Indian", 120m, "Crispy dosa with potato masala."),
-            new("Dal Tadka", "Main Course", 160m, "Yellow lentils tempered with spices."),
-            new("Butter Naan", "Breads", 45m, "Soft tandoor-baked naan."),
-            new("Gulab Jamun", "Desserts", 80m, "Two pieces served warm."),
-            new("Cold Coffee", "Beverages", 110m, "Chilled coffee with milk.")
-        };
-        FilteredPosProducts = new ObservableCollection<MenuProduct>(PosProducts);
+        PosProducts = new ObservableCollection<MenuProduct>();
+        FilteredPosProducts = new ObservableCollection<MenuProduct>();
         PosCart = new ObservableCollection<CartLine>();
         PosCart.CollectionChanged += (_, _) => RefreshPosTotals();
         AddPosToCartCommand = new Command<string>(AddPosToCart);
@@ -1069,7 +1018,7 @@ public sealed class DashboardViewModel : BaseViewModel
     {
         if (string.IsNullOrWhiteSpace(section) || !Descriptions.ContainsKey(section)) return;
         SelectedSection = section;
-        // Business Dashboard stays on local sample data until the API integration phase.
+        // Dashboard values are populated only from API responses.
     }
 
 
