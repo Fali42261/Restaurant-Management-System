@@ -42,6 +42,7 @@ public partial class DashboardPage : ContentPage
             ConfigureResponsiveLayout(Width, Height);
             vm.RefreshTableTimers();
             _ = LoadOrdersAsync(vm);
+            _ = LoadBillsAsync(vm);
             _ = LoadTableDashboardDataAsync(vm);
             _ = LoadProductsAsync(vm);
             // Subscription endpoints are intentionally called only when the user
@@ -397,6 +398,8 @@ public partial class DashboardPage : ContentPage
                     _ = LoadProductsAsync(vm);
                     _ = LoadTableDashboardDataAsync(vm, showErrors: false);
                 }
+                else if (vm.SelectedSection.Equals("Sales / Bills", StringComparison.OrdinalIgnoreCase))
+                    _ = LoadBillsAsync(vm);
                 else if (vm.SelectedSection.Equals("KOT", StringComparison.OrdinalIgnoreCase))
                     _ = vm.RefreshKitchenAsync();
                 else if (vm.SelectedSection.Equals("Store / Godown", StringComparison.OrdinalIgnoreCase))
@@ -2027,6 +2030,37 @@ public partial class DashboardPage : ContentPage
         }
     }
 
+    private async Task LoadBillsAsync(DashboardViewModel vm)
+    {
+        vm.Bills.Clear();
+        try
+        {
+            var page = await new OrdersPosApiService().GetBillsAsync();
+            foreach (var bill in page?.Items ?? [])
+            {
+                vm.Bills.Add(new BillRecord(
+                    bill.InvoiceNumber,
+                    bill.CustomerName,
+                    bill.OrderType,
+                    bill.Total,
+                    bill.Status,
+                    bill.CreatedAt,
+                    bill.PaymentMethod,
+                    bill.Subtotal,
+                    bill.Discount,
+                    bill.Tax,
+                    bill.AmountPaid,
+                    0m,
+                    bill.ItemSummary));
+            }
+        }
+        catch (Exception ex)
+        {
+            vm.Bills.Clear();
+            await DisplayAlert("Bills API unavailable", ex.Message, "OK");
+        }
+    }
+
     private async Task LoadOrdersAsync(DashboardViewModel vm)
     {
         _orderIds.Clear();
@@ -2122,7 +2156,7 @@ public partial class DashboardPage : ContentPage
             return;
         }
         if (!method.Equals("Cash", StringComparison.OrdinalIgnoreCase) &&
-            !await DisplayAlert("Demo payment", $"Save a sample {method} payment of ₹{payable:N2}? No real payment gateway will be used.", "Continue", "Cancel"))
+            !await DisplayAlert("Payment confirmation", $"Record {method} as the payment method for ₹{payable:N2}? No external payment gateway will be charged.", "Continue", "Cancel"))
             return;
 
         try
