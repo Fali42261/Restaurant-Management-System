@@ -20,6 +20,60 @@ public sealed class PosController(SqlDataAccess db) : ApiControllerBase(db)
         };
     }
 
+    [HttpGet("bills")]
+    public async Task<IActionResult> GetBills([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 25)
+    {
+        var page = Math.Max(1, pageNumber);
+        var size = Math.Clamp(pageSize, 1, 100);
+        var rows = await Db.QueryAsync(@"
+;WITH LatestPayment AS
+(
+    SELECT BillId, PaymentMethod,
+           ROW_NUMBER() OVER(PARTITION BY BillId ORDER BY PaidDate DESC, PaymentId DESC) AS RowNumber
+    FROM dbo.Payments
+    WHERE RestaurantId = @RestaurantId AND IsDeleted = 0
+),
+ItemSummary AS
+(
+    SELECT OrderId,
+           STRING_AGG(CONCAT(ProductName, N' × ', CONVERT(NVARCHAR(20), Quantity)), N', ') AS ItemSummary
+    FROM dbo.OrderItems
+    WHERE RestaurantId = @RestaurantId AND IsDeleted = 0
+    GROUP BY OrderId
+)
+SELECT b.BillId,
+       b.InvoiceNumber,
+       b.OrderId,
+       COALESCE(o.CustomerName, N'Walk-in Guest') AS CustomerName,
+       COALESCE(o.OrderType, N'Unassigned') AS OrderType,
+       b.Subtotal,
+       b.DiscountAmount AS Discount,
+       b.TaxAmount AS Tax,
+       b.TotalAmount AS Total,
+       COALESCE(lp.PaymentMethod, CASE WHEN b.AmountPaid > 0 THEN N'Unspecified' ELSE N'Unpaid' END) AS PaymentMethod,
+       b.AmountPaid,
+       b.BillStatus AS Status,
+       COALESCE(items.ItemSummary, N'') AS ItemSummary,
+       b.CreatedDate AS CreatedAt
+FROM dbo.Bills b
+LEFT JOIN dbo.Orders o
+    ON o.OrderId = b.OrderId AND o.RestaurantId = b.RestaurantId
+LEFT JOIN LatestPayment lp
+    ON lp.BillId = b.BillId AND lp.RowNumber = 1
+LEFT JOIN ItemSummary items
+    ON items.OrderId = b.OrderId
+WHERE b.RestaurantId = @RestaurantId AND b.IsDeleted = 0
+ORDER BY b.CreatedDate DESC, b.BillId DESC
+OFFSET @Offset ROWS FETCH NEXT @Take ROWS ONLY;",
+            P("@RestaurantId", CurrentRestaurantId),
+            P("@Offset", (page - 1) * size),
+            P("@Take", size + 1));
+
+        var hasMore = rows.Count > size;
+        if (hasMore) rows.RemoveAt(size);
+        return Success(new { items = rows, pageNumber = page, pageSize = size, hasMore });
+    }
+
     [HttpPut("bills/{id:int}/pay")]
     public async Task<IActionResult> MarkBillPaid(int id)
     {
