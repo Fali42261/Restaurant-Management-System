@@ -1552,11 +1552,13 @@ public partial class DashboardPage : ContentPage
         var guest = ReservationGuestEntry.Text?.Trim() ?? "";
         var phone = ReservationPhoneEntry.Text?.Trim() ?? "";
         var selectedTable = ReservationTablePicker.SelectedItem as TableDto;
+        var reservationDate = ReservationDatePicker.Date?.Date ?? DateTime.Today;
+        var reservationTime = ReservationTimePicker.Time ?? new TimeSpan(19, 0, 0);
         if (string.IsNullOrWhiteSpace(guest) || guest.Length > 150 ||
             !ValidReservationMobile(phone) ||
             !int.TryParse(ReservationGuestsEntry.Text, out var guests) || guests < 1 || guests > 100 ||
-            ReservationDatePicker.Date.Date < DateTime.Today ||
-            ReservationDatePicker.Date.Date > DateTime.Today.AddYears(1))
+            reservationDate < DateTime.Today ||
+            reservationDate > DateTime.Today.AddYears(1))
         {
             await DisplayAlert("Check booking details",
                 "Enter a guest name, valid mobile number, guest count and a booking date from today up to one year ahead.",
@@ -1568,8 +1570,8 @@ public partial class DashboardPage : ContentPage
         {
             GuestName = guest,
             MobileNumber = phone,
-            ReservationDate = ReservationDatePicker.Date.Date,
-            ReservationTime = ReservationTimePicker.Time,
+            ReservationDate = reservationDate,
+            ReservationTime = reservationTime,
             GuestCount = guests,
             TableId = selectedTable?.TableId,
             Notes = string.IsNullOrWhiteSpace(ReservationNotesEntry.Text) ? null : ReservationNotesEntry.Text.Trim()
