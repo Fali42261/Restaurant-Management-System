@@ -65,7 +65,7 @@ jobs:
       - name: Run API and test register, login, restaurant creation, selection and dashboard
         shell: bash
         run: |
-          trap 'echo "Integration smoke failed at workflow line ${LINENO}" >&2' ERR
+          trap 'echo "Integration smoke failed at workflow line ${LINENO}: ${BASH_COMMAND}" >&2' ERR
           export App__Database__ConnectionString="Server=127.0.0.1,1433;Database=swapDigitDb;User Id=sa;Password=$SA_PASSWORD;Encrypt=True;TrustServerCertificate=True;Connect Timeout=30"
           export App__Jwt__SigningKey="SwapDigit-CI-Only-Signing-Key-2026-Not-For-Production"
           export App__Jwt__Issuer="swapDigit"
