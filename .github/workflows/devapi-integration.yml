@@ -107,18 +107,23 @@ jobs:
           curl --connect-timeout 2 --max-time 5 -fsS http://127.0.0.1:5080/health >/dev/null
           echo "API process remains alive and health endpoint is reachable before registration."
 
-          set +e
-          REGISTER_RESPONSE=$(curl --connect-timeout 5 --max-time 30 -sS -X POST http://127.0.0.1:5080/api/v1/auth/register \
+          if REGISTER_RESPONSE=$(curl --connect-timeout 5 --max-time 30 -sS -X POST http://127.0.0.1:5080/api/v1/auth/register \
             -H 'Content-Type: application/json' \
             -d '{"fullName":"CI Owner","email":"ci-owner@example.test","mobileNumber":"9876543210","password":"SwapDigit!Test2026","restaurantName":"CI Test Restaurant One"}' \
-            -w '\nHTTP_STATUS:%{http_code}')
-          REGISTER_CURL_EXIT=$?
-          set -e
-          if [ "$REGISTER_CURL_EXIT" -ne 0 ]; then
+            -w '\nHTTP_STATUS:%{http_code}'); then
+            REGISTER_CURL_EXIT=0
+          else
+            REGISTER_CURL_EXIT=$?
             echo "Registration HTTP request failed at transport level (curl exit: $REGISTER_CURL_EXIT)."
-            if kill -0 "$API_PID" 2>/dev/null; then echo "API process is still alive."; else echo "API process has exited (code: $(wait "$API_PID" 2>/dev/null; echo $?) )."; fi
+            if kill -0 "$API_PID" 2>/dev/null; then
+              echo "API process is still alive after the failed registration request."
+            else
+              echo "API process exited after the failed registration request (exit code: $(wait "$API_PID" 2>/dev/null; echo $?) )."
+            fi
             echo "----- API process log -----"
             cat /tmp/swapdigit-api.log || true
+            echo "----- API process details -----"
+            ps -ef | grep '[R]estaurantManagement.API' || true
             exit 1
           fi
           REGISTER_STATUS=$(echo "$REGISTER_RESPONSE" | sed -n 's/^HTTP_STATUS://p')
