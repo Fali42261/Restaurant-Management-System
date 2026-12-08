@@ -1,117 +1,116 @@
 /*
-    KOT Dynamic Integration - swapDigit
-    ------------------------------------
-    Reuses the existing dbo.KitchenTickets table and existing API routes:
-      GET  /api/v1/kots
-      PUT  /api/v1/kots/{id}/status
+    KOT Dynamic Integration - swapDigit (INT schema)
+    ------------------------------------------------
+    Reuses the existing KitchenTickets table and existing API routes.
+    CREATE OR ALTER is idempotent: no duplicate tables/procedures or sample rows.
 
-    This is an idempotent CREATE OR ALTER script. It does not create tables,
-    duplicate procedures, seed sample tickets, or modify existing ticket data.
-
-    IMPORTANT:
-    The current API contract uses UNIQUEIDENTIFIER keys. This script validates
-    that schema before changing the existing KOT procedures. Do not run it on
-    the alternate FreshSetup schema that defines OrderId/TicketId as INT.
+    Matches FreshSetup/02_Fresh_Database_Tables.txt (INT identity keys).
 */
 
 SET NOCOUNT ON;
 GO
 
 IF OBJECT_ID(N'dbo.KitchenTickets', N'U') IS NULL
-    THROW 51501, 'dbo.KitchenTickets is missing. Apply the matching restaurant database schema first.', 1;
+    THROW 51501, 'dbo.KitchenTickets is missing. Run FreshSetup/02_Fresh_Database_Tables.txt first.', 1;
 IF OBJECT_ID(N'dbo.Orders', N'U') IS NULL
-    THROW 51502, 'dbo.Orders is missing. Apply the matching restaurant database schema first.', 1;
+    THROW 51502, 'dbo.Orders is missing. Run FreshSetup/02_Fresh_Database_Tables.txt first.', 1;
 IF OBJECT_ID(N'dbo.OrderItems', N'U') IS NULL
-    THROW 51503, 'dbo.OrderItems is missing. Apply the matching restaurant database schema first.', 1;
-IF OBJECT_ID(N'dbo.Products', N'U') IS NULL
-    THROW 51504, 'dbo.Products is missing. Apply the matching restaurant database schema first.', 1;
+    THROW 51503, 'dbo.OrderItems is missing. Run FreshSetup/02_Fresh_Database_Tables.txt first.', 1;
 IF OBJECT_ID(N'dbo.RestaurantTables', N'U') IS NULL
-    THROW 51505, 'dbo.RestaurantTables is missing. Apply the matching restaurant database schema first.', 1;
+    THROW 51504, 'dbo.RestaurantTables is missing. Run FreshSetup/02_Fresh_Database_Tables.txt first.', 1;
 GO
 
 IF NOT EXISTS
 (
     SELECT 1 FROM sys.columns
     WHERE object_id = OBJECT_ID(N'dbo.KitchenTickets')
-      AND name = N'TicketId'
-      AND TYPE_NAME(system_type_id) = N'uniqueidentifier'
+      AND name = N'KitchenTicketId'
+      AND TYPE_NAME(system_type_id) = N'int'
 )
-    THROW 51506, 'Schema mismatch: dbo.KitchenTickets.TicketId must be UNIQUEIDENTIFIER for the current API.', 1;
+    THROW 51505, 'Schema mismatch: KitchenTickets.KitchenTicketId must be INT.', 1;
 
 IF NOT EXISTS
 (
     SELECT 1 FROM sys.columns
     WHERE object_id = OBJECT_ID(N'dbo.Orders')
       AND name = N'OrderId'
-      AND TYPE_NAME(system_type_id) = N'uniqueidentifier'
+      AND TYPE_NAME(system_type_id) = N'int'
 )
-    THROW 51507, 'Schema mismatch: dbo.Orders.OrderId must be UNIQUEIDENTIFIER for the current API.', 1;
+    THROW 51506, 'Schema mismatch: Orders.OrderId must be INT.', 1;
 GO
 
 CREATE OR ALTER PROCEDURE dbo.usp_KitchenTickets_ListPaged
     @PageNumber INT = 1,
-    @PageSize INT = 26,
+    @PageSize INT = 25,
     @Status NVARCHAR(30) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
 
     SET @PageNumber = CASE WHEN @PageNumber < 1 THEN 1 ELSE @PageNumber END;
-    SET @PageSize = CASE
-        WHEN @PageSize < 1 THEN 26
-        WHEN @PageSize > 101 THEN 101
-        ELSE @PageSize
-    END;
+    SET @PageSize = CASE WHEN @PageSize < 1 THEN 25 WHEN @PageSize > 101 THEN 101 ELSE @PageSize END;
 
     ;WITH TicketRows AS
     (
         SELECT
-            k.TicketId,
-            k.OrderId,
+            kt.KitchenTicketId AS TicketId,
+            kt.OrderId,
             o.OrderNumber,
             o.OrderType,
-            o.TableId,
-            COALESCE(t.Name, o.OrderType) AS Location,
-            k.Status,
-            k.CreatedAt,
-            k.UpdatedAt,
+            o.RestaurantTableId AS TableId,
+            COALESCE(rt.TableName, o.OrderType) AS Location,
+            kt.TicketStatus AS Status,
+            kt.CreatedDate AS CreatedAt,
+            kt.UpdatedDate AS UpdatedAt,
             STRING_AGG(
-                CONVERT(NVARCHAR(MAX), CONCAT(p.Name, N' × ', oi.Quantity)),
+                CONVERT(NVARCHAR(MAX), CONCAT(oi.ProductName, N' × ', CONVERT(NVARCHAR(30), oi.Quantity))),
                 N', '
-            ) WITHIN GROUP (ORDER BY p.Name) AS Items
-        FROM dbo.KitchenTickets AS k
-        INNER JOIN dbo.Orders AS o ON o.OrderId = k.OrderId
-        LEFT JOIN dbo.RestaurantTables AS t ON t.TableId = o.TableId
-        LEFT JOIN dbo.OrderItems AS oi ON oi.OrderId = o.OrderId
-        LEFT JOIN dbo.Products AS p ON p.ProductId = oi.ProductId
-        WHERE o.IsDeleted = 0
-          AND (@Status IS NULL OR k.Status = @Status)
+            ) WITHIN GROUP (ORDER BY oi.OrderItemId) AS Items
+        FROM dbo.KitchenTickets AS kt
+        INNER JOIN dbo.Orders AS o
+            ON o.OrderId = kt.OrderId
+           AND o.RestaurantId = kt.RestaurantId
+        LEFT JOIN dbo.RestaurantTables AS rt
+            ON rt.RestaurantTableId = o.RestaurantTableId
+           AND rt.RestaurantId = o.RestaurantId
+        LEFT JOIN dbo.OrderItems AS oi
+            ON oi.OrderId = o.OrderId
+           AND oi.RestaurantId = o.RestaurantId
+           AND oi.IsDeleted = 0
+        WHERE kt.IsDeleted = 0
+          AND o.IsDeleted = 0
+          AND kt.RestaurantId = TRY_CONVERT(INT, SESSION_CONTEXT(N'RestaurantId'))
+          AND (@Status IS NULL OR kt.TicketStatus = @Status)
         GROUP BY
-            k.TicketId, k.OrderId, o.OrderNumber, o.OrderType, o.TableId,
-            t.Name, k.Status, k.CreatedAt, k.UpdatedAt
+            kt.KitchenTicketId, kt.OrderId, o.OrderNumber, o.OrderType,
+            o.RestaurantTableId, rt.TableName, kt.TicketStatus,
+            kt.CreatedDate, kt.UpdatedDate
     )
     SELECT
         TicketId, OrderId, OrderNumber, OrderType, TableId, Location,
         Status, CreatedAt, UpdatedAt, COALESCE(Items, N'') AS Items
     FROM TicketRows
-    ORDER BY CreatedAt DESC, TicketId
+    ORDER BY CreatedAt DESC, TicketId DESC
     OFFSET (@PageNumber - 1) * @PageSize ROWS
     FETCH NEXT @PageSize ROWS ONLY;
 END;
 GO
 
 CREATE OR ALTER PROCEDURE dbo.usp_KitchenTicket_UpdateStatus
-    @TicketId UNIQUEIDENTIFIER,
+    @TicketId INT,
     @Status NVARCHAR(30)
 AS
 BEGIN
     SET NOCOUNT ON;
 
+    DECLARE @RestaurantId INT = TRY_CONVERT(INT, SESSION_CONTEXT(N'RestaurantId'));
     DECLARE @CurrentStatus NVARCHAR(30);
 
-    SELECT @CurrentStatus = Status
+    SELECT @CurrentStatus = TicketStatus
     FROM dbo.KitchenTickets
-    WHERE TicketId = @TicketId;
+    WHERE KitchenTicketId = @TicketId
+      AND RestaurantId = @RestaurantId
+      AND IsDeleted = 0;
 
     IF @CurrentStatus IS NULL
     BEGIN
@@ -131,10 +130,12 @@ BEGIN
     END;
 
     UPDATE dbo.KitchenTickets
-    SET Status = @Status,
-        UpdatedAt = SYSUTCDATETIME()
-    WHERE TicketId = @TicketId
-      AND Status = @CurrentStatus;
+    SET TicketStatus = @Status,
+        UpdatedDate = SYSUTCDATETIME()
+    WHERE KitchenTicketId = @TicketId
+      AND RestaurantId = @RestaurantId
+      AND IsDeleted = 0
+      AND TicketStatus = @CurrentStatus;
 
     DECLARE @UpdatedRows INT = @@ROWCOUNT;
 
@@ -144,7 +145,6 @@ BEGIN
 END;
 GO
 
--- Verification: confirm the existing procedures are present and list recent tickets.
 SELECT
     p.name AS ProcedureName,
     OBJECT_SCHEMA_NAME(p.object_id) AS SchemaName
@@ -157,8 +157,5 @@ WHERE p.object_id IN
 ORDER BY p.name;
 GO
 
-EXEC dbo.usp_KitchenTickets_ListPaged
-    @PageNumber = 1,
-    @PageSize = 20,
-    @Status = NULL;
+EXEC dbo.usp_KitchenTickets_ListPaged @PageNumber = 1, @PageSize = 20, @Status = NULL;
 GO
