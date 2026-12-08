@@ -333,28 +333,33 @@ END CATCH", P("@Id", id));
         return Success(new {ticket=rows[0],items});
     }
 
-    [HttpGet("kots")] public async Task<IActionResult> Kots([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 25, [FromQuery] string? status = null)
+    [HttpGet("kots")]
+    public async Task<IActionResult> Kots([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 25, [FromQuery] string? status = null)
     {
-        var page = Math.Max(1, pageNumber); var size = Math.Clamp(pageSize, 1, 100);
+        var page = Math.Max(1, pageNumber);
+        var size = Math.Clamp(pageSize, 1, 100);
         var rows = await Db.QueryProcedureAsync("dbo.usp_KitchenTickets_ListPaged", P("@PageNumber", page), P("@PageSize", size + 1), P("@Status", status));
-        var hasMore = rows.Count > size; if (hasMore) rows.RemoveAt(size);
+        var hasMore = rows.Count > size;
+        if (hasMore) rows.RemoveAt(size);
         return Success(new { items = rows, pageNumber = page, pageSize = size, hasMore });
     }
-    [HttpPut("kots/{id:guid}/status")] public async Task<IActionResult> KotStatus(Guid id,UpdateStatusRequest r)
-    {
-        var allowed=new[]{"Preparing","Ready","Served","Cancelled"};
-        if(!allowed.Contains(r.Status,StringComparer.OrdinalIgnoreCase))
-            return BadRequest(new {success=false,message="Invalid kitchen ticket status."});
 
-        var status=allowed.First(x=>x.Equals(r.Status,StringComparison.OrdinalIgnoreCase));
-        var rows=await Db.QueryProcedureAsync("dbo.usp_KitchenTicket_UpdateStatus",P("@TicketId",id),P("@Status",status));
-        if(rows.Count==0) return NotFound();
-        var outcome=rows[0]["Outcome"]?.ToString();
-        if(outcome=="NotFound") return NotFound();
-        if(outcome=="InvalidTransition")
-            return Conflict(new {success=false,message="Kitchen ticket status transition is not allowed."});
-        if(outcome!="Updated")
-            return Conflict(new {success=false,message="Kitchen ticket was changed by another request. Refresh and try again."});
+    [HttpPut("kots/{id:int}/status")]
+    public async Task<IActionResult> KotStatus(int id, UpdateStatusRequest r)
+    {
+        var allowed = new[] { "Preparing", "Ready", "Served", "Cancelled" };
+        if (!allowed.Contains(r.Status, StringComparer.OrdinalIgnoreCase))
+            return BadRequest(new { success = false, message = "Invalid kitchen ticket status." });
+
+        var status = allowed.First(x => x.Equals(r.Status, StringComparison.OrdinalIgnoreCase));
+        var rows = await Db.QueryProcedureAsync("dbo.usp_KitchenTicket_UpdateStatus", P("@TicketId", id), P("@Status", status));
+        if (rows.Count == 0) return NotFound();
+        var outcome = rows[0]["Outcome"]?.ToString();
+        if (outcome == "NotFound") return NotFound();
+        if (outcome == "InvalidTransition")
+            return Conflict(new { success = false, message = "Kitchen ticket status transition is not allowed." });
+        if (outcome != "Updated")
+            return Conflict(new { success = false, message = "Kitchen ticket was changed by another request. Refresh and try again." });
 
         var tableStatus = status switch
         {
@@ -365,14 +370,15 @@ END CATCH", P("@Id", id));
         };
         if (tableStatus is not null)
         {
-            await Db.ExecuteAsync(@"UPDATE t SET t.Status=@Status,t.UpdatedAt=SYSUTCDATETIME()
-FROM dbo.RestaurantTables t
-INNER JOIN dbo.Orders o ON o.TableId=t.TableId AND o.IsDeleted=0
-INNER JOIN dbo.KitchenTickets kt ON kt.OrderId=o.OrderId
-WHERE kt.TicketId=@TicketId AND t.IsDeleted=0",
-                P("@Status",tableStatus),P("@TicketId",id));
+            await Db.ExecuteAsync(@"UPDATE t
+SET t.TableStatus = @Status, t.UpdatedDate = SYSUTCDATETIME()
+FROM dbo.RestaurantTables AS t
+INNER JOIN dbo.Orders AS o ON o.RestaurantTableId = t.RestaurantTableId AND o.RestaurantId = t.RestaurantId AND o.IsDeleted = 0
+INNER JOIN dbo.KitchenTickets AS kt ON kt.OrderId = o.OrderId AND kt.RestaurantId = o.RestaurantId
+WHERE kt.KitchenTicketId = @TicketId AND kt.IsDeleted = 0 AND t.IsDeleted = 0",
+                P("@Status", tableStatus), P("@TicketId", id));
         }
-        return Success(null,"Kitchen ticket and linked table status updated.");
+        return Success(null, "Kitchen ticket and linked table status updated.");
     }
 
     [HttpGet("bills/{id:guid}")]
