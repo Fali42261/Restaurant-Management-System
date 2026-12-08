@@ -86,7 +86,7 @@ COMMIT TRANSACTION;",
         var json=JsonSerializer.Serialize(lines);
         var rows=await Db.QueryAsync(@"SET XACT_ABORT ON;
 BEGIN TRANSACTION;
-DECLARE @OrderId INT,@TicketId INT,@OrderNumber NVARCHAR(40);
+DECLARE @OrderId INT,@BillId INT=NULL,@TicketId INT,@OrderNumber NVARCHAR(40),@InvoiceNumber NVARCHAR(50)=NULL;
 SET @OrderNumber='ORD-'+UPPER(REPLACE(CONVERT(VARCHAR(36),NEWID()),'-',''));
 INSERT dbo.Orders(RestaurantId,OrderNumber,OrderType,RestaurantTableId,CustomerName,Subtotal,DiscountAmount,TaxAmount,TotalAmount,OrderStatus,PaymentStatus,CreatedBy,CreatedDate,IsDeleted)
 VALUES(@RestaurantId,@OrderNumber,@OrderType,@TableId,@CustomerName,@Subtotal,@Discount,@Tax,@Total,'Placed',
@@ -99,10 +99,19 @@ INSERT dbo.KitchenTickets(RestaurantId,OrderId,TicketNumber,TicketStatus,Created
 VALUES(@RestaurantId,@OrderId,'KOT-'+@OrderNumber,'New',@UserId,SYSUTCDATETIME(),0);
 SET @TicketId=CONVERT(INT,SCOPE_IDENTITY());
 IF @TableId IS NOT NULL UPDATE dbo.RestaurantTables SET TableStatus='Order Placed',UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE RestaurantTableId=@TableId AND RestaurantId=@RestaurantId;
+IF @PaymentMethod<>'Unpaid'
+BEGIN
+ SET @InvoiceNumber='INV-'+UPPER(REPLACE(CONVERT(VARCHAR(36),NEWID()),'-',''));
+ INSERT dbo.Bills(RestaurantId,OrderId,InvoiceNumber,Subtotal,DiscountAmount,TaxAmount,TotalAmount,AmountPaid,BillStatus,CreatedBy,CreatedDate,IsDeleted)
+ VALUES(@RestaurantId,@OrderId,@InvoiceNumber,@Subtotal,@Discount,@Tax,@Total,@Total,'Paid',@UserId,SYSUTCDATETIME(),0);
+ SET @BillId=CONVERT(INT,SCOPE_IDENTITY());
+ INSERT dbo.Payments(RestaurantId,OrderId,BillId,PaymentMethod,Amount,PaymentStatus,PaidDate,CreatedBy,CreatedDate,IsDeleted)
+ VALUES(@RestaurantId,@OrderId,@BillId,@PaymentMethod,@Total,'Completed',SYSUTCDATETIME(),@UserId,SYSUTCDATETIME(),0);
+END
 COMMIT TRANSACTION;
-SELECT @OrderId AS OrderId,@OrderNumber AS OrderNumber,@TicketId AS TicketId,
+SELECT @OrderId AS OrderId,@OrderNumber AS OrderNumber,@TicketId AS TicketId,@BillId AS BillId,@InvoiceNumber AS InvoiceNumber,
  @Subtotal AS Subtotal,@Discount AS Discount,@Tax AS Tax,@Total AS Total,
- 'Unpaid' AS PaymentStatus,'New' AS KotStatus;",
+ CASE WHEN @PaymentMethod='Unpaid' THEN 'Unpaid' ELSE 'Paid' END AS PaymentStatus,'New' AS KotStatus;",
             P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),
             P("@OrderType",type),P("@TableId",request.TableId),P("@CustomerName",request.CustomerName?.Trim()),
             P("@Subtotal",subtotal),P("@Discount",request.Discount),P("@Tax",request.Tax),P("@Total",total),
