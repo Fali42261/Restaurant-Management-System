@@ -639,3 +639,52 @@ FROM sys.procedures
 WHERE name LIKE N'usp_Auth_%'
 ORDER BY name;
 GO
+
+
+/* ---------------------------------------------------------------------------
+   14. RESTAURANT DASHBOARD SUMMARY
+   Returns the live KPI values consumed by the MAUI dashboard.
+--------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE dbo.usp_Dashboard_Summary
+    @RestaurantId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @TodayUtc DATETIME2(0) = CONVERT(DATE, SYSUTCDATETIME());
+    DECLARE @TomorrowUtc DATETIME2(0) = DATEADD(DAY, 1, @TodayUtc);
+    DECLARE @TodayDate DATE = CONVERT(DATE, @TodayUtc);
+
+    SELECT
+        (SELECT COUNT(1) FROM dbo.Orders
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+           AND CreatedDate >= @TodayUtc AND CreatedDate < @TomorrowUtc) AS TodayOrders,
+        (SELECT COALESCE(SUM(AmountPaid),0) FROM dbo.Bills
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+           AND CreatedDate >= @TodayUtc AND CreatedDate < @TomorrowUtc) AS TodaySales,
+        (SELECT COUNT(1) FROM dbo.Reservations
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+           AND ReservationDate=@TodayDate) AS TodayReservations,
+        (SELECT COUNT(1) FROM dbo.RestaurantTables
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+           AND TableStatus=N'Available') AS AvailableTables,
+        (SELECT COUNT(1) FROM dbo.Orders
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+           AND OrderStatus NOT IN(N'Completed',N'Cancelled')) AS ActiveOrders,
+        (SELECT COUNT(1) FROM dbo.RestaurantTables
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0) AS TotalTables,
+        (SELECT COUNT(1) FROM dbo.RestaurantTables
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+           AND TableStatus<>N'Available') AS OccupiedTables,
+        (SELECT COALESCE(SUM(GuestCount),0) FROM dbo.Reservations
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+           AND ReservationDate>=@TodayDate
+           AND ReservationStatus IN(N'Pending',N'Confirmed')) AS UpcomingGuests;
+END;
+GO
+
+/* Dashboard procedure installation verification */
+SELECT SCHEMA_NAME(schema_id) AS SchemaName, name AS ProcedureName, modify_date
+FROM sys.procedures
+WHERE name=N'usp_Dashboard_Summary';
+GO
