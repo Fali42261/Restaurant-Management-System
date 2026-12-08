@@ -53,6 +53,68 @@ public sealed class ReportsController(SqlDataAccess db) : ApiControllerBase(db)
             P("@ToUtcExclusive", to.Date.AddDays(1))));
     }
 
+
+    [HttpGet("summary")]
+    public async Task<IActionResult> Summary([FromQuery] DateTime from, [FromQuery] DateTime to)
+    {
+        if (!ValidRange(from, to))
+            return BadRequest(new { success = false, message = "Date range is invalid or exceeds 24 months." });
+        if (CurrentRestaurantId <= 0)
+            return BadRequest(new { success = false, message = "Select a restaurant first." });
+
+        var rows = await Db.QueryProcedureAsync(
+            "dbo.usp_Reports_Summary",
+            P("@RestaurantId", CurrentRestaurantId),
+            P("@FromUtc", from.Date),
+            P("@ToUtcExclusive", to.Date.AddDays(1)));
+        return Success(rows.FirstOrDefault());
+    }
+
+    [HttpGet("payments")]
+    public async Task<IActionResult> Payments([FromQuery] DateTime from, [FromQuery] DateTime to)
+    {
+        if (!ValidRange(from, to))
+            return BadRequest(new { success = false, message = "Date range is invalid or exceeds 24 months." });
+        if (CurrentRestaurantId <= 0)
+            return BadRequest(new { success = false, message = "Select a restaurant first." });
+
+        return Success(await Db.QueryProcedureAsync(
+            "dbo.usp_Reports_PaymentBreakdown",
+            P("@RestaurantId", CurrentRestaurantId),
+            P("@FromUtc", from.Date),
+            P("@ToUtcExclusive", to.Date.AddDays(1))));
+    }
+
+    [HttpGet("order-statuses")]
+    public async Task<IActionResult> OrderStatuses([FromQuery] DateTime from, [FromQuery] DateTime to)
+    {
+        if (!ValidRange(from, to))
+            return BadRequest(new { success = false, message = "Date range is invalid or exceeds 24 months." });
+        if (CurrentRestaurantId <= 0)
+            return BadRequest(new { success = false, message = "Select a restaurant first." });
+
+        return Success(await Db.QueryProcedureAsync(
+            "dbo.usp_Reports_OrderStatuses",
+            P("@RestaurantId", CurrentRestaurantId),
+            P("@FromUtc", from.Date),
+            P("@ToUtcExclusive", to.Date.AddDays(1))));
+    }
+
+    [HttpGet("staff-performance")]
+    public async Task<IActionResult> StaffPerformance([FromQuery] DateTime from, [FromQuery] DateTime to)
+    {
+        if (!ValidRange(from, to))
+            return BadRequest(new { success = false, message = "Date range is invalid or exceeds 24 months." });
+        if (CurrentRestaurantId <= 0)
+            return BadRequest(new { success = false, message = "Select a restaurant first." });
+
+        return Success(await Db.QueryProcedureAsync(
+            "dbo.usp_Reports_StaffPerformance",
+            P("@RestaurantId", CurrentRestaurantId),
+            P("@FromUtc", from.Date),
+            P("@ToUtcExclusive", to.Date.AddDays(1))));
+    }
+
     private static bool ValidRange(DateTime from, DateTime to) =>
         from != default && to != default && from.Date <= to.Date && to.Date <= from.Date.AddMonths(24);
 }
