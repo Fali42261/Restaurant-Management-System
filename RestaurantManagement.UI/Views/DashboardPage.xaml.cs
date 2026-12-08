@@ -339,6 +339,11 @@ public partial class DashboardPage : ContentPage
     private async void ExportReportsPdfClicked(object sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
+        if (!IsReportDataReady(vm))
+        {
+            await DisplayAlert("Reports not ready", "Refresh reports and wait for live data before exporting.", "OK");
+            return;
+        }
         try
         {
             await ReportExportService.SharePdfAsync(vm);
@@ -352,6 +357,11 @@ public partial class DashboardPage : ContentPage
     private async void ExportReportsExcelClicked(object sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
+        if (!IsReportDataReady(vm))
+        {
+            await DisplayAlert("Reports not ready", "Refresh reports and wait for live data before exporting.", "OK");
+            return;
+        }
         try
         {
             await ReportExportService.ShareExcelAsync(vm);
@@ -361,6 +371,11 @@ public partial class DashboardPage : ContentPage
             await DisplayAlert("Excel export failed", ex.Message, "OK");
         }
     }
+
+    private static bool IsReportDataReady(DashboardViewModel vm) =>
+        !vm.ReportLoadStatus.StartsWith("Loading", StringComparison.OrdinalIgnoreCase) &&
+        !vm.ReportLoadStatus.StartsWith("Unable", StringComparison.OrdinalIgnoreCase) &&
+        !vm.ReportLoadStatus.Contains("not been loaded", StringComparison.OrdinalIgnoreCase);
 
     private void AttachViewModel(DashboardViewModel vm)
     {
