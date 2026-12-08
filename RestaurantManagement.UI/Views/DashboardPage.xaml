@@ -887,6 +887,10 @@
                             <Picker Grid.Row="1" Title="Period" WidthRequest="145" ItemsSource="{Binding ReportPeriodOptions}" SelectedItem="{Binding ReportPeriod}" />
                             <Button Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="↻ Refresh" Clicked="RefreshReportsClicked" BackgroundColor="#2563EB" TextColor="White" FontSize="12" Padding="12,6" />
                         </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Text="Export PDF" Clicked="ExportReportsPdfClicked" BackgroundColor="#1D4ED8" TextColor="White" FontSize="12" Padding="12,9" />
+                            <Button Grid.Column="1" Text="Export Excel" Clicked="ExportReportsExcelClicked" BackgroundColor="#17804A" TextColor="White" FontSize="12" Padding="12,9" />
+                        </Grid>
                         <Label Text="{Binding ReportLoadStatus}" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
                         <Border BackgroundColor="{AppThemeBinding Light=#EAF0FF, Dark=#1A2B4A}" StrokeThickness="0" StrokeShape="RoundRectangle 13" Padding="15">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
