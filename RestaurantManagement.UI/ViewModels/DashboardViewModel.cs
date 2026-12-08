@@ -143,6 +143,13 @@ public sealed class DashboardViewModel : BaseViewModel
 
     private async Task LoadDashboardAnalyticsAsync()
     {
+        DashboardTopProducts.Clear();
+        for (var index = 0; index < 7; index++)
+        {
+            SetRevenueBar(index, 2d);
+            SetRevenueDay(index, "—");
+        }
+        RevenueAxisTop = RevenueAxis75 = RevenueAxis50 = RevenueAxis25 = "0";
         try
         {
             var api = new AuthService();
@@ -192,7 +199,14 @@ public sealed class DashboardViewModel : BaseViewModel
         }
         catch
         {
-            DashboardDataStatus = "Dashboard KPIs may be available, but revenue chart or popular products could not be loaded. Check API/database connection.";
+            DashboardTopProducts.Clear();
+            for (var index = 0; index < 7; index++)
+            {
+                SetRevenueBar(index, 2d);
+                SetRevenueDay(index, "—");
+            }
+            RevenueAxisTop = RevenueAxis75 = RevenueAxis50 = RevenueAxis25 = "0";
+            DashboardDataStatus = "No revenue chart or popular product data available. Check API/database connection.";
         }
     }
 
