@@ -148,7 +148,7 @@ jobs:
           test -n "$RESTAURANT_ID" && test "$RESTAURANT_ID" != "null"
 
           INITIAL_LIST="$LOGIN"
-          echo "$INITIAL_LIST" | jq -e --arg id "$RESTAURANT_ID" '.success == true and (.data.restaurants | length == 1) and ((.data.restaurants[0].restaurantId // .data.restaurants[0].RestaurantId) == $id)' >/dev/null
+          echo "$INITIAL_LIST" | jq -e --arg id "$RESTAURANT_ID" '.success == true and (.data.restaurants | length == 1) and (((.data.restaurants[0].restaurantId // .data.restaurants[0].RestaurantId) | tostring) == $id)' >/dev/null
 
           SCOPED_TOKEN="$ACCESS_TOKEN"
           RESTAURANT_REFRESH="$REFRESH_TOKEN"
