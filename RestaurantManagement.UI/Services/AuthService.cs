@@ -109,9 +109,9 @@ public sealed class AuthService : IAuthService
         return page?.Items ?? [];
     }
 
-    public async Task UpdateKitchenTicketStatusAsync(Guid ticketId, string status, CancellationToken cancellationToken = default)
+    public async Task UpdateKitchenTicketStatusAsync(int ticketId, string status, CancellationToken cancellationToken = default)
     {
-        if (ticketId == Guid.Empty) throw new ArgumentException("A valid kitchen ticket is required.", nameof(ticketId));
+        if (ticketId == 0) throw new ArgumentException("A valid kitchen ticket is required.", nameof(ticketId));
         var allowed = new[] { "New", "Preparing", "Ready", "Served", "Cancelled" };
         if (!allowed.Contains(status, StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException("Invalid kitchen ticket status.", nameof(status));
@@ -129,49 +129,49 @@ public sealed class AuthService : IAuthService
     public async Task<List<TableApiModel>> GetTablesAsync(CancellationToken cancellationToken = default) =>
         await Api.GetAsync<List<TableApiModel>>(AppConfig.Routes.Tables, authorized: true, cancellationToken: cancellationToken) ?? [];
 
-    public async Task<Guid> CreateFloorAsync(string name, CancellationToken cancellationToken = default)
+    public async Task<int> CreateFloorAsync(string name, CancellationToken cancellationToken = default)
     {
         var result = await Api.PostAsync<CreatedFloorApiModel>(AppConfig.Routes.CreateFloor,
             new { Name = name }, authorized: true, cancellationToken: cancellationToken);
-        return result?.FloorId is { } id && id != Guid.Empty
+        return result?.FloorId is { } id && id != 0
             ? id
             : throw new ApiException("The API did not return the created floor ID.", HttpStatusCode.BadGateway);
     }
 
-    public async Task UpdateFloorAsync(Guid floorId, string name, CancellationToken cancellationToken = default)
+    public async Task UpdateFloorAsync(int floorId, string name, CancellationToken cancellationToken = default)
     {
         await Api.PutAsync<object>(string.Format(AppConfig.Routes.UpdateFloor, floorId),
             new { Name = name }, authorized: true, cancellationToken: cancellationToken);
     }
 
-    public async Task DeleteFloorAsync(Guid floorId, CancellationToken cancellationToken = default)
+    public async Task DeleteFloorAsync(int floorId, CancellationToken cancellationToken = default)
     {
         await Api.DeleteAsync<object>(string.Format(AppConfig.Routes.DeleteFloor, floorId),
             authorized: true, cancellationToken: cancellationToken);
     }
 
-    public async Task<Guid> CreateTableAsync(string name, int seats, Guid floorId, CancellationToken cancellationToken = default)
+    public async Task<int> CreateTableAsync(string name, int seats, int floorId, CancellationToken cancellationToken = default)
     {
         var result = await Api.PostAsync<CreatedTableApiModel>(AppConfig.Routes.CreateTable,
             new { Name = name, Seats = seats, FloorId = floorId }, authorized: true, cancellationToken: cancellationToken);
-        return result?.TableId is { } id && id != Guid.Empty
+        return result?.TableId is { } id && id != 0
             ? id
             : throw new ApiException("The API did not return the created table ID.", HttpStatusCode.BadGateway);
     }
 
-    public async Task UpdateTableAsync(Guid tableId, string name, int seats, Guid floorId, CancellationToken cancellationToken = default)
+    public async Task UpdateTableAsync(int tableId, string name, int seats, int floorId, CancellationToken cancellationToken = default)
     {
         await Api.PutAsync<object>(string.Format(AppConfig.Routes.UpdateTable, tableId),
             new { Name = name, Seats = seats, FloorId = floorId }, authorized: true, cancellationToken: cancellationToken);
     }
 
-    public async Task DeleteTableAsync(Guid tableId, CancellationToken cancellationToken = default)
+    public async Task DeleteTableAsync(int tableId, CancellationToken cancellationToken = default)
     {
         await Api.DeleteAsync<object>(string.Format(AppConfig.Routes.DeleteTable, tableId),
             authorized: true, cancellationToken: cancellationToken);
     }
 
-    public async Task UpdateTableStatusAsync(Guid tableId, string status, CancellationToken cancellationToken = default)
+    public async Task UpdateTableStatusAsync(int tableId, string status, CancellationToken cancellationToken = default)
     {
         await Api.PutAsync<object>(string.Format(AppConfig.Routes.UpdateTableStatus, tableId),
             new { Status = status }, authorized: true, cancellationToken: cancellationToken);
