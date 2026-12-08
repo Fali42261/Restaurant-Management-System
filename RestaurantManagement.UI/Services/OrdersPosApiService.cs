@@ -57,30 +57,27 @@ public sealed class OrdersPosApiService
     public Task<CheckoutResult?> CheckoutAsync(PosCheckoutRequest request, CancellationToken ct = default) =>
         SendAsync<CheckoutResult>(HttpMethod.Post, AppConfig.Routes.PosCheckout, request, ct);
 
-    public Task<TableOrderResult?> CreateTableOrderAsync(Guid tableId, List<PosCheckoutItem> items, CancellationToken ct = default) =>
-        SendAsync<TableOrderResult>(HttpMethod.Post, AppConfig.Routes.Orders.Replace("?pageNumber=1&pageSize=100", ""),
-            new { CustomerName = "Walk-in Guest", OrderType = "Dine In", TableId = tableId, Discount = 0m, Tax = 0m,
-                PaymentMethod = "Unpaid", CashReceived = 0m,
-                Items = items.Select(x => new { x.ProductId, x.Quantity, UnitPrice = 0m, x.Notes }).ToList() }, ct);
+    public Task<TableOrderResult?> CreateTableOrderAsync(int tableId, List<PosCheckoutItem> items, CancellationToken ct = default) =>
+        CheckoutAsync(new PosCheckoutRequest("Walk-in Guest", "DineIn", tableId, 0m, 0m, "Unpaid", 0m, items), ct);
 
-    public Task<GeneratedInvoiceDto?> CreateInvoiceForOrderAsync(Guid orderId, CancellationToken ct = default) =>
+    public Task<GeneratedInvoiceDto?> CreateInvoiceForOrderAsync(int orderId, CancellationToken ct = default) =>
         SendAsync<GeneratedInvoiceDto>(HttpMethod.Post, $"api/v1/orders/{orderId}/bill", null, ct);
 
     public Task<object?> CreateBillAsync(CreateBillApiRequest request, CancellationToken ct = default) =>
         SendAsync<object>(HttpMethod.Post, AppConfig.Routes.CreateBill, request, ct);
 
-    public Task ReplaceOrderItemsAsync(Guid orderId, List<ReplaceOrderItem> items, CancellationToken ct = default) =>
+    public Task ReplaceOrderItemsAsync(int orderId, List<ReplaceOrderItem> items, CancellationToken ct = default) =>
         SendAsync<object>(HttpMethod.Put, string.Format(AppConfig.Routes.ReplaceOrderItems, orderId), new { Items = items }, ct);
 
-    public async Task MarkBillPaidAsync(Guid billId, CancellationToken ct = default)
+    public async Task MarkBillPaidAsync(int billId, CancellationToken ct = default)
     {
-        if (billId == Guid.Empty) throw new ArgumentException("A valid bill is required.", nameof(billId));
+        if (billId == int.Empty) throw new ArgumentException("A valid bill is required.", nameof(billId));
         await SendAsync<object>(HttpMethod.Put, string.Format(AppConfig.Routes.PayBill, billId), null, ct);
     }
 
-    public async Task DeleteOrderAsync(Guid orderId, CancellationToken ct = default)
+    public async Task DeleteOrderAsync(int orderId, CancellationToken ct = default)
     {
-        if (orderId == Guid.Empty) throw new ArgumentException("A valid order is required.", nameof(orderId));
+        if (orderId == int.Empty) throw new ArgumentException("A valid order is required.", nameof(orderId));
         await SendAsync<object>(HttpMethod.Delete, string.Format(AppConfig.Routes.DeleteOrder, orderId), null, ct);
     }
 
@@ -133,7 +130,7 @@ public sealed class PagedResult<T>
 
 public sealed class ProductDto
 {
-    public Guid ProductId { get; set; }
+    public int ProductId { get; set; }
     public string Name { get; set; } = "";
     public string? CategoryName { get; set; }
     public string? Category { get; set; }
@@ -145,7 +142,7 @@ public sealed class ProductDto
 
 public sealed class CategoryDto
 {
-    public Guid CategoryId { get; set; }
+    public int CategoryId { get; set; }
     public string Name { get; set; } = "";
     public int SortOrder { get; set; }
     public bool IsActive { get; set; } = true;
@@ -153,11 +150,11 @@ public sealed class CategoryDto
 
 public sealed class OrderDto
 {
-    public Guid OrderId { get; set; }
+    public int OrderId { get; set; }
     public string OrderNumber { get; set; } = "";
     public string? CustomerName { get; set; }
     public string OrderType { get; set; } = "";
-    public Guid? TableId { get; set; }
+    public int? TableId { get; set; }
     public decimal Total { get; set; }
     public string Status { get; set; } = "";
     public string ItemSummary { get; set; } = "";
@@ -181,9 +178,9 @@ public sealed class KitchenTicketDto
 
 public sealed class BillDto
 {
-    public Guid BillId { get; set; }
+    public int BillId { get; set; }
     public string InvoiceNumber { get; set; } = "";
-    public Guid? OrderId { get; set; }
+    public int? OrderId { get; set; }
     public string CustomerName { get; set; } = "";
     public string OrderType { get; set; } = "";
     public decimal Subtotal { get; set; }
@@ -199,17 +196,17 @@ public sealed class BillDto
 
 public sealed class TableDto
 {
-    public Guid TableId { get; set; }
+    public int TableId { get; set; }
     public string Name { get; set; } = "";
     public int Seats { get; set; }
     public string Status { get; set; } = "";
-    public Guid FloorId { get; set; }
+    public int FloorId { get; set; }
     public string FloorName { get; set; } = "";
 }
 
 public sealed class TableOrderResult
 {
-    public Guid OrderId { get; set; }
+    public int OrderId { get; set; }
     public string OrderNumber { get; set; } = "";
     public decimal Total { get; set; }
     public string Status { get; set; } = "";
@@ -217,7 +214,7 @@ public sealed class TableOrderResult
 
 public sealed class GeneratedInvoiceDto
 {
-    public Guid BillId { get; set; }
+    public int BillId { get; set; }
     public string InvoiceNumber { get; set; } = "";
     public string Status { get; set; } = "";
     public decimal Total { get; set; }
@@ -225,7 +222,7 @@ public sealed class GeneratedInvoiceDto
 
 public sealed class CheckoutResult
 {
-    public Guid OrderId { get; set; }
+    public int OrderId { get; set; }
     public string OrderNumber { get; set; } = "";
     public string InvoiceNumber { get; set; } = "";
     public decimal Subtotal { get; set; }
