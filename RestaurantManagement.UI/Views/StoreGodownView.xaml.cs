@@ -1,20 +1,22 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using RestaurantManagement.UI.Models;
+using RestaurantManagement.UI.Services;
 
 namespace RestaurantManagement.UI.Views;
 
 public partial class StoreGodownView : ContentView
 {
-    private StoreInventoryItem? _editingItem;
-    public ObservableCollection<StoreInventoryItem> Items { get; } = [];
-    public ObservableCollection<StoreStockMovement> RecentMovements { get; } = [];
+    private InventoryItemDto? _editingItem;
+    private readonly InventoryApiService _inventory = new();
+    public ObservableCollection<InventoryItemDto> Items { get; } = [];
+    public ObservableCollection<StockMovementDto> RecentMovements { get; } = [];
 
     public StoreGodownView()
     {
         InitializeComponent();
         SizeChanged += (_, _) => ConfigureResponsiveLayout();
         BindingContext = this;
-        SeedSampleInventory();
         RefreshSummary();
     }
 
@@ -38,28 +40,41 @@ public partial class StoreGodownView : ContentView
         ItemPopupCard.MaximumHeightRequest = Math.Max(260, Height - 24);
     }
 
-    public Task LoadAsync()
+    public async Task LoadAsync()
     {
-        // Static UI phase: intentionally do not call InventoryApiService.
-        RefreshSummary();
-        StatusLabel.Text = $"Sample inventory loaded • {Items.Count} items • local demo mode.";
-        return Task.CompletedTask;
+        await LoadInventoryAsync();
     }
 
-    private void SeedSampleInventory()
+    private async Task LoadInventoryAsync()
     {
+        StatusLabel.Text = "Loading inventory from API...";
         Items.Clear();
-        Items.Add(new("Basmati Rice", "Grains", "kg", 42, 20, 78, true));
-        Items.Add(new("Cooking Oil", "Oil & Ghee", "litre", 8, 10, 145, true));
-        Items.Add(new("Paneer", "Dairy", "kg", 12, 5, 320, true));
-        Items.Add(new("Wheat Flour", "Grains", "kg", 28, 15, 42, true));
-        Items.Add(new("Tomato", "Vegetables", "kg", 6, 10, 32, true));
-        Items.Add(new("Mineral Water", "Beverages", "pcs", 96, 24, 12, true));
-        Items.Add(new("Dishwash Liquid", "Cleaning", "litre", 4, 3, 95, true));
         RecentMovements.Clear();
-        RecentMovements.Add(new("IN", "Basmati Rice", 25, DateTime.Now.AddMinutes(-18), "Opening stock", "Demo entry"));
-        RecentMovements.Add(new("OUT", "Cooking Oil", 4, DateTime.Now.AddMinutes(-42), "Kitchen issue", "Demo entry"));
-        RecentMovements.Add(new("IN", "Paneer", 5, DateTime.Now.AddHours(-2), "Supplier delivery", "Demo entry"));
+        try
+        {
+            var items = await _inventory.GetItemsAsync(SearchEntry.Text);
+            foreach (var item in items.Where(x => x.IsActive))
+                Items.Add(item);
+
+            var movements = await _inventory.GetMovementsAsync();
+            foreach (var movement in movements.OrderByDescending(x => x.CreatedAt).Take(30))
+                RecentMovements.Add(movement);
+
+            ItemsList.ItemsSource = Items;
+            RefreshSummary();
+            StatusLabel.Text = Items.Count == 0
+                ? "No inventory data found."
+                : $"{Items.Count} inventory item(s) loaded from the database.";
+        }
+        catch (Exception ex)
+        {
+            Items.Clear();
+            RecentMovements.Clear();
+            ItemsList.ItemsSource = Items;
+            RefreshSummary();
+            StatusLabel.Text = "No inventory data available.";
+            await ShowAlertAsync("Inventory unavailable", ex.Message);
+        }
     }
 
     private void RefreshSummary()
@@ -70,23 +85,14 @@ public partial class StoreGodownView : ContentView
             .ToString("C0", CultureInfo.GetCultureInfo("en-IN"));
     }
 
-    private void RefreshClicked(object sender, EventArgs e)
-    {
-        if (!string.IsNullOrWhiteSpace(SearchEntry.Text))
-            ApplySearch();
-        RefreshSummary();
-        StatusLabel.Text = $"Demo inventory refreshed • {Items.Count(x => x.IsActive)} active items • no API/database connection.";
-    }
+    private async void RefreshClicked(object sender, EventArgs e) => await LoadInventoryAsync();
 
-    private void SearchCompleted(object sender, EventArgs e) => ApplySearch();
-
-    private void ApplySearch()
+    private void SearchCompleted(object sender, EventArgs e)
     {
         var term = SearchEntry.Text?.Trim() ?? "";
         ItemsList.ItemsSource = string.IsNullOrWhiteSpace(term)
             ? Items.Where(x => x.IsActive).ToList()
-            : Items.Where(x => x.IsActive && (x.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                x.Category.Contains(term, StringComparison.OrdinalIgnoreCase))).ToList();
+            : Items.Where(x => x.IsActive && x.Name.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
     }
 
     private void AddItemClicked(object sender, EventArgs e)
@@ -106,12 +112,12 @@ public partial class StoreGodownView : ContentView
 
     private void EditItemClicked(object sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: StoreInventoryItem item }) return;
+        if (sender is not Button { BindingContext: InventoryItemDto item }) return;
         _editingItem = item;
         PopupTitle.Text = "Edit Inventory Item";
         SaveItemButton.Text = "Update Item";
         ItemNameEntry.Text = item.Name;
-        CategoryEntry.Text = item.Category;
+        CategoryEntry.Text = "";
         UnitEntry.Text = item.Unit;
         OpeningStockEntry.Text = item.CurrentStock.ToString(CultureInfo.InvariantCulture);
         OpeningStockEntry.IsEnabled = false;
@@ -123,40 +129,33 @@ public partial class StoreGodownView : ContentView
     private async void SaveItemPopup(object sender, EventArgs e)
     {
         var name = ItemNameEntry.Text?.Trim() ?? "";
-        var category = CategoryEntry.Text?.Trim() ?? "";
         var unit = UnitEntry.Text?.Trim() ?? "";
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(category) || string.IsNullOrWhiteSpace(unit) ||
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(unit) ||
             !decimal.TryParse(OpeningStockEntry.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var stock) ||
             !decimal.TryParse(ReorderEntry.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var reorder) ||
             !decimal.TryParse(CostEntry.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var cost) ||
             stock < 0 || reorder < 0 || cost < 0)
         {
-            await ShowAlertAsync("Check item details", "Enter name, category, unit and valid non-negative stock, reorder and cost values.");
+            await ShowAlertAsync("Check item details", "Enter name, unit and valid non-negative stock, reorder and cost values.");
             return;
         }
 
-        if (Items.Any(x => x.IsActive && !ReferenceEquals(x, _editingItem) && x.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        try
         {
-            await ShowAlertAsync("Duplicate item", "An active inventory item with this name already exists.");
-            return;
-        }
+            if (_editingItem is null)
+                await _inventory.CreateItemAsync(name, unit, stock, reorder, cost);
+            else
+                await _inventory.UpdateItemAsync(_editingItem, name, unit, reorder, cost);
 
-        if (_editingItem is null)
-        {
-            var item = new StoreInventoryItem(name, category, unit, stock, reorder, cost, true);
-            Items.Insert(0, item);
-            if (stock > 0) AddMovement("IN", item, stock, "Opening stock", "New demo item");
+            ItemPopup.IsVisible = false;
+            _editingItem = null;
+            await LoadInventoryAsync();
+            StatusLabel.Text = "Inventory item saved to the database.";
         }
-        else
+        catch (Exception ex)
         {
-            _editingItem.UpdateDetails(name, category, unit, reorder, cost);
+            await ShowAlertAsync("Unable to save inventory item", ex.Message);
         }
-
-        ItemPopup.IsVisible = false;
-        _editingItem = null;
-        ApplySearch();
-        RefreshSummary();
-        StatusLabel.Text = "Item saved locally • demo mode only.";
     }
 
     private void CancelItemPopup(object sender, EventArgs e)
@@ -170,54 +169,62 @@ public partial class StoreGodownView : ContentView
 
     private async Task RecordMovementAsync(object sender, string type)
     {
-        if (sender is not Button { BindingContext: StoreInventoryItem item }) return;
+        if (sender is not Button { BindingContext: InventoryItemDto item }) return;
         var raw = await PromptAsync(type == "IN" ? "Stock IN" : "Stock OUT", $"Quantity ({item.Unit})", "1");
         if (!decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out var quantity) || quantity <= 0)
         {
             if (raw is not null) await ShowAlertAsync("Invalid quantity", "Enter a quantity greater than zero.");
             return;
         }
-        if (type == "OUT" && quantity > item.CurrentStock)
-        {
-            await ShowAlertAsync("Insufficient stock", $"Only {item.CurrentStock:0.###} {item.Unit} is available.");
-            return;
-        }
         var reference = await PromptAsync("Stock movement", "Reference (optional)");
-        item.ChangeStock(type == "IN" ? quantity : -quantity);
-        AddMovement(type, item, quantity, reference ?? "", "Manual demo movement");
-        RefreshSummary();
-        StatusLabel.Text = $"{type} {quantity:0.###} {item.Unit} recorded locally for {item.Name}.";
-    }
-
-    private void AddMovement(string type, StoreInventoryItem item, decimal quantity, string reference, string notes)
-    {
-        RecentMovements.Insert(0, new StoreStockMovement(type, item.Name, quantity, DateTime.Now, reference, notes));
-        while (RecentMovements.Count > 30) RecentMovements.RemoveAt(RecentMovements.Count - 1);
+        try
+        {
+            await _inventory.RecordMovementAsync(item.ItemId, type, quantity, reference, "Recorded from Store/Godown");
+            await LoadInventoryAsync();
+            StatusLabel.Text = $"Stock {type} saved to the database.";
+        }
+        catch (Exception ex)
+        {
+            await ShowAlertAsync("Unable to record stock movement", ex.Message);
+        }
     }
 
     private async void ArchiveItemClicked(object sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: StoreInventoryItem item }) return;
+        if (sender is not Button { BindingContext: InventoryItemDto item }) return;
         if (!await ConfirmAsync("Archive item", $"Archive {item.Name}? It will be hidden from the active inventory list.")) return;
-        item.IsActive = false;
-        ApplySearch();
-        RefreshSummary();
-        StatusLabel.Text = $"{item.Name} archived locally • demo mode.";
+        try
+        {
+            await _inventory.ArchiveItemAsync(item.ItemId);
+            await LoadInventoryAsync();
+        }
+        catch (Exception ex)
+        {
+            await ShowAlertAsync("Unable to archive item", ex.Message);
+        }
     }
 
     private async void MovementHistoryClicked(object sender, EventArgs e) => await ShowMovementHistoryAsync(null);
     private async void ItemHistoryClicked(object sender, EventArgs e)
     {
-        if (sender is Button { BindingContext: StoreInventoryItem item })
+        if (sender is Button { BindingContext: InventoryItemDto item })
             await ShowMovementHistoryAsync(item);
     }
 
-    private Task ShowMovementHistoryAsync(StoreInventoryItem? item)
+    private async Task ShowMovementHistoryAsync(InventoryItemDto? item)
     {
-        var rows = RecentMovements.Where(x => item is null || x.ItemName == item.Name).Take(20).ToList();
-        var message = rows.Count == 0 ? "No stock movements found." :
-            string.Join("\n\n", rows.Select(x => $"{x.CreatedAt:dd MMM, hh:mm tt}  {x.MovementType} {x.Quantity:0.###}  {x.ItemName}\n{x.Reference} {x.Notes}".Trim()));
-        return ShowAlertAsync(item is null ? "Recent stock movements" : $"History: {item.Name}", message);
+        try
+        {
+            var rows = await _inventory.GetMovementsAsync(item?.ItemId);
+            var message = rows.Count == 0 ? "No stock movements found." :
+                string.Join("\n\n", rows.OrderByDescending(x => x.CreatedAt).Take(20)
+                    .Select(x => $"{x.CreatedAt:dd MMM, hh:mm tt}  {x.MovementType} {x.Quantity:0.###}  {x.ItemName}\n{x.Reference} {x.Notes}".Trim()));
+            await ShowAlertAsync(item is null ? "Recent stock movements" : $"History: {item.Name}", message);
+        }
+        catch (Exception ex)
+        {
+            await ShowAlertAsync("Movement history unavailable", ex.Message);
+        }
     }
 
     private Task<string?> PromptAsync(string title, string message, string initial = "") =>
@@ -228,38 +235,3 @@ public partial class StoreGodownView : ContentView
         HostPage is { } page ? page.DisplayAlert(title, message, "OK") : Task.CompletedTask;
     private Page? HostPage => Application.Current?.Windows.FirstOrDefault()?.Page;
 }
-
-public sealed class StoreInventoryItem : BindableObject
-{
-    private decimal _currentStock;
-    private bool _isActive;
-    private string _name;
-    private string _category;
-    private string _unit;
-    private decimal _reorderLevel;
-    private decimal _costPrice;
-
-    public StoreInventoryItem(string name, string category, string unit, decimal stock, decimal reorder, decimal cost, bool active)
-    {
-        _name = name; _category = category; _unit = unit; _currentStock = stock; _reorderLevel = reorder; _costPrice = cost; _isActive = active;
-    }
-    public string Name { get => _name; private set { _name = value; OnPropertyChanged(); OnPropertyChanged(nameof(CostText)); } }
-    public string Category { get => _category; private set { _category = value; OnPropertyChanged(); } }
-    public string Unit { get => _unit; private set { _unit = value; OnPropertyChanged(); OnPropertyChanged(nameof(StockText)); OnPropertyChanged(nameof(ReorderText)); } }
-    public decimal CurrentStock { get => _currentStock; private set { _currentStock = value; OnPropertyChanged(); OnPropertyChanged(nameof(StockText)); OnPropertyChanged(nameof(StockStatus)); OnPropertyChanged(nameof(StockStatusColor)); } }
-    public decimal ReorderLevel { get => _reorderLevel; private set { _reorderLevel = value; OnPropertyChanged(); OnPropertyChanged(nameof(ReorderText)); OnPropertyChanged(nameof(StockStatus)); OnPropertyChanged(nameof(StockStatusColor)); } }
-    public decimal CostPrice { get => _costPrice; private set { _costPrice = value; OnPropertyChanged(); OnPropertyChanged(nameof(CostText)); } }
-    public bool IsActive { get => _isActive; set { _isActive = value; OnPropertyChanged(); } }
-    public string StockText => $"{CurrentStock:0.###} {Unit}";
-    public string ReorderText => $"{ReorderLevel:0.###} {Unit}";
-    public string CostText => $"Cost: ₹{CostPrice:N2} / {Unit}";
-    public string StockStatus => CurrentStock <= ReorderLevel ? "Low Stock" : "In Stock";
-    public string StockStatusColor => CurrentStock <= ReorderLevel ? "#B45309" : "#15803D";
-    public void ChangeStock(decimal amount) => CurrentStock += amount;
-    public void UpdateDetails(string name, string category, string unit, decimal reorder, decimal cost)
-    {
-        Name = name; Category = category; Unit = unit; ReorderLevel = reorder; CostPrice = cost;
-    }
-}
-
-public sealed record StoreStockMovement(string MovementType, string ItemName, decimal Quantity, DateTime CreatedAt, string Reference, string Notes);
