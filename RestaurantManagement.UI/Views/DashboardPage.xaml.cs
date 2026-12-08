@@ -2030,6 +2030,11 @@ public partial class DashboardPage : ContentPage
         }
     }
 
+    private async void RefreshBillsClicked(object sender, EventArgs e)
+    {
+        if (BindingContext is DashboardViewModel vm) await LoadBillsAsync(vm);
+    }
+
     private async Task LoadBillsAsync(DashboardViewModel vm)
     {
         vm.Bills.Clear();
