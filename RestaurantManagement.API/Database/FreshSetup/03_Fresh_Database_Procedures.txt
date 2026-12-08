@@ -1064,3 +1064,103 @@ WHERE name IN
 )
 ORDER BY name;
 GO
+
+/* ============================================================================
+   18. BUSINESS REPORTS
+   Uses existing Orders, Bills, Payments, Reservations and Users tables.
+   These procedures are additive; no existing procedure is duplicated.
+============================================================================ */
+CREATE OR ALTER PROCEDURE dbo.usp_Reports_Summary
+    @RestaurantId INT,
+    @FromUtc DATETIME2(0),
+    @ToUtcExclusive DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT
+        COALESCE(SUM(B.AmountPaid),0) AS PaidRevenue,
+        COALESCE(SUM(B.BalanceAmount),0) AS OutstandingAmount,
+        COALESCE(SUM(B.DiscountAmount),0) AS Discounts,
+        COALESCE(SUM(B.TaxAmount),0) AS TaxAmount,
+        COUNT(B.BillId) AS TotalBills,
+        SUM(CASE WHEN B.AmountPaid >= B.TotalAmount AND B.TotalAmount > 0 THEN 1 ELSE 0 END) AS PaidBills,
+        SUM(CASE WHEN B.BalanceAmount > 0 THEN 1 ELSE 0 END) AS UnpaidBills,
+        (SELECT COUNT(1) FROM dbo.Orders O
+         WHERE O.RestaurantId=@RestaurantId AND O.IsDeleted=0
+           AND O.CreatedDate>=@FromUtc AND O.CreatedDate<@ToUtcExclusive) AS TotalOrders,
+        (SELECT COUNT(1) FROM dbo.Orders O
+         WHERE O.RestaurantId=@RestaurantId AND O.IsDeleted=0
+           AND O.OrderStatus=N'Completed'
+           AND O.CreatedDate>=@FromUtc AND O.CreatedDate<@ToUtcExclusive) AS CompletedOrders,
+        (SELECT COUNT(1) FROM dbo.Orders O
+         WHERE O.RestaurantId=@RestaurantId AND O.IsDeleted=0
+           AND O.OrderStatus NOT IN(N'Completed',N'Cancelled')
+           AND O.CreatedDate>=@FromUtc AND O.CreatedDate<@ToUtcExclusive) AS OpenOrders,
+        (SELECT COUNT(1) FROM dbo.Orders O
+         WHERE O.RestaurantId=@RestaurantId AND O.IsDeleted=0
+           AND O.OrderStatus=N'Cancelled'
+           AND O.CreatedDate>=@FromUtc AND O.CreatedDate<@ToUtcExclusive) AS CancelledOrders,
+        (SELECT COUNT(1) FROM dbo.Reservations R
+         WHERE R.RestaurantId=@RestaurantId AND R.IsDeleted=0
+           AND R.ReservationDate>=CONVERT(DATE,@FromUtc)
+           AND R.ReservationDate<CONVERT(DATE,@ToUtcExclusive)) AS Reservations
+    FROM dbo.Bills B
+    WHERE B.RestaurantId=@RestaurantId AND B.IsDeleted=0
+      AND B.CreatedDate>=@FromUtc AND B.CreatedDate<@ToUtcExclusive;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Reports_PaymentBreakdown
+    @RestaurantId INT,
+    @FromUtc DATETIME2(0),
+    @ToUtcExclusive DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT PaymentMethod, COUNT(1) AS PaymentCount, SUM(Amount) AS TotalAmount
+    FROM dbo.Payments
+    WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+      AND PaymentStatus=N'Completed'
+      AND PaidDate>=@FromUtc AND PaidDate<@ToUtcExclusive
+    GROUP BY PaymentMethod
+    ORDER BY SUM(Amount) DESC, PaymentMethod;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Reports_OrderStatuses
+    @RestaurantId INT,
+    @FromUtc DATETIME2(0),
+    @ToUtcExclusive DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT OrderStatus AS Status, COUNT(1) AS OrderCount,
+           COALESCE(SUM(TotalAmount),0) AS OrderValue
+    FROM dbo.Orders
+    WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+      AND CreatedDate>=@FromUtc AND CreatedDate<@ToUtcExclusive
+    GROUP BY OrderStatus
+    ORDER BY COUNT(1) DESC, OrderStatus;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Reports_StaffPerformance
+    @RestaurantId INT,
+    @FromUtc DATETIME2(0),
+    @ToUtcExclusive DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT U.UserId, U.FullName AS StaffName,
+           COUNT(O.OrderId) AS OrderCount,
+           SUM(CASE WHEN O.OrderStatus=N'Completed' THEN 1 ELSE 0 END) AS CompletedOrders,
+           COALESCE(SUM(CASE WHEN O.OrderStatus=N'Completed' THEN O.TotalAmount ELSE 0 END),0) AS CompletedSales
+    FROM dbo.Orders O
+    INNER JOIN dbo.Users U ON U.UserId=O.CreatedBy
+    WHERE O.RestaurantId=@RestaurantId AND O.IsDeleted=0
+      AND U.IsDeleted=0
+      AND O.CreatedDate>=@FromUtc AND O.CreatedDate<@ToUtcExclusive
+    GROUP BY U.UserId,U.FullName
+    ORDER BY SUM(CASE WHEN O.OrderStatus=N'Completed' THEN O.TotalAmount ELSE 0 END) DESC,U.FullName;
+END;
+GO
