@@ -151,20 +151,12 @@ public sealed class DashboardViewModel : BaseViewModel
         DecreaseTableOrderQuantityCommand = new Command<CartLine>(line => ChangeTableOrderQuantity(line, -1));
         RemoveTableOrderItemCommand = new Command<CartLine>(RemoveTableOrderItem);
         SelfServiceCart.CollectionChanged += (_, _) => OnPropertyChanged(nameof(CartTotalText));
-        KitchenTickets = new ObservableCollection<KotTicket>
-        {
-            new("KOT-1042", "Dine In • T04", "Paneer Tikka × 1, Butter Naan × 2", "New", DateTime.Now.AddMinutes(-3)),
-            new("KOT-1041", "Takeaway", "Chicken Biryani × 1, Raita × 1", "New", DateTime.Now.AddMinutes(-6)),
-            new("KOT-1040", "Dine In • T02", "Veg Biryani × 2, Dal Tadka × 1", "Preparing", DateTime.Now.AddMinutes(-12)),
-            new("KOT-1039", "Dine In • T08", "Masala Dosa × 2, Cold Coffee × 2", "Preparing", DateTime.Now.AddMinutes(-17)),
-            new("KOT-1038", "Takeaway", "Gulab Jamun × 2", "Ready", DateTime.Now.AddMinutes(-21)),
-            new("KOT-1037", "Dine In • T01", "Chicken 65 × 1", "Served", DateTime.Now.AddMinutes(-32))
-        };
+        KitchenTickets = new ObservableCollection<KotTicket>();
         AddToCartCommand = new Command<string>(AddToCart);
         RemoveCartLineCommand = new Command<CartLine>(line => { if (line != null) SelfServiceCart.Remove(line); });
         PlaceSelfServiceOrderCommand = new Command(PlaceSelfServiceOrder);
-        AdvanceKotCommand = new Command<KotTicket>(AdvanceKotLocally);
-        RefreshKitchenCommand = new Command(RefreshKitchenLocally);
+        AdvanceKotCommand = new Command<KotTicket>(async ticket => await AdvanceKotAsync(ticket));
+        RefreshKitchenCommand = new Command(async () => await RefreshKitchenAsync());
         NotifyOrderCounts();
         InitializeSampleDashboardData();
     }
@@ -199,7 +191,7 @@ public sealed class DashboardViewModel : BaseViewModel
     public string RevenueAxis75 { get => _revenueAxis75; private set => SetProperty(ref _revenueAxis75, value); }
     public string RevenueAxis50 { get => _revenueAxis50; private set => SetProperty(ref _revenueAxis50, value); }
     public string RevenueAxis25 { get => _revenueAxis25; private set => SetProperty(ref _revenueAxis25, value); }
-    private string _kitchenDataStatus = "Sample kitchen tickets • local demo mode. No API/database connection.";
+    private string _kitchenDataStatus = "Kitchen tickets will load from the restaurant API.";
     public string KitchenDataStatus { get => _kitchenDataStatus; private set => SetProperty(ref _kitchenDataStatus, value); }
 
     private void InitializeSampleDashboardData()
@@ -293,23 +285,62 @@ public sealed class DashboardViewModel : BaseViewModel
         }
     }
 
-    private void RefreshKitchenLocally()
+    public async Task RefreshKitchenAsync()
     {
-        // Static UI phase: refresh age labels and counts without calling the API.
-        foreach (var ticket in KitchenTickets.ToList())
+        try
         {
-            ticket.RefreshAge();
+            var result = await new OrdersPosApiService().GetKitchenTicketsAsync();
+            KitchenTickets.Clear();
+
+            foreach (var row in result?.Items ?? [])
+            {
+                var orderType = string.IsNullOrWhiteSpace(row.OrderType) ? "Order" : row.OrderType;
+                if (!string.IsNullOrWhiteSpace(row.Location) &&
+                    !row.Location.Equals(orderType, StringComparison.OrdinalIgnoreCase))
+                    orderType = $"{orderType} • {row.Location}";
+
+                var ticketNumber = string.IsNullOrWhiteSpace(row.OrderNumber)
+                    ? $"KOT-{row.TicketId.ToString("N")[..8].ToUpperInvariant()}"
+                    : row.OrderNumber;
+
+                KitchenTickets.Add(new KotTicket(
+                    row.TicketId, ticketNumber, orderType, row.Items, row.Status, row.CreatedAt));
+            }
+
+            foreach (var ticket in KitchenTickets)
+                ticket.RefreshAge();
+
+            KitchenDataStatus = $"Live kitchen board • {KitchenTickets.Count} ticket(s) synced from the database.";
+            NotifyKitchenCounts();
         }
-        KitchenDataStatus = $"Demo kitchen board refreshed • {KitchenTickets.Count} sample tickets • no API/database connection.";
-        NotifyKitchenCounts();
+        catch (Exception ex)
+        {
+            KitchenDataStatus = $"Kitchen tickets could not be loaded: {ex.Message}";
+        }
     }
 
-    private void AdvanceKotLocally(KotTicket? ticket)
+    private async Task AdvanceKotAsync(KotTicket? ticket)
     {
         if (ticket is null || !ticket.CanAdvance) return;
-        ticket.Advance();
-        KitchenDataStatus = $"Demo ticket {ticket.TicketNumber} moved to {ticket.Status}. This change is local only.";
-        NotifyKitchenCounts();
+
+        var nextStatus = ticket.Status switch
+        {
+            "New" => "Preparing",
+            "Preparing" => "Ready",
+            "Ready" => "Served",
+            _ => null
+        };
+        if (nextStatus is null) return;
+
+        try
+        {
+            await new OrdersPosApiService().UpdateKitchenTicketStatusAsync(ticket.TicketId, nextStatus);
+            await RefreshKitchenAsync();
+        }
+        catch (Exception ex)
+        {
+            KitchenDataStatus = $"Ticket {ticket.TicketNumber} was not updated: {ex.Message}";
+        }
     }
 
     private void NotifyKitchenCounts()
