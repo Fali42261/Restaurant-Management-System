@@ -189,6 +189,7 @@
                                     </DataTemplate>
                                 </BindableLayout.ItemTemplate>
                             </FlexLayout>
+                            <Label Text="No table data found." IsVisible="{Binding IsTableListEmpty}" FontSize="13" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" Padding="12" />
                             
                             <Border x:Name="TableOrderPanel" Grid.Column="1" IsVisible="{Binding IsTableOrderPanelVisible}" WidthRequest="380" Margin="10,0,0,10"
                                     BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34465B}"
@@ -277,7 +278,7 @@
                             <Label Grid.Column="1" Text="{Binding FilteredPosProducts.Count, StringFormat='{0} items'}" FontSize="11" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" VerticalOptions="Center"/>
                         </Grid>
                         <Entry Placeholder="Search menu items..." Text="{Binding PosSearchText}" ClearButtonVisibility="WhileEditing"/>
-                        <CollectionView ItemsSource="{Binding FilteredPosProducts}" SelectionMode="None">
+                        <CollectionView ItemsSource="{Binding FilteredPosProducts}" SelectionMode="None" EmptyView="No menu data found.">
                             <CollectionView.ItemsLayout><GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="9" VerticalItemSpacing="9"/></CollectionView.ItemsLayout>
                             <CollectionView.ItemTemplate>
                                 <DataTemplate>
@@ -351,7 +352,7 @@
                                 </Picker>
                                 <Entry x:Name="PosCashReceivedEntry" Placeholder="Cash received (₹)" Keyboard="Numeric" TextChanged="PosTotalsChanged"/>
                                 <Button Text="Complete Payment &amp; Create Invoice" Clicked="PosCheckoutClicked" BackgroundColor="#2563EB" TextColor="White" FontAttributes="Bold" HeightRequest="48"/>
-                                <Label Text="Demo mode only: checkout creates a sample invoice in the current screen session. No real payment is collected and no API/database record is created." FontSize="10" TextColor="{AppThemeBinding Light=#8A5A12, Dark=#F5C46B}"/>
+                                <Label Text="Orders and invoices are saved through the restaurant API. Online payment gateway integration is not enabled." FontSize="10" TextColor="{AppThemeBinding Light=#8A5A12, Dark=#F5C46B}"/>
                             </VerticalStackLayout>
                         </Border>
                     </VerticalStackLayout>
@@ -384,7 +385,7 @@
                                         <Label Text="Explore Menu" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" VerticalOptions="Center" />
                                         <Picker x:Name="SelfServiceCategoryPicker" Grid.Column="1" Title="All categories" ItemsSource="{Binding MenuCategories}" SelectedItem="{Binding SelectedSelfServiceCategory}" FontSize="12" WidthRequest="160" />
                                     </Grid>
-                                    <CollectionView ItemsSource="{Binding FilteredSelfServiceProducts}" SelectionMode="None">
+                                    <CollectionView ItemsSource="{Binding FilteredSelfServiceProducts}" SelectionMode="None" EmptyView="No menu data found.">
                                         <CollectionView.ItemsLayout><GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="9" VerticalItemSpacing="9" /></CollectionView.ItemsLayout>
                                         <CollectionView.ItemTemplate>
                                             <DataTemplate>
@@ -462,7 +463,7 @@
                             <Border Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#EAF2FC, Dark=#202F43}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10"><VerticalStackLayout><Label Text="PREPARING" FontSize="10" TextColor="#2563A6"/><Label Text="{Binding PreparingKotCount}" FontSize="22" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#2563A6, Dark=#8AB8F0}"/></VerticalStackLayout></Border>
                             <Border Grid.Column="2" BackgroundColor="{AppThemeBinding Light=#E8F5EC, Dark=#20382A}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10"><VerticalStackLayout><Label Text="READY" FontSize="10" TextColor="#17804A"/><Label Text="{Binding ReadyKotCount}" FontSize="22" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#17804A, Dark=#8AD5A7}"/></VerticalStackLayout></Border>
                         </Grid>
-                        <CollectionView ItemsSource="{Binding KitchenTickets}" SelectionMode="None">
+                        <CollectionView ItemsSource="{Binding KitchenTickets}" SelectionMode="None" EmptyView="No kitchen tickets found." >
                             <CollectionView.ItemTemplate>
                                 <DataTemplate>
                                     <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="14" Margin="0,0,0,10">
@@ -562,11 +563,8 @@
                                 <Label Text="Sale/Billing" FontSize="25" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />
                                 <Label Text="Review invoices, track payment status and record sales." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
                             </VerticalStackLayout>
-                            <Button Grid.Column="1" Text="＋ Create Bill" Clicked="OpenBillPopup" BackgroundColor="#2563EB" TextColor="White" FontAttributes="Bold" FontSize="12" Padding="12,8" VerticalOptions="Center"/>
+
                         </Grid>
-                        <Border BackgroundColor="{AppThemeBinding Light=#EEF4FF, Dark=#1A2B4A}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10">
-                            <Label Text="Demo mode • Sample invoices and payment status changes stay local in this app session. No real payment or API/database save." FontSize="11" TextColor="{AppThemeBinding Light=#1E40AF, Dark=#B9C5BF}"/>
-                        </Border>
                         <Border BackgroundColor="{AppThemeBinding Light=#EAF0FF, Dark=#1A2B4A}" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="14">
                             <Grid ColumnDefinitions="*,Auto">
                                 <VerticalStackLayout Spacing="3">
@@ -583,7 +581,7 @@
                         <CollectionView ItemsSource="{Binding Bills}" SelectionMode="None" HeightRequest="470">
                             <CollectionView.EmptyView>
                                 <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Padding="20" StrokeThickness="0">
-                                    <Label Text="No invoices yet. Select Create Bill to add a demo invoice." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" HorizontalTextAlignment="Center"/>
+                                    <Label Text="No invoice data found." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" HorizontalTextAlignment="Center"/>
                                 </Border>
                             </CollectionView.EmptyView>
                             <CollectionView.ItemTemplate>
@@ -604,7 +602,7 @@
                                             </Grid>
                                             <Grid ColumnDefinitions="*,Auto">
                                                 <Button Text="View Invoice" Clicked="ViewInvoiceClicked" FontSize="11" Padding="10,6" BackgroundColor="#EAF0FF" TextColor="#2563EB"/>
-                                                <Button Grid.Column="1" Text="Mark Paid" Clicked="MarkBillPaidClicked" IsEnabled="{Binding CanMarkPaid}" FontSize="11" Padding="10,6" BackgroundColor="#E8F5EC" TextColor="#17804A"/>
+
                                             </Grid>
                                         </VerticalStackLayout>
                                     </Border>
@@ -1055,6 +1053,7 @@
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
                         </FlexLayout>
+                        <Label Text="No floor data found." IsVisible="{Binding IsFloorListEmpty}" FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" Padding="8,4" />
                         <Grid ColumnDefinitions="*,Auto">
                             <Label Text="Table Configuration" FontSize="17" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" VerticalTextAlignment="Center" />
                             <Button Grid.Column="1" Text="+ Add Table" Clicked="AddTableClicked" BackgroundColor="#2563EB" TextColor="White" FontSize="12" Padding="12,6" />
@@ -1077,7 +1076,7 @@
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
                         </FlexLayout>
-                        <Label Text="Demo configuration only. Floor and table changes stay local until API/database integration." FontSize="11" TextColor="{AppThemeBinding Light=#87938B, Dark=#A9B9D5}" />
+                        <Label Text="No table data found." IsVisible="{Binding IsTableListEmpty}" FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" Padding="8,4" />
                     </VerticalStackLayout>
 
                     <Grid x:Name="StoreGodownHost" IsVisible="False">
@@ -1088,7 +1087,7 @@
                         <VerticalStackLayout Spacing="10">
                             <Label Text="{Binding SectionTitle}" FontSize="22" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
                             <Label Text="{Binding SectionDescription}" FontSize="15" TextColor="#64748B" />
-                            <Label Text="This section is ready for its UI module. Sample navigation is active; API and database integration will follow in the next phase." FontSize="16" TextColor="#64748B" />
+                            <Label Text="No data available for this section." FontSize="16" TextColor="#64748B" />
                         </VerticalStackLayout>
                     </Border>
 
@@ -1109,7 +1108,7 @@
                             <Border Grid.Column="2" BackgroundColor="#E1F3E6" StrokeThickness="0" Padding="12" StrokeShape="RoundRectangle 10"><VerticalStackLayout><Label Text="COMPLETED" FontSize="11" TextColor="#2563EB"/><Label Text="{Binding CompletedOrderCount}" FontSize="22" FontAttributes="Bold" TextColor="#2563EB"/></VerticalStackLayout></Border>
                         </Grid>
                         <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never"><VerticalStackLayout BindableLayout.ItemsSource="{Binding Orders}" Spacing="8">
-                            <BindableLayout.EmptyView><Label Text="No orders yet. Select Add Order to create one." TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" Padding="12"/></BindableLayout.EmptyView>
+                            <BindableLayout.EmptyView><Label Text="No orders found." TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" Padding="12"/></BindableLayout.EmptyView>
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate>
                                     <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 11" Padding="12">
@@ -1369,28 +1368,6 @@
                             <Button Grid.Column="2" Text="Save Item" Clicked="SaveMenuItemPopup" BackgroundColor="#2563EB" TextColor="White" WidthRequest="115"/>
                         </Grid>
                     </VerticalStackLayout>
-                </Grid>
-            </VerticalStackLayout></ScrollView>
-        </Border>
-    </Grid>
-    <Grid x:Name="BillPopup" IsVisible="False" BackgroundColor="#77000000" ZIndex="125" Grid.ColumnSpan="2">
-        <Border x:Name="BillPopupCard" BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34466B}" StrokeThickness="1" StrokeShape="RoundRectangle 18" Padding="20" WidthRequest="420" MaximumWidthRequest="520" MaximumHeightRequest="620" HorizontalOptions="Center" VerticalOptions="Center">
-            <ScrollView VerticalScrollBarVisibility="Default"><VerticalStackLayout Spacing="12">
-                <Grid ColumnDefinitions="*,Auto">
-                    <VerticalStackLayout Spacing="3">
-                        <Label Text="Create Demo Bill" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}"/>
-                        <Label Text="Enter customer and invoice amount" FontSize="12" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}"/>
-                    </VerticalStackLayout>
-                    <Button Grid.Column="1" Text="✕" Clicked="CancelBillPopup" BackgroundColor="{AppThemeBinding Light=#EEF2FF, Dark=#172554}" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#DCE6FF}" WidthRequest="34" HeightRequest="34" Padding="0"/>
-                </Grid>
-                <BoxView HeightRequest="1" BackgroundColor="{AppThemeBinding Light=#E2E8F0, Dark=#263A5E}"/>
-                <Entry x:Name="BillCustomerEntry" Placeholder="Customer name"/>
-                <Entry x:Name="BillTableEntry" Placeholder="Table / order type (e.g. T01, Takeaway)"/>
-                <Entry x:Name="BillAmountEntry" Placeholder="Bill amount (₹)" Keyboard="Numeric"/>
-                <Label Text="New demo bills are created with Unpaid status. Mark Paid only records a sample status change." FontSize="11" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}"/>
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                    <Button Text="Cancel" Clicked="CancelBillPopup" BackgroundColor="#E8EEFF" TextColor="#1E40AF"/>
-                    <Button Grid.Column="1" Text="Create Bill" Clicked="SaveBillPopup" BackgroundColor="#2563EB" TextColor="White"/>
                 </Grid>
             </VerticalStackLayout></ScrollView>
         </Border>
