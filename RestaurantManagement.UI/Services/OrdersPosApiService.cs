@@ -24,6 +24,30 @@ public sealed class OrdersPosApiService
         PropertyNameCaseInsensitive = true
     };
 
+    public Task<PagedResult<ReservationDto>?> GetReservationsAsync(DateTime? date = null, string? status = null, CancellationToken ct = default)
+    {
+        var query = "api/v1/reservations?pageNumber=1&pageSize=100";
+        if (date.HasValue) query += "&date=" + Uri.EscapeDataString(date.Value.ToString("yyyy-MM-dd"));
+        if (!string.IsNullOrWhiteSpace(status) && !string.Equals(status, "All statuses", StringComparison.OrdinalIgnoreCase))
+            query += "&status=" + Uri.EscapeDataString(status);
+        return SendAsync<PagedResult<ReservationDto>>(HttpMethod.Get, query, null, ct);
+    }
+
+    public Task<object?> CreateReservationAsync(ReservationRequest request, CancellationToken ct = default) =>
+        SendAsync<object>(HttpMethod.Post, "api/v1/reservations", request, ct);
+
+    public Task<object?> UpdateReservationAsync(int reservationId, ReservationRequest request, CancellationToken ct = default)
+    {
+        if (reservationId <= 0) throw new ArgumentException("A valid reservation is required.", nameof(reservationId));
+        return SendAsync<object>(HttpMethod.Put, $"api/v1/reservations/{reservationId}", request, ct);
+    }
+
+    public Task UpdateReservationStatusAsync(int reservationId, string status, CancellationToken ct = default) =>
+        SendAsync<object>(HttpMethod.Put, $"api/v1/reservations/{reservationId}/status", new { Status = status }, ct);
+
+    public Task DeleteReservationAsync(int reservationId, CancellationToken ct = default) =>
+        SendAsync<object>(HttpMethod.Delete, $"api/v1/reservations/{reservationId}", null, ct);
+
     public Task<PagedResult<ProductDto>?> GetProductsAsync(CancellationToken ct = default) =>
         SendAsync<PagedResult<ProductDto>>(HttpMethod.Get, AppConfig.Routes.Products, null, ct);
 
@@ -237,3 +261,28 @@ public sealed class CheckoutResult
     public string Status { get; set; } = "";
 }
 
+
+public sealed class ReservationRequest
+{
+    public string GuestName { get; set; } = "";
+    public string MobileNumber { get; set; } = "";
+    public DateTime ReservationDate { get; set; }
+    public TimeSpan ReservationTime { get; set; }
+    public int GuestCount { get; set; }
+    public int? TableId { get; set; }
+    public string? Notes { get; set; }
+}
+
+public sealed class ReservationDto
+{
+    public int ReservationId { get; set; }
+    public string GuestName { get; set; } = "";
+    public string MobileNumber { get; set; } = "";
+    public DateTime ReservationDate { get; set; }
+    public TimeSpan ReservationTime { get; set; }
+    public int GuestCount { get; set; }
+    public int? TableId { get; set; }
+    public string? TableName { get; set; }
+    public string Status { get; set; } = "Pending";
+    public string? Notes { get; set; }
+}
