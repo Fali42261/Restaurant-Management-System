@@ -142,7 +142,6 @@ public partial class DashboardPage : ContentPage
 
         ConfigureMenuItemPopupLayout(width);
         SetPopupBounds("MenuItemPopupCard", width, height, 900);
-        SetPopupBounds("BillPopupCard", width, height, 520);
         SetPopupBounds("ReservationPopupCard", width, height, 520);
         SetPopupBounds("ManagementPopupCard", width, height, 360);
         SetPopupBounds("NotificationPopup", width, height, 320);
@@ -418,7 +417,7 @@ public partial class DashboardPage : ContentPage
         foreach (var popupName in new[]
         {
             "UserMenu", "NotificationPopup", "MenuItemPopup",
-            "BillPopup", "ManagementPopup", "ReservationPopup"
+            "ManagementPopup", "ReservationPopup"
         })
         {
             if (FindByName(popupName) is VisualElement popup)
@@ -1519,6 +1518,7 @@ public partial class DashboardPage : ContentPage
     // Reservation list, popup saves and status transitions are persisted through the restaurant-scoped API.
     private async Task LoadReservationsAsync(DashboardViewModel vm, bool showErrors = true)
     {
+        vm.ReplaceReservations([]);
         try
         {
             var service = new OrdersPosApiService();
@@ -1988,6 +1988,8 @@ public partial class DashboardPage : ContentPage
 
     private async Task LoadTableDashboardDataAsync(DashboardViewModel vm, bool showErrors = true)
     {
+        vm.Floors.Clear();
+        vm.Tables.Clear();
         try
         {
             var service = new OrdersPosApiService();
@@ -2018,6 +2020,8 @@ public partial class DashboardPage : ContentPage
         }
         catch (Exception ex)
         {
+            vm.Floors.Clear();
+            vm.Tables.Clear();
             if (showErrors)
                 await DisplayAlert("Table dashboard unavailable", ex.Message, "OK");
         }
@@ -2144,47 +2148,6 @@ public partial class DashboardPage : ContentPage
         {
             await DisplayAlert("POS checkout failed", ex.Message, "OK");
         }
-    }
-
-    private void OpenBillPopup(object sender, EventArgs e)
-    {
-        BillCustomerEntry.Text = "Walk-in Guest";
-        BillTableEntry.Text = "Takeaway";
-        BillAmountEntry.Text = "";
-        BillPopup.IsVisible = true;
-    }
-
-    private async void SaveBillPopup(object sender, EventArgs e)
-    {
-        if (BindingContext is not DashboardViewModel vm) return;
-        var customer = BillCustomerEntry.Text?.Trim() ?? "";
-        var table = BillTableEntry.Text?.Trim() ?? "";
-        if (string.IsNullOrWhiteSpace(customer) || string.IsNullOrWhiteSpace(table) ||
-            !decimal.TryParse(BillAmountEntry.Text, out var amount) || amount <= 0)
-        {
-            await DisplayAlert("Check bill details", "Enter customer, table/order type and an amount greater than zero.", "OK");
-            return;
-        }
-
-        vm.AddBill(customer, table, amount);
-        BillPopup.IsVisible = false;
-        await DisplayAlert("Demo bill created", "The invoice was added locally with Unpaid status. It has not been saved to the database.", "OK");
-    }
-
-    private void CancelBillPopup(object sender, EventArgs e)
-    {
-        BillPopup.IsVisible = false;
-    }
-
-    private async void MarkBillPaidClicked(object sender, EventArgs e)
-    {
-        if (sender is not Button { BindingContext: BillRecord bill } || BindingContext is not DashboardViewModel vm) return;
-        if (bill.Status.Equals("Paid", StringComparison.OrdinalIgnoreCase)) return;
-        if (!await DisplayAlert("Demo payment", $"Mark {bill.InvoiceNumber} as Paid? No real payment will be processed.", "Confirm", "Cancel"))
-            return;
-
-        vm.MarkBillPaid(bill);
-        await DisplayAlert("Demo status updated", $"{bill.InvoiceNumber} is now marked Paid locally only.", "OK");
     }
 
     private async void ViewInvoiceClicked(object sender, EventArgs e)
