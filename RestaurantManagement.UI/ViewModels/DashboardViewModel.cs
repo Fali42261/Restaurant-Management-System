@@ -62,7 +62,7 @@ public sealed class DashboardViewModel : BaseViewModel
         TableActionCommand = new Command<string>(_ => { });
         AddReservationCommand = new Command(() => { });
         ConfirmReservationCommand = new Command<ReservationRecord>(r => { if (r != null) UpdateReservationStatus(r, "Confirmed"); });
-        CancelReservationCommand = new Command<ReservationRecord>(r => { if (r != null) UpdateReservationStatus(r, "Canceled"); });
+        CancelReservationCommand = new Command<ReservationRecord>(r => { if (r != null) UpdateReservationStatus(r, "Cancelled"); });
         ViewBillCommand = new Command<BillRecord>(b => { if (b != null) SelectedBill = b; });
         MarkBillPaidCommand = new Command<BillRecord>(b => { if (b != null) MarkBillPaid(b); });
         SupportCommand = new Command(() => Navigate("Help Support"));
@@ -580,7 +580,7 @@ public sealed class DashboardViewModel : BaseViewModel
     public ReservationRecord? SelectedReservation { get; private set; }
     public BillRecord? SelectedBill { get => _selectedBill; private set => SetProperty(ref _selectedBill, value); }
     private BillRecord? _selectedBill;
-    public int TodayReservationCount => Reservations.Count(r => r.ReservationDate.Date == DateTime.Today && r.Status != "Canceled");
+    public int TodayReservationCount => Reservations.Count(r => r.ReservationDate.Date == DateTime.Today && r.Status != "Canceled" && r.Status != "Cancelled");
     public int PendingReservationCount => Reservations.Count(r => r.Status == "Pending");
     public int ConfirmedReservationCount => Reservations.Count(r => r.Status == "Confirmed");
     public decimal TotalSales => Bills.Where(b => b.Status == "Paid").Sum(b => b.Amount);
@@ -604,7 +604,7 @@ public sealed class DashboardViewModel : BaseViewModel
     public int ReportOrderCount => Orders.Count(o => InReportRange(o.CreatedAt));
     public int ReportCompletedOrders => Orders.Count(o => InReportRange(o.CreatedAt) && o.Status == "Completed");
     public int ReportOpenOrders => Orders.Count(o => InReportRange(o.CreatedAt) && o.Status != "Completed" && o.Status != "Cancelled");
-    public int ReportReservations => Reservations.Count(r => InReportRange(r.ReservationDate) && r.Status != "Canceled");
+    public int ReportReservations => Reservations.Count(r => InReportRange(r.ReservationDate) && r.Status != "Canceled" && r.Status != "Cancelled");
     public int ReportDineInOrders => Orders.Count(o => InReportRange(o.CreatedAt) && o.TableName.StartsWith("Table", StringComparison.OrdinalIgnoreCase));
     public int ReportTakeawayOrders => Orders.Count(o => InReportRange(o.CreatedAt) && o.TableName.Contains("Takeaway", StringComparison.OrdinalIgnoreCase));
     public int ReportSelfServiceOrders => Orders.Count(o => InReportRange(o.CreatedAt) && o.TableName.Contains("Self Service", StringComparison.OrdinalIgnoreCase));
@@ -1241,7 +1241,7 @@ public sealed class ReservationRecord : BaseViewModel
     public int Guests { get => _guests; private set { if (SetProperty(ref _guests, value)) OnPropertyChanged(nameof(GuestCountText)); } }
     public string GuestCountText => $"{Guests} guests";
     public string Status { get => _status; private set { if (SetProperty(ref _status, value)) OnPropertyChanged(nameof(StatusColor)); } }
-    public string StatusColor => Status switch { "Confirmed" => "#17804A", "Pending" => "#B7791F", _ => "#B94B45" };
+    public string StatusColor => Status switch { "Confirmed" or "Seated" or "Completed" => "#17804A", "Pending" => "#B7791F", "NoShow" => "#A56A12", _ => "#B94B45" };
 
     public void UpdateDetails(string guestName, string phone, DateTime date, TimeSpan time, string table, int guests, string? notes = null)
     {
