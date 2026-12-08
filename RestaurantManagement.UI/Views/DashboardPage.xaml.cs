@@ -31,9 +31,13 @@ public partial class DashboardPage : ContentPage
         var vm = new DashboardViewModel();
         BindingContext = vm;
         AttachViewModel(vm);
+        ReservationStatusFilterPicker.ItemsSource = new[] { "All statuses", "Pending", "Confirmed", "Seated", "Completed", "Cancelled", "NoShow" };
+        ReservationStatusFilterPicker.SelectedIndex = 0;
+        ReservationFilterDatePicker.Date = DateTime.Today;
         Loaded += (_, _) =>
         {
             UpdateNavigationSelection(vm.SelectedSection);
+            _ = LoadReservationsAsync(vm, showErrors: false);
             ConfigureRestaurantHeader();
             ConfigureResponsiveLayout(Width, Height);
             vm.RefreshTableTimers();
@@ -52,6 +56,7 @@ public partial class DashboardPage : ContentPage
             {
                 current.RefreshTableTimers();
                 await LoadTableDashboardDataAsync(current, showErrors: false);
+                await LoadReservationsAsync(current, showErrors: false);
             }
         };
         Unloaded += (_, _) => _tableTimer.Stop();
@@ -1405,30 +1410,104 @@ public partial class DashboardPage : ContentPage
         ManagementPopup.IsVisible = false;
     }
 
-    private void OpenReservationPopup(object sender, EventArgs e)
+    private async Task LoadReservationsAsync(DashboardViewModel vm, bool showErrors = true)
     {
+        try
+        {
+            var service = new OrdersPosApiService();
+            var selectedStatus = ReservationStatusFilterPicker.SelectedItem?.ToString();
+            DateTime? selectedDate = ReservationFilterDatePicker.Date;
+            var result = await service.GetReservationsAsync(selectedDate, selectedStatus);
+            var rows = result?.Items ?? [];
+            var records = rows.Select(item => new ReservationRecord(
+                $"RES-{item.ReservationId}",
+                item.GuestName,
+                item.MobileNumber,
+                item.ReservationDate,
+                item.ReservationTime,
+                item.TableName ?? (item.TableId.HasValue ? $"Table {item.TableId.Value}" : "Unassigned"),
+                item.GuestCount,
+                item.Status,
+                item.ReservationId,
+                item.TableId,
+                item.Notes)).ToList();
+            vm.ReplaceReservations(records);
+        }
+        catch (Exception ex)
+        {
+            if (showErrors) await DisplayAlert("Unable to load reservations", ex.Message, "OK");
+        }
+    }
+
+    private async void RefreshReservationsClicked(object sender, EventArgs e)
+    {
+        if (BindingContext is DashboardViewModel vm)
+            await LoadReservationsAsync(vm);
+    }
+
+    private async void ReservationFilterChanged(object sender, EventArgs e)
+    {
+        if (BindingContext is DashboardViewModel vm)
+            await LoadReservationsAsync(vm, showErrors: false);
+    }
+
+    private async Task EnsureReservationTablesAsync()
+    {
+        if (_tables.Count > 0) return;
+        var service = new OrdersPosApiService();
+        var tables = await service.GetTablesAsync();
+        _tables.Clear();
+        if (tables is not null) _tables.AddRange(tables);
+    }
+
+    private async void OpenReservationPopup(object sender, EventArgs e)
+    {
+        try
+        {
+            await EnsureReservationTablesAsync();
+            ReservationTablePicker.ItemsSource = _tables;
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Unable to load tables", ex.Message, "OK");
+            return;
+        }
+
         _editingReservation = null;
         ReservationPopupTitle.Text = "Add Reservation";
         ReservationSaveButton.Text = "Save Booking";
         ReservationGuestEntry.Text = "";
         ReservationPhoneEntry.Text = "";
-        ReservationTableEntry.Text = "";
+        ReservationTablePicker.SelectedItem = null;
         ReservationGuestsEntry.Text = "";
+        ReservationNotesEntry.Text = "";
         ReservationDatePicker.Date = DateTime.Today;
         ReservationTimePicker.Time = new TimeSpan(19, 0, 0);
         ReservationPopup.IsVisible = true;
     }
 
-    private void EditReservationClicked(object sender, EventArgs e)
+    private async void EditReservationClicked(object sender, EventArgs e)
     {
         if (sender is not Button button || button.BindingContext is not ReservationRecord reservation) return;
+        try
+        {
+            await EnsureReservationTablesAsync();
+            ReservationTablePicker.ItemsSource = _tables;
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Unable to load tables", ex.Message, "OK");
+            return;
+        }
+
         _editingReservation = reservation;
         ReservationPopupTitle.Text = "Edit Reservation";
         ReservationSaveButton.Text = "Update Booking";
         ReservationGuestEntry.Text = reservation.GuestName;
         ReservationPhoneEntry.Text = reservation.Phone;
-        ReservationTableEntry.Text = reservation.Table;
+        ReservationTablePicker.SelectedItem = _tables.FirstOrDefault(t => t.TableId == reservation.TableId);
         ReservationGuestsEntry.Text = reservation.Guests.ToString();
+        ReservationNotesEntry.Text = reservation.Notes;
         ReservationDatePicker.Date = reservation.ReservationDate;
         ReservationTimePicker.Time = reservation.ReservationTime;
         ReservationPopup.IsVisible = true;
@@ -1439,27 +1518,125 @@ public partial class DashboardPage : ContentPage
         if (BindingContext is not DashboardViewModel vm) return;
         var guest = ReservationGuestEntry.Text?.Trim() ?? "";
         var phone = ReservationPhoneEntry.Text?.Trim() ?? "";
-        var table = ReservationTableEntry.Text?.Trim() ?? "";
-        if (string.IsNullOrWhiteSpace(guest) || string.IsNullOrWhiteSpace(phone) ||
-            string.IsNullOrWhiteSpace(table) || !int.TryParse(ReservationGuestsEntry.Text, out var guests) || guests < 1)
+        var selectedTable = ReservationTablePicker.SelectedItem as TableDto;
+        if (string.IsNullOrWhiteSpace(guest) || guest.Length > 150 ||
+            !ValidReservationMobile(phone) ||
+            !int.TryParse(ReservationGuestsEntry.Text, out var guests) || guests < 1 || guests > 100 ||
+            ReservationDatePicker.Date.Date < DateTime.Today ||
+            ReservationDatePicker.Date.Date > DateTime.Today.AddYears(1))
         {
-            await DisplayAlert("Check booking details", "Enter guest name, mobile number, table and a valid guest count.", "OK");
+            await DisplayAlert("Check booking details",
+                "Enter a guest name, valid mobile number, guest count and a booking date from today up to one year ahead.",
+                "OK");
             return;
         }
 
-        if (_editingReservation is null)
+        var request = new ReservationRequest
         {
-            vm.AddReservation(guest, phone, ReservationDatePicker.Date ?? DateTime.Today, ReservationTimePicker.Time ?? new TimeSpan(19, 0, 0), table, guests);
-            await DisplayAlert("Reservation added", "The booking has been added locally with Pending status.", "OK");
-        }
-        else
-        {
-            vm.EditReservation(_editingReservation, guest, phone, ReservationDatePicker.Date ?? DateTime.Today, ReservationTimePicker.Time ?? new TimeSpan(19, 0, 0), table, guests);
-            await DisplayAlert("Reservation updated", "The booking has been updated locally.", "OK");
-        }
+            GuestName = guest,
+            MobileNumber = phone,
+            ReservationDate = ReservationDatePicker.Date.Date,
+            ReservationTime = ReservationTimePicker.Time,
+            GuestCount = guests,
+            TableId = selectedTable?.TableId,
+            Notes = string.IsNullOrWhiteSpace(ReservationNotesEntry.Text) ? null : ReservationNotesEntry.Text.Trim()
+        };
 
-        ReservationPopup.IsVisible = false;
-        _editingReservation = null;
+        ReservationSaveButton.IsEnabled = false;
+        try
+        {
+            var service = new OrdersPosApiService();
+            if (_editingReservation is null)
+            {
+                await service.CreateReservationAsync(request);
+            }
+            else
+            {
+                await service.UpdateReservationAsync(_editingReservation.ApiId, request);
+            }
+
+            ReservationPopup.IsVisible = false;
+            _editingReservation = null;
+            await LoadReservationsAsync(vm);
+            await DisplayAlert("Reservation saved", "Booking details have been saved to the restaurant database.", "OK");
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Reservation not saved", ex.Message, "OK");
+        }
+        finally
+        {
+            ReservationSaveButton.IsEnabled = true;
+        }
+    }
+
+    private static bool ValidReservationMobile(string value)
+    {
+        var normalized = value.StartsWith("+", StringComparison.Ordinal) ? value[1..] : value;
+        return normalized.Length is >= 10 and <= 15 && normalized.All(char.IsDigit);
+    }
+
+    private async Task ChangeReservationStatusAsync(ReservationRecord reservation, string status)
+    {
+        if (reservation.ApiId <= 0) return;
+        try
+        {
+            var service = new OrdersPosApiService();
+            await service.UpdateReservationStatusAsync(reservation.ApiId, status);
+            if (BindingContext is DashboardViewModel vm)
+            {
+                vm.ApplyReservationStatus(reservation, status);
+                await LoadReservationsAsync(vm, showErrors: false);
+            }
+        }
+        catch (Exception ex) { await DisplayAlert("Unable to update reservation", ex.Message, "OK"); }
+    }
+
+    private async void ConfirmReservationClicked(object sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: ReservationRecord reservation })
+            await ChangeReservationStatusAsync(reservation, "Confirmed");
+    }
+
+    private async void SeatReservationClicked(object sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: ReservationRecord reservation })
+            await ChangeReservationStatusAsync(reservation, "Seated");
+    }
+
+    private async void CompleteReservationClicked(object sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: ReservationRecord reservation })
+            await ChangeReservationStatusAsync(reservation, "Completed");
+    }
+
+    private async void CancelReservationClicked(object sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: ReservationRecord reservation })
+            await ChangeReservationStatusAsync(reservation, "Cancelled");
+    }
+
+    private async void NoShowReservationClicked(object sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: ReservationRecord reservation })
+            await ChangeReservationStatusAsync(reservation, "NoShow");
+    }
+
+    private async void DeleteReservationClicked(object sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: ReservationRecord reservation } ||
+            reservation.ApiId <= 0) return;
+        var confirm = await DisplayAlert("Delete reservation",
+            $"Delete the reservation for {reservation.GuestName}?", "Delete", "Keep");
+        if (!confirm) return;
+        try
+        {
+            var service = new OrdersPosApiService();
+            await service.DeleteReservationAsync(reservation.ApiId);
+            if (BindingContext is DashboardViewModel vm)
+                await LoadReservationsAsync(vm, showErrors: false);
+        }
+        catch (Exception ex) { await DisplayAlert("Unable to delete reservation", ex.Message, "OK"); }
     }
 
     private void CancelReservationPopup(object sender, EventArgs e)
