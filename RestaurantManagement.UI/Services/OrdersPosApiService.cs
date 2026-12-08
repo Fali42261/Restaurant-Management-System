@@ -226,6 +226,9 @@ public sealed class TableDto
     public string Status { get; set; } = "";
     public int FloorId { get; set; }
     public string FloorName { get; set; } = "";
+    public string DisplayName => string.IsNullOrWhiteSpace(FloorName)
+        ? $"{Name} ({Seats} seats)"
+        : $"{FloorName} • {Name} ({Seats} seats)";
 }
 
 public sealed class TableOrderResult
