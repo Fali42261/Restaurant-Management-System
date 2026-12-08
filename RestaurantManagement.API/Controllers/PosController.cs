@@ -87,8 +87,8 @@ COMMIT TRANSACTION;",
         var rows=await Db.QueryAsync(@"SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 DECLARE @OrderId INT,@BillId INT,@TicketId INT,@OrderNumber NVARCHAR(40),@InvoiceNumber NVARCHAR(50);
-SET @OrderNumber='ORD-'+CONVERT(VARCHAR(20),NEXT VALUE FOR dbo.OrderNumberSequence);
-SET @InvoiceNumber='INV-'+CONVERT(VARCHAR(20),NEXT VALUE FOR dbo.InvoiceNumberSequence);
+SET @OrderNumber='ORD-'+UPPER(REPLACE(CONVERT(VARCHAR(36),NEWID()),'-',''));
+SET @InvoiceNumber='INV-'+UPPER(REPLACE(CONVERT(VARCHAR(36),NEWID()),'-',''));
 INSERT dbo.Orders(RestaurantId,OrderNumber,OrderType,RestaurantTableId,CustomerName,Subtotal,DiscountAmount,TaxAmount,TotalAmount,OrderStatus,PaymentStatus,CreatedBy,CreatedDate,IsDeleted)
 VALUES(@RestaurantId,@OrderNumber,@OrderType,@TableId,@CustomerName,@Subtotal,@Discount,@Tax,@Total,'Placed',
 CASE WHEN @PaymentMethod='Unpaid' THEN 'Pending' ELSE 'Paid' END,@UserId,SYSUTCDATETIME(),0);
@@ -112,7 +112,7 @@ COMMIT TRANSACTION;
 SELECT @OrderId AS OrderId,@OrderNumber AS OrderNumber,@BillId AS BillId,@InvoiceNumber AS InvoiceNumber,
  @TicketId AS TicketId,@Subtotal AS Subtotal,@Discount AS Discount,@Tax AS Tax,@Total AS Total,
  CASE WHEN @PaymentMethod='Unpaid' THEN 'Unpaid' ELSE 'Paid' END AS PaymentStatus,'New' AS KotStatus;",
-            P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),P("@OrderNumber",""),P("@InvoiceNumber",""),
+            P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),
             P("@OrderType",type),P("@TableId",request.TableId),P("@CustomerName",request.CustomerName?.Trim()),
             P("@Subtotal",subtotal),P("@Discount",request.Discount),P("@Tax",request.Tax),P("@Total",total),
             P("@PaymentMethod",payment),P("@ItemsJson",json));
