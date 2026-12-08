@@ -200,8 +200,8 @@ jobs:
 
           CHECKOUT=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/pos/checkout \
             -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' \
-            -d "$(jq -n --arg product "$PRODUCT_ID" '{customerName:"CI POS Guest",orderType:"Takeaway",tableId:null,discount:0,tax:0,paymentMethod:"Cash",cashReceived:5,items:[{productId:$product,quantity:2,notes:"no onion"}]}')")
-          echo "$CHECKOUT" | jq -e '.success == true and (.data.status // .data.Status) == "Unpaid"' >/dev/null
+            -d "$(jq -n --arg product "$PRODUCT_ID" '{customerName:"CI POS Guest",orderType:"Takeaway",tableId:null,discount:0,tax:0,paymentMethod:"Cash",cashReceived:20,items:[{productId:$product,quantity:2,notes:"no onion"}]}')")
+          echo "$CHECKOUT" | jq -e '.success == true and (.data.paymentStatus // .data.PaymentStatus) == "Paid"' >/dev/null
           ORDER_ID=$(echo "$CHECKOUT" | jq -r '.data.orderId // .data.OrderId')
           INVOICE=$(echo "$CHECKOUT" | jq -r '.data.invoiceNumber // .data.InvoiceNumber')
           test -n "$ORDER_ID" && test "$ORDER_ID" != "null"
@@ -215,7 +215,7 @@ jobs:
             -H "Authorization: Bearer $SCOPED_TOKEN")
           BILL_ID=$(echo "$BILLS" | jq -r --arg invoice "$INVOICE" '.data.items[] | select((.invoiceNumber // .InvoiceNumber) == $invoice) | (.billId // .BillId)')
           test -n "$BILL_ID" && test "$BILL_ID" != "null"
-          echo "$BILLS" | jq -e --arg invoice "$INVOICE" 'any(.data.items[]; (.invoiceNumber // .InvoiceNumber) == $invoice and (.status // .Status) == "Unpaid")' >/dev/null
+          echo "$BILLS" | jq -e --arg invoice "$INVOICE" 'any(.data.items[]; (.invoiceNumber // .InvoiceNumber) == $invoice and (.status // .Status) == "Paid")' >/dev/null
 
           curl -fsS -X PUT "http://127.0.0.1:5080/api/v1/pos/bills/$BILL_ID/pay" \
             -H "Authorization: Bearer $SCOPED_TOKEN" | jq -e '.success == true' >/dev/null
