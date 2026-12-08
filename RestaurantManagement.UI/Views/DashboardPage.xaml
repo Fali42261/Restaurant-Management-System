@@ -345,8 +345,8 @@
                                     <Label Grid.Column="1" x:Name="PosGrandTotalLabel" Text="₹0.00" FontSize="22" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}"/>
                                 </Grid>
                                 <Label Text="Checkout Details" FontSize="16" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
-                                <Entry x:Name="PosCustomerEntry" Placeholder="Customer name" Text="Walk-in Guest"/>
-                                <Entry x:Name="PosTableEntry" Placeholder="Table / order type" Text="Takeaway"/>
+                                <Entry x:Name="PosCustomerEntry" Placeholder="Customer name" Text=""/>
+                                <Entry x:Name="PosTableEntry" Placeholder="Table / order type" Text=""/>
                                 <Picker x:Name="PosPaymentPicker" Title="Payment method" SelectedIndex="0">
                                     <Picker.Items><x:String>Cash</x:String><x:String>UPI</x:String><x:String>Card</x:String><x:String>Other</x:String></Picker.Items>
                                 </Picker>
