@@ -324,13 +324,24 @@ END CATCH", P("@Id", id));
         return n==0?NotFound():Success(null,"Reservation cancelled.");
     }
 
-    [HttpGet("kots/{id:guid}")]
-    public async Task<IActionResult> Kot(Guid id)
+    [HttpGet("kots/{id:int}")]
+    public async Task<IActionResult> Kot(int id)
     {
-        var rows=await Db.QueryAsync("SELECT k.TicketId,k.OrderId,o.OrderNumber,o.OrderType,o.TableId,k.Status,k.CreatedAt,k.UpdatedAt FROM dbo.KitchenTickets k INNER JOIN dbo.Orders o ON o.OrderId=k.OrderId WHERE k.TicketId=@Id",P("@Id",id));
-        if(rows.Count==0) return NotFound();
-        var items=await Db.QueryAsync("SELECT oi.ProductId,p.Name AS ProductName,oi.Quantity,oi.Notes FROM dbo.OrderItems oi INNER JOIN dbo.Products p ON p.ProductId=oi.ProductId INNER JOIN dbo.KitchenTickets k ON k.OrderId=oi.OrderId WHERE k.TicketId=@Id ORDER BY p.Name",P("@Id",id));
-        return Success(new {ticket=rows[0],items});
+        var rows = await Db.QueryAsync(@"SELECT kt.KitchenTicketId AS TicketId, kt.OrderId, kt.TicketNumber,
+    o.OrderNumber, o.OrderType, o.RestaurantTableId AS TableId,
+    kt.TicketStatus AS Status, kt.CreatedDate AS CreatedAt, kt.UpdatedDate AS UpdatedAt
+FROM dbo.KitchenTickets AS kt
+INNER JOIN dbo.Orders AS o ON o.OrderId = kt.OrderId AND o.RestaurantId = kt.RestaurantId
+WHERE kt.KitchenTicketId = @Id AND kt.RestaurantId = TRY_CONVERT(INT, SESSION_CONTEXT(N'RestaurantId'))
+  AND kt.IsDeleted = 0 AND o.IsDeleted = 0", P("@Id", id));
+        if (rows.Count == 0) return NotFound();
+        var items = await Db.QueryAsync(@"SELECT oi.ProductId, oi.ProductName, oi.Quantity, oi.Notes
+FROM dbo.OrderItems AS oi
+INNER JOIN dbo.KitchenTickets AS kt ON kt.OrderId = oi.OrderId AND kt.RestaurantId = oi.RestaurantId
+WHERE kt.KitchenTicketId = @Id AND kt.RestaurantId = TRY_CONVERT(INT, SESSION_CONTEXT(N'RestaurantId'))
+  AND kt.IsDeleted = 0 AND oi.IsDeleted = 0
+ORDER BY oi.OrderItemId", P("@Id", id));
+        return Success(new { ticket = rows[0], items });
     }
 
     [HttpGet("kots")]
