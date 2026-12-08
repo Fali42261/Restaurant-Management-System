@@ -417,7 +417,17 @@ ORDER BY oi.OrderItemId", P("@Id", id));
         if (orderStatus is not null)
         {
             await Db.ExecuteAsync(@"UPDATE o
-SET o.OrderStatus=@Status,o.UpdatedBy=@UserId,o.UpdatedDate=SYSUTCDATETIME()
+SET o.OrderStatus=CASE
+    WHEN @Status=N'Served' AND EXISTS
+    (
+        SELECT 1 FROM dbo.Bills b
+        WHERE b.OrderId=o.OrderId AND b.RestaurantId=o.RestaurantId
+          AND b.IsDeleted=0 AND b.BillStatus=N'Paid'
+          AND b.AmountPaid>=b.TotalAmount
+    ) THEN N'Completed'
+    ELSE @Status
+END,
+o.UpdatedBy=@UserId,o.UpdatedDate=SYSUTCDATETIME()
 FROM dbo.Orders o
 INNER JOIN dbo.KitchenTickets kt ON kt.OrderId=o.OrderId AND kt.RestaurantId=o.RestaurantId
 WHERE kt.KitchenTicketId=@TicketId AND kt.RestaurantId=@RestaurantId AND kt.IsDeleted=0 AND o.IsDeleted=0",
@@ -426,7 +436,17 @@ WHERE kt.KitchenTicketId=@TicketId AND kt.RestaurantId=@RestaurantId AND kt.IsDe
         if (tableStatus is not null)
         {
             await Db.ExecuteAsync(@"UPDATE t
-SET t.TableStatus = @Status, t.UpdatedBy=@UserId, t.UpdatedDate = SYSUTCDATETIME()
+SET t.TableStatus = CASE
+    WHEN @Status=N'Served' AND EXISTS
+    (
+        SELECT 1 FROM dbo.Bills b
+        WHERE b.OrderId=o.OrderId AND b.RestaurantId=o.RestaurantId
+          AND b.IsDeleted=0 AND b.BillStatus=N'Paid'
+          AND b.AmountPaid>=b.TotalAmount
+    ) THEN N'Available'
+    ELSE @Status
+END,
+t.UpdatedBy=@UserId, t.UpdatedDate = SYSUTCDATETIME()
 FROM dbo.RestaurantTables AS t
 INNER JOIN dbo.Orders AS o ON o.RestaurantTableId = t.RestaurantTableId AND o.RestaurantId = t.RestaurantId AND o.IsDeleted = 0
 INNER JOIN dbo.KitchenTickets AS kt ON kt.OrderId = o.OrderId AND kt.RestaurantId = o.RestaurantId
