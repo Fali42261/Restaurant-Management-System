@@ -587,6 +587,8 @@ public sealed class DashboardViewModel : BaseViewModel
     public string TotalSalesText => $"₹{TotalSales:N0}";
     private decimal _reportRevenue;
     private decimal _reportOutstanding;
+    private decimal _reportTaxAmount;
+    private decimal _reportDiscounts;
     private int _reportPaidBills, _reportUnpaidBills, _reportOrderCount, _reportCompletedOrders, _reportOpenOrders, _reportCancelledOrders, _reportReservations;
     private string _reportLoadStatus = "Reports have not been loaded yet.";
     public string ReportPeriod { get => _reportPeriod; set { if (SetProperty(ref _reportPeriod, value)) NotifyReportSummary(); } }
@@ -598,6 +600,10 @@ public sealed class DashboardViewModel : BaseViewModel
     public decimal ReportRevenue => _reportRevenue;
     public string ReportRevenueText => $"₹{ReportRevenue:N0}";
     public decimal ReportOutstanding => _reportOutstanding;
+    public decimal ReportTaxAmount => _reportTaxAmount;
+    public string ReportTaxAmountText => $"₹{ReportTaxAmount:N0}";
+    public decimal ReportDiscounts => _reportDiscounts;
+    public string ReportDiscountsText => $"₹{ReportDiscounts:N0}";
     public string ReportOutstandingText => $"₹{ReportOutstanding:N0}";
     public int ReportPaidBills => _reportPaidBills;
     public int ReportUnpaidBills => _reportUnpaidBills;
@@ -629,6 +635,8 @@ public sealed class DashboardViewModel : BaseViewModel
     {
         _reportRevenue = summary?.PaidRevenue ?? 0;
         _reportOutstanding = summary?.OutstandingAmount ?? 0;
+        _reportTaxAmount = summary?.TaxAmount ?? 0;
+        _reportDiscounts = summary?.Discounts ?? 0;
         _reportPaidBills = summary?.PaidBills ?? 0;
         _reportUnpaidBills = summary?.UnpaidBills ?? 0;
         _reportOrderCount = summary?.TotalOrders ?? 0;
@@ -975,6 +983,8 @@ public sealed class DashboardViewModel : BaseViewModel
     {
         OnPropertyChanged(nameof(ReportRevenue)); OnPropertyChanged(nameof(ReportRevenueText));
         OnPropertyChanged(nameof(ReportOutstanding)); OnPropertyChanged(nameof(ReportOutstandingText));
+        OnPropertyChanged(nameof(ReportTaxAmount)); OnPropertyChanged(nameof(ReportTaxAmountText));
+        OnPropertyChanged(nameof(ReportDiscounts)); OnPropertyChanged(nameof(ReportDiscountsText));
         OnPropertyChanged(nameof(ReportPaidBills)); OnPropertyChanged(nameof(ReportUnpaidBills));
         OnPropertyChanged(nameof(ReportOrderCount)); OnPropertyChanged(nameof(ReportCompletedOrders));
         OnPropertyChanged(nameof(ReportOpenOrders)); OnPropertyChanged(nameof(ReportCancelledOrders));
