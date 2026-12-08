@@ -561,8 +561,9 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                             <VerticalStackLayout Spacing="3">
                                 <Label Text="Sale/Billing" FontSize="25" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />
-                                <Label Text="Review invoices, track payment status and record sales." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
+                                <Label Text="Review invoices and payment records loaded from the restaurant database." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
                             </VerticalStackLayout>
+                            <Button Grid.Column="1" Text="↻ Refresh" Clicked="RefreshBillsClicked" BackgroundColor="#E8EEFF" TextColor="#1E40AF" FontSize="12" Padding="12,8" VerticalOptions="Center" />
 
                         </Grid>
                         <Border BackgroundColor="{AppThemeBinding Light=#EAF0FF, Dark=#1A2B4A}" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="14">
