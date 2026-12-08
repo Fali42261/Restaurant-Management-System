@@ -1172,12 +1172,13 @@ public sealed class BillRecord : BaseViewModel
     private string _status;
     public BillRecord(string invoiceNumber, string customer, string table, decimal amount, string status, DateTime createdAt,
         string paymentMethod = "Unspecified", decimal subtotal = 0m, decimal discount = 0m, decimal tax = 0m,
-        decimal cashReceived = 0m, decimal change = 0m, string items = "")
+        decimal cashReceived = 0m, decimal change = 0m, string items = "", int apiId = 0)
     {
         InvoiceNumber = invoiceNumber; Customer = customer; Table = table; Amount = amount; _status = status; CreatedAt = createdAt;
         PaymentMethod = paymentMethod; Subtotal = subtotal == 0m ? amount : subtotal; Discount = discount; Tax = tax;
-        CashReceived = cashReceived; Change = change; Items = items;
+        CashReceived = cashReceived; Change = change; Items = items; ApiId = apiId;
     }
+    public int ApiId { get; }
     public string InvoiceNumber { get; }
     public string Customer { get; }
     public string Table { get; }
