@@ -296,7 +296,7 @@
                         <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="13">
                             <VerticalStackLayout Spacing="9">
                                 <Label Text="Current Bill" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
-                                <CollectionView ItemsSource="{Binding PosCart}" SelectionMode="None" HeightRequest="180">
+                                <CollectionView ItemsSource="{Binding PosCart}" SelectionMode="None" HeightRequest="180" EmptyView="No items in the bill." >
                                     <CollectionView.ItemTemplate>
                                         <DataTemplate>
                                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="7" Padding="3">
