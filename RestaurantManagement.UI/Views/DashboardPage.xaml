@@ -1025,7 +1025,7 @@
                     <Grid x:Name="StatsGrid" IsVisible="{Binding IsDashboardSection}" ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="9" RowSpacing="9">
                         <Border Grid.Column="0" Style="{StaticResource DashboardCardStyle}">
                             <VerticalStackLayout Spacing="7">
-                                <Label Text="TODAY'S REVENUE" FontSize="15" CharacterSpacing="0.8" TextColor="#64748B" />
+                                <Label Text="REVENUE • LAST 7 DAYS" FontSize="15" CharacterSpacing="0.8" TextColor="#64748B" />
                                 <Label Text="{Binding TodayRevenueText}" FontSize="27" TextColor="#172554" />
                                 <Label Text="Live sales today" FontSize="15" TextColor="#2563EB" />
                             </VerticalStackLayout>
