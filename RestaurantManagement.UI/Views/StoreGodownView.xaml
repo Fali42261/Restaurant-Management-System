@@ -133,8 +133,6 @@
                     <Label x:Name="PopupTitle" Text="Add Inventory Item" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
                     <Label Text="Item name" FontSize="12" TextColor="{AppThemeBinding Light=#475569, Dark=#CBD5E1}" />
                     <Entry x:Name="ItemNameEntry" Placeholder="e.g. Basmati Rice" />
-                    <Label Text="Category" FontSize="12" TextColor="{AppThemeBinding Light=#475569, Dark=#CBD5E1}" />
-                    <Entry x:Name="CategoryEntry" Placeholder="e.g. Grains" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
                         <VerticalStackLayout Spacing="4"><Label Text="Unit" FontSize="12" /><Entry x:Name="UnitEntry" Placeholder="kg / litre / pcs" /></VerticalStackLayout>
                         <VerticalStackLayout Grid.Column="1" Spacing="4"><Label Text="Opening Stock" FontSize="12" /><Entry x:Name="OpeningStockEntry" Keyboard="Numeric" Placeholder="0" /></VerticalStackLayout>
