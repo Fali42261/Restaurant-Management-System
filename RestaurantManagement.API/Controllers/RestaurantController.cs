@@ -437,20 +437,34 @@ WHERE kt.KitchenTicketId = @TicketId AND kt.IsDeleted = 0 AND t.IsDeleted = 0",
         return Success(null, "Kitchen ticket and linked table status updated.");
     }
 
-    [HttpGet("bills/{id:guid}")]
-    public async Task<IActionResult> Bill(Guid id)
+    [HttpGet("bills/{id:int}")]
+    public async Task<IActionResult> Bill(int id)
     {
-        var rows=await Db.QueryAsync("SELECT BillId,InvoiceNumber,OrderId,CustomerName,OrderType,Subtotal,Discount,Tax,Total,PaymentMethod,AmountPaid,Status,CreatedAt FROM dbo.Bills WHERE BillId=@Id",P("@Id",id));
+        var rows=await Db.QueryAsync(@"SELECT b.BillId,b.InvoiceNumber,b.OrderId,b.Subtotal,b.DiscountAmount AS Discount,b.TaxAmount AS Tax,
+b.TotalAmount AS Total,b.AmountPaid,b.BillStatus AS Status,b.CreatedDate AS CreatedAt,
+o.CustomerName,o.OrderType FROM dbo.Bills b LEFT JOIN dbo.Orders o ON o.OrderId=b.OrderId AND o.RestaurantId=b.RestaurantId
+WHERE b.BillId=@Id AND b.RestaurantId=@RestaurantId AND b.IsDeleted=0",P("@Id",id),P("@RestaurantId",CurrentRestaurantId));
         return rows.Count==0?NotFound():Success(rows[0]);
     }
 
-    [HttpGet("bills")] public async Task<IActionResult> Bills([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 25, [FromQuery] DateTime? from = null, [FromQuery] DateTime? to = null)
+    [HttpGet("bills")]
+    public async Task<IActionResult> Bills([FromQuery]int pageNumber=1,[FromQuery]int pageSize=100,[FromQuery]DateTime? from=null,[FromQuery]DateTime? to=null)
     {
-        var page = Math.Max(1, pageNumber); var size = Math.Clamp(pageSize, 1, 100);
-        var rows = await Db.QueryProcedureAsync("dbo.usp_Bills_ListPaged", P("@PageNumber", page), P("@PageSize", size + 1), P("@FromUtc", from?.Date), P("@ToUtc", to?.Date.AddDays(1)));
-        var hasMore = rows.Count > size; if (hasMore) rows.RemoveAt(size);
-        return Success(new { items = rows, pageNumber = page, pageSize = size, hasMore });
+        var page=Math.Max(1,pageNumber);var size=Math.Clamp(pageSize,1,100);
+        var rows=await Db.QueryAsync(@"SELECT b.BillId,b.InvoiceNumber,b.OrderId,b.Subtotal,b.DiscountAmount AS Discount,b.TaxAmount AS Tax,
+b.TotalAmount AS Total,b.AmountPaid,b.BillStatus AS Status,b.CreatedDate AS CreatedAt,
+o.CustomerName,o.OrderType,STRING_AGG(CONCAT(oi.ProductName,' × ',CONVERT(VARCHAR(20),oi.Quantity)),', ') AS ItemSummary
+FROM dbo.Bills b LEFT JOIN dbo.Orders o ON o.OrderId=b.OrderId AND o.RestaurantId=b.RestaurantId
+LEFT JOIN dbo.OrderItems oi ON oi.OrderId=o.OrderId AND oi.RestaurantId=o.RestaurantId AND oi.IsDeleted=0
+WHERE b.RestaurantId=@RestaurantId AND b.IsDeleted=0
+AND (@FromDate IS NULL OR b.CreatedDate>=@FromDate) AND (@ToDate IS NULL OR b.CreatedDate<@ToDate)
+GROUP BY b.BillId,b.InvoiceNumber,b.OrderId,b.Subtotal,b.DiscountAmount,b.TaxAmount,b.TotalAmount,b.AmountPaid,b.BillStatus,b.CreatedDate,o.CustomerName,o.OrderType
+ORDER BY b.CreatedDate DESC OFFSET @Offset ROWS FETCH NEXT @Take ROWS ONLY",
+            P("@RestaurantId",CurrentRestaurantId),P("@FromDate",from?.Date),P("@ToDate",to?.Date.AddDays(1)),P("@Offset",(page-1)*size),P("@Take",size+1));
+        var hasMore=rows.Count>size;if(hasMore)rows.RemoveAt(size);
+        return Success(new {items=rows,pageNumber=page,pageSize=size,hasMore});
     }
+
     [HttpPost("bills")]
     public async Task<IActionResult> AddBill(CreateBillRequest r)
     {
