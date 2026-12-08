@@ -335,6 +335,32 @@ public partial class DashboardPage : ContentPage
             await LoadReportsAsync(vm, showErrors: true);
     }
 
+    private async void ExportReportsPdfClicked(object sender, EventArgs e)
+    {
+        if (BindingContext is not DashboardViewModel vm) return;
+        try
+        {
+            await ReportExportService.SharePdfAsync(vm);
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("PDF export failed", ex.Message, "OK");
+        }
+    }
+
+    private async void ExportReportsExcelClicked(object sender, EventArgs e)
+    {
+        if (BindingContext is not DashboardViewModel vm) return;
+        try
+        {
+            await ReportExportService.ShareExcelAsync(vm);
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Excel export failed", ex.Message, "OK");
+        }
+    }
+
     private void AttachViewModel(DashboardViewModel vm)
     {
         // StoreGodownView owns its own BindingContext for its inventory lists,
