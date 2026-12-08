@@ -116,7 +116,6 @@ public partial class StoreGodownView : ContentView
         PopupTitle.Text = "Edit Inventory Item";
         SaveItemButton.Text = "Update Item";
         ItemNameEntry.Text = item.Name;
-        CategoryEntry.Text = "";
         UnitEntry.Text = item.Unit;
         OpeningStockEntry.Text = item.CurrentStock.ToString(CultureInfo.InvariantCulture);
         OpeningStockEntry.IsEnabled = false;
