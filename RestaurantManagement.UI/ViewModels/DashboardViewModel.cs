@@ -293,7 +293,6 @@ public sealed class DashboardViewModel : BaseViewModel
             AvailableTablesText = $"{summary.AvailableTables} available";
             TodayReservationsText = summary.TodayReservations.ToString();
             UpcomingGuestsText = $"{summary.UpcomingGuests} upcoming guests";
-            DashboardDataStatus = "Live dashboard KPIs loaded; analytics are syncing...";
         }
         catch
         {
