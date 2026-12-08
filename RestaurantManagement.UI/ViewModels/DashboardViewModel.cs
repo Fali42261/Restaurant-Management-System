@@ -72,8 +72,8 @@ public sealed class DashboardViewModel : BaseViewModel
         Tables = new ObservableCollection<TableRecord>();
         VisibleTables = new ObservableCollection<TableRecord>();
         FloorFilterOptions = new ObservableCollection<string> { "All Floors" };
-        Floors.CollectionChanged += (_, _) => { RefreshFloorFilterOptions(); OnPropertyChanged(nameof(TotalFloorCount)); };
-        Tables.CollectionChanged += (_, _) => { RefreshVisibleTables(); NotifyTableCounts(); OnPropertyChanged(nameof(TotalManagedTableCount)); OnPropertyChanged(nameof(TotalSeatCapacity)); };
+        Floors.CollectionChanged += (_, _) => { RefreshFloorFilterOptions(); OnPropertyChanged(nameof(TotalFloorCount)); OnPropertyChanged(nameof(IsFloorListEmpty)); };
+        Tables.CollectionChanged += (_, _) => { RefreshVisibleTables(); NotifyTableCounts(); OnPropertyChanged(nameof(TotalManagedTableCount)); OnPropertyChanged(nameof(TotalSeatCapacity)); OnPropertyChanged(nameof(IsTableListEmpty)); };
 
         Orders = new ObservableCollection<OrderRecord>();
         Orders.CollectionChanged += (_, _) => { NotifyOrderCounts(); NotifyReportSummary(); };
@@ -320,6 +320,8 @@ public sealed class DashboardViewModel : BaseViewModel
     public ObservableCollection<TableRecord> VisibleTables { get; }
     public ObservableCollection<FloorRecord> Floors { get; }
     public ObservableCollection<string> FloorFilterOptions { get; }
+    public bool IsTableListEmpty => Tables.Count == 0;
+    public bool IsFloorListEmpty => Floors.Count == 0;
 
     public string SelectedFloorFilter
     {
