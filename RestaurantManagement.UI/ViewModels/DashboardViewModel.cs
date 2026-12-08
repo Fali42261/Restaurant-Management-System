@@ -20,7 +20,7 @@ public sealed class DashboardViewModel : BaseViewModel
     private decimal _posTaxPercent = 5m;
     private decimal _posDiscountAmount;
     private decimal _posTaxAmount;
-    private string _posSearchText = "";
+    private string _posSearchText = "";\n    private string _selfServiceSearchText = "";\n    private string _selectedSelfServiceCategory = "All categories";
     private string _todayRevenueText = "Loading...";
     private string _activeOrdersText = "—";
     private string _todayOrdersDetailText = "Loading live data";
@@ -150,7 +150,7 @@ public sealed class DashboardViewModel : BaseViewModel
         IncreaseTableOrderQuantityCommand = new Command<CartLine>(line => ChangeTableOrderQuantity(line, 1));
         DecreaseTableOrderQuantityCommand = new Command<CartLine>(line => ChangeTableOrderQuantity(line, -1));
         RemoveTableOrderItemCommand = new Command<CartLine>(RemoveTableOrderItem);
-        SelfServiceCart.CollectionChanged += (_, _) => OnPropertyChanged(nameof(CartTotalText));
+        SelfServiceCart.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(CartTotalText)); OnPropertyChanged(nameof(SelfServiceSubtotalText)); OnPropertyChanged(nameof(SelfServiceTaxText)); OnPropertyChanged(nameof(SelfServiceTotalText)); };
         KitchenTickets = new ObservableCollection<KotTicket>();
         AddToCartCommand = new Command<string>(AddToCart);
         RemoveCartLineCommand = new Command<CartLine>(line => { if (line != null) SelfServiceCart.Remove(line); });
@@ -564,7 +564,7 @@ public sealed class DashboardViewModel : BaseViewModel
     public ICommand IncreasePosQuantityCommand { get; }
     public ICommand DecreasePosQuantityCommand { get; }
     public ICommand RemoveCartLineCommand { get; }
-    public ICommand PlaceSelfServiceOrderCommand { get; }
+    public ICommand PlaceSelfServiceOrderCommand { get; }\n    public ICommand IncreaseSelfServiceQuantityCommand { get; }\n    public ICommand DecreaseSelfServiceQuantityCommand { get; }
     public ICommand AdvanceKotCommand { get; }
     public ICommand RefreshKitchenCommand { get; }
     public ICommand ConfirmReservationCommand { get; }
@@ -625,14 +625,31 @@ public sealed class DashboardViewModel : BaseViewModel
         get => _tableOrderSearchText;
         set { if (SetProperty(ref _tableOrderSearchText, value)) FilterSelfServiceProducts(); }
     }
+    public string SelfServiceSearchText
+    {
+        get => _selfServiceSearchText;
+        set { if (SetProperty(ref _selfServiceSearchText, value)) FilterSelfServiceProducts(); }
+    }
+    public string SelectedSelfServiceCategory
+    {
+        get => _selectedSelfServiceCategory;
+        set { if (SetProperty(ref _selectedSelfServiceCategory, value ?? "All categories")) FilterSelfServiceProducts(); }
+    }
+    public decimal SelfServiceSubtotal => SelfServiceCart.Sum(x => x.LineTotal);
+    public decimal SelfServiceTax => Math.Round(SelfServiceSubtotal * 0.05m, 2);
+    public decimal SelfServiceTotal => SelfServiceSubtotal + SelfServiceTax;
+    public string SelfServiceSubtotalText => $"₹{SelfServiceSubtotal:N2}";
+    public string SelfServiceTaxText => $"₹{SelfServiceTax:N2}";
+    public string SelfServiceTotalText => $"₹{SelfServiceTotal:N2}";
 
     public void FilterSelfServiceProducts()
     {
-        var query = (TableOrderSearchText ?? "").Trim();
-        var matches = query.Length < 2
-            ? Enumerable.Empty<MenuProduct>()
-            : SelfServiceProducts.Where(p => p.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || p.Category.Contains(query, StringComparison.OrdinalIgnoreCase));
+        var query = (SelfServiceSearchText ?? "").Trim();
+        var matches = SelfServiceProducts.Where(p =>
+            (string.IsNullOrWhiteSpace(query) || p.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || p.Category.Contains(query, StringComparison.OrdinalIgnoreCase)) &&
+            (SelectedSelfServiceCategory == "All categories" ||
+                p.Category.Equals(SelectedSelfServiceCategory, StringComparison.OrdinalIgnoreCase)));
         FilteredSelfServiceProducts.Clear();
         foreach (var product in matches) FilteredSelfServiceProducts.Add(product);
     }
@@ -753,7 +770,7 @@ public sealed class DashboardViewModel : BaseViewModel
     public string PosGrandTotalText => $"₹{PosGrandTotal:N2}";
     public string PosCartCountText => $"{PosCart.Sum(x => x.Quantity)} items";
     public ObservableCollection<KotTicket> KitchenTickets { get; }
-    public string CartTotalText => $"Cart total: ₹{SelfServiceCart.Sum(x => x.LineTotal):N0}";
+    public string CartTotalText => $"Cart total: ₹{SelfServiceSubtotal:N0}";
     public int NewKotCount => KitchenTickets.Count(x => x.Status == "New");
     public int PreparingKotCount => KitchenTickets.Count(x => x.Status == "Preparing");
     public int ReadyKotCount => KitchenTickets.Count(x => x.Status == "Ready");
