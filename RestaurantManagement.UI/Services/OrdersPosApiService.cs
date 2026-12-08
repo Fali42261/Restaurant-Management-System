@@ -57,7 +57,7 @@ public sealed class OrdersPosApiService
     public Task<CheckoutResult?> CheckoutAsync(PosCheckoutRequest request, CancellationToken ct = default) =>
         SendAsync<CheckoutResult>(HttpMethod.Post, AppConfig.Routes.PosCheckout, request, ct);
 
-    public Task<TableOrderResult?> CreateTableOrderAsync(int tableId, List<PosCheckoutItem> items, CancellationToken ct = default) =>
+    public Task<CheckoutResult?> CreateTableOrderAsync(int tableId, List<PosCheckoutItem> items, CancellationToken ct = default) =>
         CheckoutAsync(new PosCheckoutRequest("Walk-in Guest", "DineIn", tableId, 0m, 0m, "Unpaid", 0m, items), ct);
 
     public Task<GeneratedInvoiceDto?> CreateInvoiceForOrderAsync(int orderId, CancellationToken ct = default) =>
@@ -71,13 +71,13 @@ public sealed class OrdersPosApiService
 
     public async Task MarkBillPaidAsync(int billId, CancellationToken ct = default)
     {
-        if (billId == int.Empty) throw new ArgumentException("A valid bill is required.", nameof(billId));
+        if (billId == 0) throw new ArgumentException("A valid bill is required.", nameof(billId));
         await SendAsync<object>(HttpMethod.Put, string.Format(AppConfig.Routes.PayBill, billId), null, ct);
     }
 
     public async Task DeleteOrderAsync(int orderId, CancellationToken ct = default)
     {
-        if (orderId == int.Empty) throw new ArgumentException("A valid order is required.", nameof(orderId));
+        if (orderId == 0) throw new ArgumentException("A valid order is required.", nameof(orderId));
         await SendAsync<object>(HttpMethod.Delete, string.Format(AppConfig.Routes.DeleteOrder, orderId), null, ct);
     }
 
