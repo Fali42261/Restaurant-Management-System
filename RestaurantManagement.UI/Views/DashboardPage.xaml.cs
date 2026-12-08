@@ -1386,6 +1386,8 @@ public partial class DashboardPage : ContentPage
             var page = await service.GetProductsAsync();
             var products = page?.Items ?? [];
             var menuItems = new List<MenuProduct>();
+            vm.PosProducts.Clear();
+            vm.FilteredPosProducts.Clear();
             foreach (var product in products)
             {
                 var category = string.IsNullOrWhiteSpace(product.CategoryName)
@@ -1395,6 +1397,9 @@ public partial class DashboardPage : ContentPage
                     product.IsAvailable, productId: product.ProductId, imageUrl: product.ImageUrl));
                 if (product.IsAvailable)
                 {
+                    var posProduct = new MenuProduct(product.Name, category, product.Price, product.Description ?? "", productId: product.ProductId, imageUrl: product.ImageUrl);
+                    vm.PosProducts.Add(posProduct);
+                    vm.FilteredPosProducts.Add(posProduct);
                     _productIds[product.Name] = product.ProductId;
                     vm.SelfServiceProducts.Add(new MenuProduct(product.Name, category, product.Price,
                         product.Description ?? "", productId: product.ProductId, imageUrl: product.ImageUrl));
@@ -1675,8 +1680,6 @@ public partial class DashboardPage : ContentPage
     private async void PosCheckoutClicked(object sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
-        decimal.TryParse(((Entry)FindByName("PosDiscountEntry")).Text, out var discount);
-        decimal.TryParse(((Entry)FindByName("PosTaxEntry")).Text, out var tax);
         decimal.TryParse(((Entry)FindByName("PosCashReceivedEntry")).Text, out var cashReceived);
         var paymentMethod = ((Picker)FindByName("PosPaymentPicker")).SelectedItem?.ToString() ?? "Cash";
         if (vm.PosCart.Count == 0)
@@ -1685,35 +1688,69 @@ public partial class DashboardPage : ContentPage
             return;
         }
         var customer = ((Entry)FindByName("PosCustomerEntry")).Text?.Trim() ?? "";
-        var table = ((Entry)FindByName("PosTableEntry")).Text?.Trim() ?? "";
-        if (string.IsNullOrWhiteSpace(customer) || string.IsNullOrWhiteSpace(table))
+        var orderTarget = ((Entry)FindByName("PosTableEntry")).Text?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(customer) || string.IsNullOrWhiteSpace(orderTarget))
         {
             await DisplayAlert("Missing details", "Enter customer name and table / order type.", "OK");
             return;
         }
+
+        var tableRows = _tables.Count > 0 ? _tables : await new OrdersPosApiService().GetTablesAsync() ?? [];
+        if (_tables.Count == 0) _tables.AddRange(tableRows);
+        var selectedTable = tableRows.FirstOrDefault(t => t.Name.Equals(orderTarget, StringComparison.OrdinalIgnoreCase));
+        int? tableId = selectedTable?.TableId;
+        var orderType = tableId.HasValue ? "DineIn" :
+            orderTarget.Equals("Delivery", StringComparison.OrdinalIgnoreCase) ? "Delivery" :
+            orderTarget.Equals("Takeaway", StringComparison.OrdinalIgnoreCase) || orderTarget.Equals("Take Away", StringComparison.OrdinalIgnoreCase) ? "Takeaway" : null;
+        if (orderType is null)
+        {
+            await DisplayAlert("Invalid table / order type", "Select an existing table name, Takeaway or Delivery.", "OK");
+            return;
+        }
+
+        var items = vm.PosCart.Where(x => x.Quantity > 0 && _productIds.ContainsKey(x.ProductName))
+            .Select(x => new PosCheckoutItem(_productIds[x.ProductName], x.Quantity, null)).ToList();
+        if (items.Count == 0 || items.Count != vm.PosCart.Count)
+        {
+            await DisplayAlert("Menu item unavailable", "One or more cart items are no longer available. Refresh the menu and try again.", "OK");
+            return;
+        }
+
         var method = paymentMethod.Equals("Other", StringComparison.OrdinalIgnoreCase) ? "Online" : paymentMethod;
+        var discountAmount = Math.Round(vm.PosSubtotal * vm.PosDiscountPercent / 100m, 2);
+        var taxAmount = Math.Round((vm.PosSubtotal - discountAmount) * vm.PosTaxPercent / 100m, 2);
         var payable = vm.PosGrandTotal;
         if (method.Equals("Cash", StringComparison.OrdinalIgnoreCase) && cashReceived < payable)
         {
             await DisplayAlert("Insufficient cash", $"Cash received must be at least ₹{payable:N2}.", "OK");
             return;
         }
-        if (!method.Equals("Cash", StringComparison.OrdinalIgnoreCase) &&
-            !await DisplayAlert("Demo payment", $"Record a sample {method} payment of ₹{payable:N2}? No real payment will be processed.", "Continue", "Cancel"))
+        if (!await DisplayAlert("Demo payment", $"Save a sample {method} payment of ₹{payable:N2}? No real payment gateway will be used.", "Continue", "Cancel"))
             return;
 
-        if (!vm.CompletePosSale(customer, table, discount, tax, method, cashReceived, out var message))
+        try
         {
-            await DisplayAlert("Checkout unavailable", message, "OK");
-            return;
+            var service = new OrdersPosApiService();
+            var result = await service.CheckoutAsync(new PosCheckoutRequest(
+                customer, orderType, tableId, discountAmount, taxAmount, method, cashReceived, items));
+            if (result is null || result.OrderId <= 0)
+                throw new InvalidOperationException("The POS API did not return a saved order.");
+
+            vm.PosCart.Clear();
+            ((Entry)FindByName("PosCashReceivedEntry")).Text = "";
+            ((Entry)FindByName("PosDiscountEntry")).Text = "0";
+            ((Entry)FindByName("PosTaxEntry")).Text = "5";
+            ((Label)FindByName("PosDiscountAmountLabel")).Text = vm.PosDiscountAmountText;
+            ((Label)FindByName("PosTaxAmountLabel")).Text = vm.PosTaxAmountText;
+            ((Label)FindByName("PosGrandTotalLabel")).Text = vm.PosGrandTotalText;
+            await LoadOrdersAsync(vm);
+            await LoadTableDashboardDataAsync(vm, showErrors: false);
+            await DisplayAlert("POS checkout saved", $"Order: {result.OrderNumber}\nInvoice: {result.InvoiceNumber}\nAmount: ₹{result.Total:N2}\nPayment: {result.PaymentStatus}\nSaved to restaurant database.", "OK");
         }
-        ((Entry)FindByName("PosCashReceivedEntry")).Text = "";
-        ((Entry)FindByName("PosDiscountEntry")).Text = "0";
-        ((Entry)FindByName("PosTaxEntry")).Text = "5";
-        ((Label)FindByName("PosDiscountAmountLabel")).Text = vm.PosDiscountAmountText;
-        ((Label)FindByName("PosTaxAmountLabel")).Text = vm.PosTaxAmountText;
-        ((Label)FindByName("PosGrandTotalLabel")).Text = vm.PosGrandTotalText;
-        await DisplayAlert("Demo invoice created", message + "\nThis invoice exists only in this app session; it has not been saved to the database.", "OK");
+        catch (Exception ex)
+        {
+            await DisplayAlert("POS checkout failed", ex.Message, "OK");
+        }
     }
 
     private void OpenBillPopup(object sender, EventArgs e)
