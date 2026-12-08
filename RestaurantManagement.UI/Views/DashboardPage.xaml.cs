@@ -316,7 +316,7 @@ public partial class DashboardPage : ContentPage
                 UpdateNavigationSelection(vm.SelectedSection);
                 if (vm.SelectedSection.Equals("Orders", StringComparison.OrdinalIgnoreCase))
                     _ = LoadOrdersAsync(vm);
-                else if (vm.SelectedSection.Equals("KOT", StringComparison.OrdinalIgnoreCase))
+                else if (vm.SelectedSection.Equals("Self Service", StringComparison.OrdinalIgnoreCase))\n                {\n                    _ = LoadProductsAsync(vm);\n                    _ = LoadTableDashboardDataAsync(vm, showErrors: false);\n                }\n                else if (vm.SelectedSection.Equals("KOT", StringComparison.OrdinalIgnoreCase))
                     _ = vm.RefreshKitchenAsync();
                 else if (vm.SelectedSection.Equals("Store / Godown", StringComparison.OrdinalIgnoreCase))
                     _ = StoreGodownModule.LoadAsync();
@@ -557,6 +557,76 @@ public partial class DashboardPage : ContentPage
 
         var nextStatus = vm.GetNextTableStatus(table);
         vm.SetTableStatus(table, nextStatus);
+    }
+
+    private async void RefreshSelfServiceClicked(object sender, EventArgs e)
+    {
+        if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
+    }
+
+    private async void SelfServicePlaceOrderClicked(object sender, EventArgs e)
+    {
+        if (BindingContext is not DashboardViewModel vm) return;
+        if (vm.SelfServiceCart.Count == 0)
+        {
+            await DisplayAlert("Empty order", "Add at least one menu item before placing the order.", "OK");
+            return;
+        }
+
+        var selectedType = SelfServiceOrderTypePicker.SelectedItem?.ToString() ?? "Dine In";
+        var orderType = selectedType.Equals("Dine In", StringComparison.OrdinalIgnoreCase) ? "DineIn" :
+            selectedType.Equals("Delivery", StringComparison.OrdinalIgnoreCase) ? "Delivery" : "Takeaway";
+        int? tableId = null;
+        if (orderType == "DineIn")
+        {
+            var tableName = SelfServiceTableEntry.Text?.Trim() ?? "";
+            var tableRows = await new OrdersPosApiService().GetTablesAsync() ?? [];
+            var table = tableRows.FirstOrDefault(t => t.Name.Equals(tableName, StringComparison.OrdinalIgnoreCase));
+            if (table is null)
+            {
+                var digits = new string(tableName.Where(char.IsDigit).ToArray());
+                if (int.TryParse(digits, out var number))
+                    table = tableRows.FirstOrDefault(t => int.TryParse(new string(t.Name.Where(char.IsDigit).ToArray()), out var n) && n == number);
+            }
+            if (table is null)
+            {
+                await DisplayAlert("Select a valid table", "For Dine In, enter an existing table name from Floor & Tables (for example, Table 04).", "OK");
+                return;
+            }
+            tableId = table.TableId;
+        }
+
+        var items = vm.SelfServiceCart
+            .Where(line => line.Quantity > 0 && _productIds.ContainsKey(line.ProductName))
+            .Select(line => new PosCheckoutItem(_productIds[line.ProductName], line.Quantity, null)).ToList();
+        if (items.Count == 0 || items.Count != vm.SelfServiceCart.Count)
+        {
+            await DisplayAlert("Menu item unavailable", "Refresh the menu. One or more cart items are no longer available.", "OK");
+            return;
+        }
+
+        try
+        {
+            var subtotal = vm.SelfServiceSubtotal;
+            var tax = vm.SelfServiceTax;
+            var service = new OrdersPosApiService();
+            var result = await service.CheckoutAsync(new PosCheckoutRequest(
+                "Walk-in Guest", orderType, tableId, 0m, tax, "Unpaid", 0m, items));
+            if (result is null || result.OrderId <= 0)
+                throw new InvalidOperationException("The API did not confirm that the order was saved.");
+
+            vm.SelfServiceCart.Clear();
+            vm.RefreshPosTotals();
+            await LoadOrdersAsync(vm);
+            await LoadTableDashboardDataAsync(vm, showErrors: false);
+            await DisplayAlert("Order sent to KOT",
+                $"Order: {result.OrderNumber}\\nItems subtotal: ₹{subtotal:N2}\\nTax: ₹{tax:N2}\\nTotal: ₹{result.Total:N2}\\nStatus: {result.KotStatus}\\nSaved to restaurant database.",
+                "OK");
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Order not placed", ex.Message, "OK");
+        }
     }
 
     private async void AddOrderClicked(object sender, EventArgs e)
