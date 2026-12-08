@@ -143,28 +143,28 @@ public static class ReportExportService
             using var writer = XmlWriter.Create(stream, new XmlWriterSettings { Encoding = new UTF8Encoding(false), CloseOutput = false });
             writer.WriteStartDocument(true);
             writer.WriteStartElement("worksheet", "http://schemas.openxmlformats.org/spreadsheetml/2006/main");
-            writer.WriteStartElement("sheetData");
+            writer.WriteStartElement("sheetData", "http://schemas.openxmlformats.org/spreadsheetml/2006/main");
             var row = 0;
             void AddRow(params object?[] values)
             {
                 row++;
-                writer.WriteStartElement("row");
+                writer.WriteStartElement("row", "http://schemas.openxmlformats.org/spreadsheetml/2006/main");
                 writer.WriteAttributeString("r", row.ToString(CultureInfo.InvariantCulture));
                 for (var col = 0; col < values.Length; col++)
                 {
                     if (values[col] is null) continue;
-                    writer.WriteStartElement("c");
+                    writer.WriteStartElement("c", "http://schemas.openxmlformats.org/spreadsheetml/2006/main");
                     writer.WriteAttributeString("r", $"{ColumnName(col + 1)}{row}");
                     if (values[col] is string text)
                     {
                         writer.WriteAttributeString("t", "inlineStr");
-                        writer.WriteStartElement("is");
+                        writer.WriteStartElement("is", "http://schemas.openxmlformats.org/spreadsheetml/2006/main");
                         writer.WriteElementString("t", "http://schemas.openxmlformats.org/spreadsheetml/2006/main", text);
                         writer.WriteEndElement();
                     }
                     else
                     {
-                        writer.WriteStartElement("v");
+                        writer.WriteStartElement("v", "http://schemas.openxmlformats.org/spreadsheetml/2006/main");
                         writer.WriteString(Convert.ToString(values[col], CultureInfo.InvariantCulture) ?? "0");
                         writer.WriteEndElement();
                     }
