@@ -11,73 +11,115 @@ public sealed class PosController(SqlDataAccess db) : ApiControllerBase(db)
 {
     private static string? Normalize(string? value, string[] allowed)
     {
-        if (string.IsNullOrWhiteSpace(value)) return null;
-        var match = allowed.FirstOrDefault(x => x.Equals(value.Trim(), StringComparison.OrdinalIgnoreCase));
-        if (match is not null) return match;
-        return value.Trim().Replace(" ", "").Replace("-", "") switch
+        if(string.IsNullOrWhiteSpace(value))return null;
+        var match=allowed.FirstOrDefault(x=>x.Equals(value.Trim(),StringComparison.OrdinalIgnoreCase));
+        if(match is not null)return match;
+        return value.Trim().Replace(" ","").Replace("-","") switch
         {
-            "Dinein" => "DineIn",
-            "Takeaway" => "Takeaway",
-            _ => null
+            "Dinein"=>"DineIn","Takeaway"=>"Takeaway",_=>null
         };
     }
 
-    [HttpPut("bills/{id:guid}/pay")]
-    public async Task<IActionResult> MarkBillPaid(Guid id)
+    [HttpPut("bills/{id:int}/pay")]
+    public async Task<IActionResult> MarkBillPaid(int id)
     {
-        var rows = await Db.QueryProcedureAsync("dbo.usp_Bill_MarkPaid", P("@BillId", id));
-        if (rows.Count == 0 || Convert.ToInt32(rows[0]["Updated"]) == 0)
-        {
-            var bill = await Db.QueryAsync("SELECT Status FROM dbo.Bills WHERE BillId=@Id", P("@Id", id));
-            if (bill.Count == 0) return NotFound();
-            return bill[0]["Status"]?.ToString() == "Paid"
-                ? Success(null, "Bill is already paid.")
-                : Conflict(new { success = false, message = "A cancelled invoice cannot be paid." });
-        }
-        return Success(null, "Bill marked as paid.");
+        var rows=await Db.QueryAsync(@"SELECT BillId,TotalAmount,AmountPaid,BillStatus FROM dbo.Bills
+WHERE BillId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",P("@Id",id),P("@RestaurantId",CurrentRestaurantId));
+        if(rows.Count==0)return NotFound();
+        if(rows[0]["BillStatus"]?.ToString()=="Paid")return Success(null,"Bill is already paid.");
+        var total=Convert.ToDecimal(rows[0]["TotalAmount"]);
+        await Db.ExecuteAsync(@"SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+UPDATE dbo.Bills SET AmountPaid=TotalAmount,BillStatus='Paid',UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+WHERE BillId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0;
+IF EXISTS(SELECT 1 FROM dbo.Bills WHERE BillId=@Id AND OrderId IS NOT NULL)
+BEGIN
+ UPDATE o SET PaymentStatus='Paid',OrderStatus=CASE WHEN OrderStatus='Served' THEN 'Completed' ELSE OrderStatus END,
+ UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+ FROM dbo.Orders o INNER JOIN dbo.Bills b ON b.OrderId=o.OrderId
+ WHERE b.BillId=@Id AND o.RestaurantId=@RestaurantId;
+END
+INSERT dbo.Payments(RestaurantId,OrderId,BillId,PaymentMethod,Amount,PaymentStatus,PaidDate,CreatedBy,CreatedDate,IsDeleted)
+SELECT @RestaurantId,OrderId,BillId,'Cash',@Total,'Completed',SYSUTCDATETIME(),@UserId,SYSUTCDATETIME(),0
+FROM dbo.Bills WHERE BillId=@Id AND NOT EXISTS(SELECT 1 FROM dbo.Payments WHERE BillId=@Id AND IsDeleted=0);
+COMMIT TRANSACTION;",
+            P("@Id",id),P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),P("@Total",total));
+        return Success(null,"Bill marked as paid.");
     }
 
     [HttpPost("checkout")]
     public async Task<IActionResult> Checkout(PosCheckoutRequest request)
     {
-        if (request.Items is null || request.Items.Count is < 1 or > 100 ||
-            request.Items.Any(x => x.ProductId == Guid.Empty || x.Quantity is < 1 or > 1000 || x.Notes?.Length > 300))
-            return BadRequest(new { success = false, message = "Add 1 to 100 valid product lines. Quantity must be from 1 to 1000." });
+        if(request.Items is null||request.Items.Count is <1 or >100||
+            request.Items.Any(x=>x.ProductId<=0||x.Quantity is <1 or >1000||x.Notes?.Length>500))
+            return BadRequest(new {success=false,message="Add 1 to 100 valid product lines. Quantity must be from 1 to 1000."});
+        var type=Normalize(request.OrderType,new[]{"DineIn","Takeaway","Delivery"});
+        var payment=Normalize(request.PaymentMethod,new[]{"Cash","UPI","Card","Online","Unpaid"});
+        if(type is null||payment is null)return BadRequest(new {success=false,message="Select a valid order type and payment method."});
+        if(request.CustomerName?.Length>150||request.Discount<0||request.Tax<0||request.CashReceived<0)
+            return BadRequest(new {success=false,message="Customer name, discount, tax or cash amount is invalid."});
+        if(type=="DineIn"&&!request.TableId.HasValue)return BadRequest(new {success=false,message="Select a table for dine-in orders."});
 
-        var type = Normalize(request.OrderType, new[] { "DineIn", "Takeaway", "Delivery" });
-        var payment = Normalize(request.PaymentMethod, new[] { "Cash", "UPI", "Card", "Online", "Unpaid" });
-        if (type is null || payment is null)
-            return BadRequest(new { success = false, message = "Select a valid order type and payment method." });
-        if (request.CustomerName?.Length > 150 || request.Discount < 0 || request.Tax < 0 || request.CashReceived < 0)
-            return BadRequest(new { success = false, message = "Customer name, discount, tax or cash amount is invalid." });
-        if (type == "DineIn" && !request.TableId.HasValue)
-            return BadRequest(new { success = false, message = "Select a table for dine-in orders." });
+        var ids=request.Items.Select(x=>x.ProductId).Distinct().ToArray();
+        var productParams=ids.Select((id,index)=>P("@P"+index,id)).ToArray();
+        var products=await Db.QueryAsync("SELECT ProductId,ProductName,Price FROM dbo.Products WHERE RestaurantId=@RestaurantId AND IsDeleted=0 AND IsAvailable=1 AND ProductId IN ("+
+            string.Join(",",ids.Select((_,index)=>"@P"+index))+")",productParams.Append(P("@RestaurantId",CurrentRestaurantId)).ToArray());
+        if(products.Count!=ids.Length)return BadRequest(new {success=false,message="One or more products are unavailable or do not belong to this restaurant."});
+        if(request.TableId.HasValue)
+        {
+            var table=await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.RestaurantTables WHERE RestaurantTableId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",
+                P("@Id",request.TableId.Value),P("@RestaurantId",CurrentRestaurantId));
+            if(Convert.ToInt32(table)==0)return BadRequest(new {success=false,message="Selected table does not exist in this restaurant."});
+        }
+        var byId=products.ToDictionary(x=>Convert.ToInt32(x["ProductId"]),x=>x);
+        var subtotal=request.Items.Sum(x=>Convert.ToDecimal(byId[x.ProductId]["Price"])*x.Quantity);
+        if(request.Discount>subtotal)return BadRequest(new {success=false,message="Discount cannot exceed subtotal."});
+        var total=subtotal-request.Discount+request.Tax;
+        if(total<=0)return BadRequest(new {success=false,message="Order total must be greater than zero."});
+        if(payment=="Cash"&&request.CashReceived<total)return BadRequest(new {success=false,message="Cash received must cover the payable amount."});
 
-        var id = Guid.NewGuid();
-        var orderNumber = "ORD-" + id.ToString("N")[..16].ToUpperInvariant();
-        var invoiceNumber = "INV-" + id.ToString("N").ToUpperInvariant();
-        var itemsJson = JsonSerializer.Serialize(request.Items.Select(x => new { x.ProductId, x.Quantity, x.Notes }));
-        var rows = await Db.QueryProcedureAsync("dbo.usp_Pos_Checkout",
-            P("@OrderId", id), P("@OrderNumber", orderNumber), P("@InvoiceNumber", invoiceNumber),
-            P("@CustomerName", request.CustomerName?.Trim()), P("@OrderType", type), P("@TableId", request.TableId),
-            P("@Discount", request.Discount), P("@Tax", request.Tax), P("@PaymentMethod", payment),
-            P("@CashReceived", request.CashReceived), P("@CreatedBy", CurrentUserId), P("@ItemsJson", itemsJson));
-
-        if (rows.Count == 0)
-            return StatusCode(500, new { success = false, message = "Checkout did not return a saved invoice." });
-        return CreatedResult(rows[0], "Order, kitchen ticket and invoice saved successfully.");
+        var lines=request.Items.Select(x=>new {
+            ProductId=x.ProductId,ProductName=byId[x.ProductId]["ProductName"]?.ToString(),
+            Quantity=x.Quantity,UnitPrice=Convert.ToDecimal(byId[x.ProductId]["Price"]),
+            LineTotal=Convert.ToDecimal(byId[x.ProductId]["Price"])*x.Quantity,Notes=x.Notes
+        });
+        var json=JsonSerializer.Serialize(lines);
+        var rows=await Db.QueryAsync(@"SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+DECLARE @OrderId INT,@BillId INT,@TicketId INT,@OrderNumber NVARCHAR(40),@InvoiceNumber NVARCHAR(50);
+SET @OrderNumber='ORD-'+CONVERT(VARCHAR(20),NEXT VALUE FOR dbo.OrderNumberSequence);
+SET @InvoiceNumber='INV-'+CONVERT(VARCHAR(20),NEXT VALUE FOR dbo.InvoiceNumberSequence);
+INSERT dbo.Orders(RestaurantId,OrderNumber,OrderType,RestaurantTableId,CustomerName,Subtotal,DiscountAmount,TaxAmount,TotalAmount,OrderStatus,PaymentStatus,CreatedBy,CreatedDate,IsDeleted)
+VALUES(@RestaurantId,@OrderNumber,@OrderType,@TableId,@CustomerName,@Subtotal,@Discount,@Tax,@Total,'Placed',
+CASE WHEN @PaymentMethod='Unpaid' THEN 'Pending' ELSE 'Paid' END,@UserId,SYSUTCDATETIME(),0);
+SET @OrderId=CONVERT(INT,SCOPE_IDENTITY());
+INSERT dbo.OrderItems(RestaurantId,OrderId,ProductId,ProductName,Quantity,UnitPrice,DiscountAmount,LineTotal,Notes,CreatedBy,CreatedDate,IsDeleted)
+SELECT @RestaurantId,@OrderId,j.ProductId,j.ProductName,j.Quantity,j.UnitPrice,0,j.LineTotal,j.Notes,@UserId,SYSUTCDATETIME(),0
+FROM OPENJSON(@ItemsJson) WITH(ProductId INT '$.ProductId',ProductName NVARCHAR(160) '$.ProductName',Quantity DECIMAL(18,3) '$.Quantity',UnitPrice DECIMAL(18,2) '$.UnitPrice',LineTotal DECIMAL(18,2) '$.LineTotal',Notes NVARCHAR(500) '$.Notes') j;
+INSERT dbo.KitchenTickets(RestaurantId,OrderId,TicketNumber,TicketStatus,CreatedBy,CreatedDate,IsDeleted)
+VALUES(@RestaurantId,@OrderId,'KOT-'+@OrderNumber,'New',@UserId,SYSUTCDATETIME(),0);
+SET @TicketId=CONVERT(INT,SCOPE_IDENTITY());
+IF @TableId IS NOT NULL UPDATE dbo.RestaurantTables SET TableStatus='Order Placed',UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE RestaurantTableId=@TableId AND RestaurantId=@RestaurantId;
+INSERT dbo.Bills(RestaurantId,OrderId,InvoiceNumber,Subtotal,DiscountAmount,TaxAmount,TotalAmount,AmountPaid,BillStatus,CreatedBy,CreatedDate,IsDeleted)
+VALUES(@RestaurantId,@OrderId,@InvoiceNumber,@Subtotal,@Discount,@Tax,@Total,
+CASE WHEN @PaymentMethod='Unpaid' THEN 0 ELSE @Total END,
+CASE WHEN @PaymentMethod='Unpaid' THEN 'Unpaid' ELSE 'Paid' END,@UserId,SYSUTCDATETIME(),0);
+SET @BillId=CONVERT(INT,SCOPE_IDENTITY());
+IF @PaymentMethod<>'Unpaid'
+ INSERT dbo.Payments(RestaurantId,OrderId,BillId,PaymentMethod,Amount,PaymentStatus,PaidDate,CreatedBy,CreatedDate,IsDeleted)
+ VALUES(@RestaurantId,@OrderId,@BillId,@PaymentMethod,@Total,'Completed',SYSUTCDATETIME(),@UserId,SYSUTCDATETIME(),0);
+COMMIT TRANSACTION;
+SELECT @OrderId AS OrderId,@OrderNumber AS OrderNumber,@BillId AS BillId,@InvoiceNumber AS InvoiceNumber,
+ @TicketId AS TicketId,@Subtotal AS Subtotal,@Discount AS Discount,@Tax AS Tax,@Total AS Total,
+ CASE WHEN @PaymentMethod='Unpaid' THEN 'Unpaid' ELSE 'Paid' END AS PaymentStatus,'New' AS KotStatus;",
+            P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),P("@OrderNumber",""),P("@InvoiceNumber",""),
+            P("@OrderType",type),P("@TableId",request.TableId),P("@CustomerName",request.CustomerName?.Trim()),
+            P("@Subtotal",subtotal),P("@Discount",request.Discount),P("@Tax",request.Tax),P("@Total",total),
+            P("@PaymentMethod",payment),P("@ItemsJson",json));
+        if(rows.Count==0)return StatusCode(500,new {success=false,message="Checkout did not return a saved order."});
+        return CreatedResult(rows[0],"Order, KOT and invoice saved successfully.");
     }
 }
 
-public sealed record PosCheckoutRequest(
-    string? CustomerName,
-    string OrderType,
-    Guid? TableId,
-    decimal Discount,
-    decimal Tax,
-    string PaymentMethod,
-    decimal CashReceived,
-    List<PosCheckoutItemRequest> Items);
-
-public sealed record PosCheckoutItemRequest(Guid ProductId, int Quantity, string? Notes);
-
+public sealed record PosCheckoutRequest(string? CustomerName,string OrderType,int? TableId,decimal Discount,decimal Tax,string PaymentMethod,decimal CashReceived,List<PosCheckoutItemRequest> Items);
+public sealed record PosCheckoutItemRequest(int ProductId,int Quantity,string? Notes);
