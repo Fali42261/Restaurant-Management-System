@@ -845,9 +845,41 @@ public partial class DashboardPage : ContentPage
     private void CloseNotificationPopup(object sender, EventArgs e) => ((Border)FindByName("NotificationPopup")).IsVisible = false;
     private void MenuManagementMenuClicked(object sender, EventArgs e) { ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Menu Management"); ((Border)FindByName("UserMenu")).IsVisible = false; }
     private void MenuManagementMenuTapped(object sender, TappedEventArgs e) => MenuManagementMenuClicked(sender, EventArgs.Empty);
-    private void SettingsMenuClicked(object sender, EventArgs e) { ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Settings"); ((Border)FindByName("UserMenu")).IsVisible = false; }
+    private void SettingsMenuClicked(object sender, EventArgs e)
+    {
+        if (BindingContext is DashboardViewModel vm)
+            vm.NavigateCommand.Execute("Settings");
+        SelectSettingsTab("Staff");
+        ((Border)FindByName("UserMenu")).IsVisible = false;
+    }
     private void SubscriptionMenuClicked(object sender, EventArgs e) { ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Subscription"); ((Border)FindByName("UserMenu")).IsVisible = false; }
     private void SettingsMenuTapped(object sender, TappedEventArgs e) => SettingsMenuClicked(sender, EventArgs.Empty);
+
+    private void SettingsStaffTabClicked(object sender, EventArgs e) => SelectSettingsTab("Staff");
+    private void SettingsRolesTabClicked(object sender, EventArgs e) => SelectSettingsTab("Roles");
+    private void SettingsAccountTabClicked(object sender, EventArgs e) => SelectSettingsTab("Account");
+
+    private void SelectSettingsTab(string selected)
+    {
+        var staff = selected == "Staff";
+        var roles = selected == "Roles";
+        var account = selected == "Account";
+
+        ((VerticalStackLayout)FindByName("SettingsStaffContent")).IsVisible = staff;
+        ((VerticalStackLayout)FindByName("SettingsRolesContent")).IsVisible = roles;
+        ((VerticalStackLayout)FindByName("SettingsAccountContent")).IsVisible = account;
+
+        SetSettingsTabButton((Button)FindByName("SettingsStaffTabButton"), staff);
+        SetSettingsTabButton((Button)FindByName("SettingsRolesTabButton"), roles);
+        SetSettingsTabButton((Button)FindByName("SettingsAccountTabButton"), account);
+    }
+
+    private static void SetSettingsTabButton(Button button, bool selected)
+    {
+        button.BackgroundColor = Color.FromArgb(selected ? "#2563EB" : "#E8EEFF");
+        button.TextColor = Color.FromArgb(selected ? "#FFFFFF" : "#1E3A8A");
+        button.FontAttributes = selected ? FontAttributes.Bold : FontAttributes.None;
+    }
     private async void ChangePasswordMenuClicked(object sender, EventArgs e)
     {
         try
