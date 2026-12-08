@@ -403,19 +403,37 @@ ORDER BY oi.OrderItemId", P("@Id", id));
             "Preparing" => "Preparing",
             "Ready" => "Ready",
             "Served" => "Served",
+            "Cancelled" => "Available",
             _ => null
         };
+        var orderStatus = status switch
+        {
+            "Preparing" => "Preparing",
+            "Ready" => "Ready",
+            "Served" => "Served",
+            "Cancelled" => "Cancelled",
+            _ => null
+        };
+        if (orderStatus is not null)
+        {
+            await Db.ExecuteAsync(@"UPDATE o
+SET o.OrderStatus=@Status,o.UpdatedBy=@UserId,o.UpdatedDate=SYSUTCDATETIME()
+FROM dbo.Orders o
+INNER JOIN dbo.KitchenTickets kt ON kt.OrderId=o.OrderId AND kt.RestaurantId=o.RestaurantId
+WHERE kt.KitchenTicketId=@TicketId AND kt.RestaurantId=@RestaurantId AND kt.IsDeleted=0 AND o.IsDeleted=0",
+                P("@Status",orderStatus),P("@UserId",CurrentUserId),P("@TicketId",id),P("@RestaurantId",CurrentRestaurantId));
+        }
         if (tableStatus is not null)
         {
             await Db.ExecuteAsync(@"UPDATE t
-SET t.TableStatus = @Status, t.UpdatedDate = SYSUTCDATETIME()
+SET t.TableStatus = @Status, t.UpdatedBy=@UserId, t.UpdatedDate = SYSUTCDATETIME()
 FROM dbo.RestaurantTables AS t
 INNER JOIN dbo.Orders AS o ON o.RestaurantTableId = t.RestaurantTableId AND o.RestaurantId = t.RestaurantId AND o.IsDeleted = 0
 INNER JOIN dbo.KitchenTickets AS kt ON kt.OrderId = o.OrderId AND kt.RestaurantId = o.RestaurantId
-WHERE kt.KitchenTicketId = @TicketId AND kt.IsDeleted = 0 AND t.IsDeleted = 0",
-                P("@Status", tableStatus), P("@TicketId", id));
+WHERE kt.KitchenTicketId = @TicketId AND kt.RestaurantId=@RestaurantId AND kt.IsDeleted = 0 AND t.IsDeleted=0",
+                P("@Status", tableStatus),P("@UserId",CurrentUserId),P("@TicketId", id),P("@RestaurantId",CurrentRestaurantId));
         }
-        return Success(null, "Kitchen ticket and linked table status updated.");
+        return Success(null, "Kitchen ticket, order and linked table status updated.");
     }
 
     [HttpGet("bills/{id:int}")]
