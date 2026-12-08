@@ -19,6 +19,7 @@ public sealed class ReportsController(SqlDataAccess db) : ApiControllerBase(db)
         return Success(rows.FirstOrDefault());
     }
 
+    // Revenue chart data for the selected restaurant and requested date range.
     [HttpGet("sales")]
     public async Task<IActionResult> Sales([FromQuery] DateTime from, [FromQuery] DateTime to)
     {
@@ -35,6 +36,7 @@ public sealed class ReportsController(SqlDataAccess db) : ApiControllerBase(db)
             P("@ToUtcExclusive", to.Date.AddDays(1))));
     }
 
+    // Popular products are calculated from fully paid orders for the selected restaurant.
     [HttpGet("top-products")]
     public async Task<IActionResult> TopProducts([FromQuery] DateTime from, [FromQuery] DateTime to)
     {
