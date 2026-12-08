@@ -173,6 +173,11 @@ jobs:
           # Exercise the complete Floor and Table API CRUD/status flow for the selected restaurant.
           FLOOR_LIST=$(curl -fsS http://127.0.0.1:5080/api/v1/floors -H "Authorization: Bearer $SCOPED_TOKEN")
           echo "$FLOOR_LIST" | jq -e '.success == true' >/dev/null
+          # Keep one active floor in place while testing deletion of the temporary floor.
+          BASELINE_FLOOR=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/floors \
+            -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' -d '{"name":"CI Floor Baseline"}')
+          BASELINE_FLOOR_ID=$(echo "$BASELINE_FLOOR" | jq -r '.data.floorId // .data.FloorId')
+          test -n "$BASELINE_FLOOR_ID" && test "$BASELINE_FLOOR_ID" != "null"
           CREATED_FLOOR=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/floors \
             -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' -d '{"name":"CI Floor Temp"}')
           FLOOR_ID=$(echo "$CREATED_FLOOR" | jq -r '.data.floorId // .data.FloorId')
