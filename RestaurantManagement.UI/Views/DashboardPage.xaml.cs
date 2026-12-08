@@ -16,11 +16,11 @@ public partial class DashboardPage : ContentPage
     private readonly ApiClient _apiClient = new();
     private string _selectedBillingCycle = "Monthly";
     private string? _currentSubscriptionPlanCode;
-    private readonly Dictionary<string, Guid> _productIds = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, Guid> _menuCategoryIds = new(StringComparer.OrdinalIgnoreCase);
-    private Guid? _editingMenuProductId;
+    private readonly Dictionary<string, int> _productIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _menuCategoryIds = new(StringComparer.OrdinalIgnoreCase);
+    private int? _editingMenuProductId;
     private readonly List<byte[]> _menuItemImageBytes = [];
-    private readonly Dictionary<string, Guid> _orderIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _orderIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<TableDto> _tables = [];
     private readonly IDispatcherTimer _tableTimer;
     private ReservationRecord? _editingReservation;
@@ -1268,7 +1268,7 @@ public partial class DashboardPage : ContentPage
             }
 
             if (_editingFloor is null)
-                vm.AddFloor(Guid.NewGuid(), name);
+                vm.AddFloor(0, name);
             else
                 vm.UpdateFloor(_editingFloor, name);
         }
@@ -1297,7 +1297,7 @@ public partial class DashboardPage : ContentPage
             }
 
             if (_editingTable is null)
-                vm.AddTable(Guid.NewGuid(), name, seats, floor.Name);
+                vm.AddTable(0, name, seats, floor.Name);
             else
                 vm.UpdateTable(_editingTable, name, seats, floor.Name);
         }
@@ -1567,7 +1567,7 @@ public partial class DashboardPage : ContentPage
 
     private async void DeleteMenuItemClicked(object sender, EventArgs e)
     {
-        if ((sender as Button)?.CommandParameter is not MenuProduct product || product.ProductId == Guid.Empty) return;
+        if ((sender as Button)?.CommandParameter is not MenuProduct product || product.ProductId == 0) return;
         var submit = await DisplayAlert("Confirm Delete", $"Are you sure you want to delete '{product.Name}'?", "Submit", "Cancel");
         if (!submit) return;
         try
