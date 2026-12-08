@@ -13,7 +13,6 @@ public sealed class DashboardViewModel : BaseViewModel
     private string _menuAvailabilityFilter = "All dishes";
     private string _menuLoadStatus = "Loading menu items...";
     private string _selectedSection = "Dashboard";
-    private int _orderSequence = 2000;
     private string _reportPeriod = "Today";
     private string _selectedFloorFilter = "All Floors";
     private decimal _posDiscountPercent;
@@ -61,10 +60,7 @@ public sealed class DashboardViewModel : BaseViewModel
         NavigateCommand = new Command<string>(Navigate);
         TableActionCommand = new Command<string>(_ => { });
         AddReservationCommand = new Command(() => { });
-        ConfirmReservationCommand = new Command<ReservationRecord>(r => { if (r != null) UpdateReservationStatus(r, "Confirmed"); });
-        CancelReservationCommand = new Command<ReservationRecord>(r => { if (r != null) UpdateReservationStatus(r, "Cancelled"); });
         ViewBillCommand = new Command<BillRecord>(b => { if (b != null) SelectedBill = b; });
-        MarkBillPaidCommand = new Command<BillRecord>(b => { if (b != null) MarkBillPaid(b); });
         SupportCommand = new Command(() => Navigate("Help Support"));
         NotificationCommand = new Command(() => { });
 
@@ -105,7 +101,6 @@ public sealed class DashboardViewModel : BaseViewModel
         KitchenTickets = new ObservableCollection<KotTicket>();
         AddToCartCommand = new Command<string>(AddToCart);
         RemoveCartLineCommand = new Command<CartLine>(line => { if (line != null) SelfServiceCart.Remove(line); });
-        PlaceSelfServiceOrderCommand = new Command(PlaceSelfServiceOrder);
         AdvanceKotCommand = new Command<KotTicket>(async ticket => await AdvanceKotAsync(ticket));
         RefreshKitchenCommand = new Command(async () => await RefreshKitchenAsync());
         NotifyOrderCounts();
@@ -796,35 +791,6 @@ public sealed class DashboardViewModel : BaseViewModel
         OnPropertyChanged(nameof(PosCartCountText));
     }
 
-    public bool CompletePosSale(string customer, string table, decimal discountPercent, decimal taxPercent, string paymentMethod, decimal cashReceived, out string message)
-    {
-        message = "";
-        if (PosCart.Count == 0) { message = "Add at least one item to the cart."; return false; }
-        if (string.IsNullOrWhiteSpace(customer) || string.IsNullOrWhiteSpace(table)) { message = "Enter customer name and table / order type."; return false; }
-        if (discountPercent < 0 || discountPercent > 100 || taxPercent < 0 || taxPercent > 100) { message = "Discount and tax must be between 0 and 100."; return false; }
-        var subtotal = PosCart.Sum(x => x.LineTotal);
-        var discount = Math.Round(subtotal * discountPercent / 100m, 2);
-        var tax = Math.Round((subtotal - discount) * taxPercent / 100m, 2);
-        var total = subtotal - discount + tax;
-        if (total <= 0) { message = "The payable amount must be greater than zero."; return false; }
-        if (string.Equals(paymentMethod, "Cash", StringComparison.OrdinalIgnoreCase) && cashReceived < total)
-        { message = $"Cash received is less than the payable amount (₹{total:N2})."; return false; }
-
-        var invoice = $"INV-{++_orderSequence}";
-        var items = string.Join(", ", PosCart.Select(x => $"{x.ProductName} × {x.Quantity}"));
-        var method = string.IsNullOrWhiteSpace(paymentMethod) ? "Cash" : paymentMethod;
-        var received = method == "Cash" ? cashReceived : total;
-        var bill = new BillRecord(invoice, customer.Trim(), table.Trim(), total, "Paid", DateTime.Now, method, subtotal, discount, tax, received, Math.Max(0m, received - total), items);
-        Bills.Insert(0, bill);
-        Orders.Insert(0, new OrderRecord($"ORD-{_orderSequence}", items, table.Trim(), PosCart.Sum(x => x.Quantity), "Completed", DateTime.Now));
-        PosCart.Clear();
-        NotifySalesSummary();
-        NotifyOrderCounts();
-        RefreshPosTotals();
-        message = $"Payment recorded successfully. Invoice {invoice}. Change: ₹{bill.Change:N2}.";
-        return true;
-    }
-
     private void AddToCart(string? productName)
     {
         var product = SelfServiceProducts.FirstOrDefault(x => x.Name == productName);
@@ -841,17 +807,6 @@ public sealed class DashboardViewModel : BaseViewModel
         OnPropertyChanged(nameof(SelfServiceSubtotalText));
         OnPropertyChanged(nameof(SelfServiceTaxText));
         OnPropertyChanged(nameof(SelfServiceTotalText));
-    }
-
-    private void PlaceSelfServiceOrder()
-    {
-        if (SelfServiceCart.Count == 0) return;
-        var orderId = $"ORD-{++_orderSequence}";
-        var summary = string.Join(", ", SelfServiceCart.Select(x => $"{x.ProductName} × {x.Quantity}"));
-        var quantity = SelfServiceCart.Sum(x => x.Quantity);
-        Orders.Insert(0, new OrderRecord(orderId, summary, "Self Service", quantity, "Order Placed", DateTime.Now));
-        SelfServiceCart.Clear();
-        OnPropertyChanged(nameof(CartTotalText));
     }
 
     public void ReplaceReservations(IEnumerable<ReservationRecord> reservations)
@@ -884,42 +839,6 @@ public sealed class DashboardViewModel : BaseViewModel
     {
         Reservations.Remove(reservation);
         NotifyReservationCounts();
-    }
-
-    public void AddReservation(string guestName, string phone, DateTime date, TimeSpan time, string table, int guests)
-    {
-        if (string.IsNullOrWhiteSpace(guestName) || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(table) || guests < 1) return;
-        var number = 1000 + Reservations.Count + 1;
-        Reservations.Insert(0, new ReservationRecord($"RES-{number}", guestName.Trim(), phone.Trim(), date.Date, time, table.Trim(), guests, "Pending"));
-        NotifyReservationCounts();
-    }
-
-    public void EditReservation(ReservationRecord reservation, string guestName, string phone, DateTime date, TimeSpan time, string table, int guests)
-    {
-        if (string.IsNullOrWhiteSpace(guestName) || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(table) || guests < 1) return;
-        reservation.UpdateDetails(guestName.Trim(), phone.Trim(), date.Date, time, table.Trim(), guests);
-        NotifyReservationCounts();
-    }
-
-    public void UpdateReservationStatus(ReservationRecord reservation, string status)
-    {
-        reservation.SetStatus(status);
-        NotifyReservationCounts();
-    }
-
-    public void AddBill(string customer, string table, decimal amount)
-    {
-        if (string.IsNullOrWhiteSpace(customer) || string.IsNullOrWhiteSpace(table) || amount <= 0) return;
-        var number = 3000 + Bills.Count;
-        Bills.Insert(0, new BillRecord($"INV-{number}", customer.Trim(), table.Trim(), amount, "Unpaid",
-            DateTime.Now, "Unpaid", amount, 0m, 0m, 0m, 0m, "Demo bill created manually"));
-        NotifySalesSummary();
-    }
-
-    public void MarkBillPaid(BillRecord bill)
-    {
-        bill.SetStatus("Paid");
-        NotifySalesSummary();
     }
 
     private void NotifyReservationCounts()
@@ -980,24 +899,6 @@ public sealed class DashboardViewModel : BaseViewModel
     {
         table.SetStatus(status);
         NotifyTableCounts();
-    }
-
-    public void AddOrder(string item, string table, int quantity)
-    {
-        var number = $"ORD-{1001 + Orders.Count + DateTime.Now.Second}";
-        Orders.Insert(0, new OrderRecord(number, item, table, quantity, "Order Placed", DateTime.Now));
-        NotifyOrderCounts();
-    }
-
-    public void UpdateOrder(OrderRecord order, string item, string table, int quantity)
-    {
-        order.Update(item, table, quantity);
-    }
-
-    public void DeleteOrder(OrderRecord order)
-    {
-        Orders.Remove(order);
-        NotifyOrderCounts();
     }
 
     private void NotifyTableCounts()
