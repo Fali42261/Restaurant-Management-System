@@ -223,13 +223,17 @@ public sealed class GeneratedInvoiceDto
 public sealed class CheckoutResult
 {
     public int OrderId { get; set; }
+    public int TicketId { get; set; }
+    public int? BillId { get; set; }
     public string OrderNumber { get; set; } = "";
-    public string InvoiceNumber { get; set; } = "";
+    public string? InvoiceNumber { get; set; }
     public decimal Subtotal { get; set; }
     public decimal Discount { get; set; }
     public decimal Tax { get; set; }
     public decimal Total { get; set; }
     public decimal AmountPaid { get; set; }
+    public string PaymentStatus { get; set; } = "";
+    public string KotStatus { get; set; } = "";
     public string Status { get; set; } = "";
 }
 
