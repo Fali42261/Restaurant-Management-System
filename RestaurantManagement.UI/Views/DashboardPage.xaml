@@ -968,6 +968,7 @@
                             <VerticalStackLayout Spacing="10">
                                 <Label Text="ORDER STATUS BREAKDOWN" FontSize="14" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding ReportOrderStatuses}" Spacing="8">
+                                    <BindableLayout.EmptyView><Label Text="No order status data found." FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" /></BindableLayout.EmptyView>
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate>
                                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
@@ -1004,6 +1005,7 @@
                             <VerticalStackLayout Spacing="10">
                                 <Label Text="STAFF PERFORMANCE" FontSize="14" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding ReportStaffPerformance}" Spacing="8">
+                                    <BindableLayout.EmptyView><Label Text="No staff performance data found." FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" /></BindableLayout.EmptyView>
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate>
                                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
