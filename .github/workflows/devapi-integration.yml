@@ -165,6 +165,8 @@ jobs:
           CURRENT=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/current -H "Authorization: Bearer $SCOPED_TOKEN")
           echo "$CURRENT" | jq -e '.success == true and ((.data.status // .data.Status) == "Active") and ((.data.planCode // .data.PlanCode) == "PRO")' >/dev/null
           AUDIT_COUNT=$(sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.SubscriptionAudit WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0 AND ActionType IN (N'Created',N'Replaced',N'Activated');")
+          echo "Subscription audit count for restaurant $RESTAURANT_ID: [$AUDIT_COUNT]"
+          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -Q "SELECT ActionType, COUNT(*) AS EventCount FROM dbo.SubscriptionAudit WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0 GROUP BY ActionType ORDER BY ActionType;"
           test "$AUDIT_COUNT" -ge 3
 
 
@@ -185,7 +187,7 @@ jobs:
           curl -fsS -X PUT "http://127.0.0.1:5080/api/v1/tables/$TABLE_ID/status" \
             -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' -d '{"status":"Order Placed"}' | jq -e '.success == true' >/dev/null
           TABLE_LIST=$(curl -fsS http://127.0.0.1:5080/api/v1/tables -H "Authorization: Bearer $SCOPED_TOKEN")
-          echo "$TABLE_LIST" | jq -e --arg id "$TABLE_ID" 'any(.data[]; (.tableId // .TableId) == $id and (.status // .Status) == "Order Placed")' >/dev/null
+          echo "$TABLE_LIST" | jq -e --arg id "$TABLE_ID" 'any(.data[]; ((.tableId // .TableId) | tostring) == $id and (.status // .Status) == "Order Placed")' >/dev/null
           curl -fsS -X DELETE "http://127.0.0.1:5080/api/v1/tables/$TABLE_ID" -H "Authorization: Bearer $SCOPED_TOKEN" | jq -e '.success == true' >/dev/null
           curl -fsS -X DELETE "http://127.0.0.1:5080/api/v1/floors/$FLOOR_ID" -H "Authorization: Bearer $SCOPED_TOKEN" | jq -e '.success == true' >/dev/null
 
@@ -224,7 +226,7 @@ jobs:
 
           ORDERS=$(curl -fsS http://127.0.0.1:5080/api/v1/orders?pageNumber=1\&pageSize=10 \
             -H "Authorization: Bearer $SCOPED_TOKEN")
-          echo "$ORDERS" | jq -e --arg id "$ORDER_ID" '.success == true and any(.data.items[]; (.orderId // .OrderId) == $id and (.quantity // .Quantity) == 1 and ((.itemSummary // .ItemSummary) | contains("2")))' >/dev/null
+          echo "$ORDERS" | jq -e --arg id "$ORDER_ID" '.success == true and any(.data.items[]; ((.orderId // .OrderId) | tostring) == $id and (.quantity // .Quantity) == 1 and ((.itemSummary // .ItemSummary) | contains("2")))' >/dev/null
 
           BILLS=$(curl -fsS http://127.0.0.1:5080/api/v1/bills?pageNumber=1\&pageSize=10 \
             -H "Authorization: Bearer $SCOPED_TOKEN")
@@ -240,7 +242,7 @@ jobs:
 
           KOTS=$(curl -fsS http://127.0.0.1:5080/api/v1/kots?pageNumber=1\&pageSize=10 \
             -H "Authorization: Bearer $SCOPED_TOKEN")
-          echo "$KOTS" | jq -e --arg order "$ORDER_ID" 'any(.data.items[]; (.orderId // .OrderId) == $order)' >/dev/null
+          echo "$KOTS" | jq -e --arg order "$ORDER_ID" 'any(.data.items[]; ((.orderId // .OrderId) | tostring) == $order)' >/dev/null
 
           DB_CHECK=$(sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -h -1 -W \
             -Q "SET NOCOUNT ON; SELECT COUNT(1) FROM dbo.Restaurants WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0; SELECT COUNT(1) FROM dbo.UserRestaurants ur INNER JOIN dbo.Roles r ON r.RoleId=ur.RoleId WHERE ur.UserId=$USER_ID AND ur.RestaurantId=$RESTAURANT_ID AND r.RoleName=N'Owner' AND ur.IsDeleted=0; SELECT COUNT(1) FROM dbo.RefreshTokens WHERE UserId=$USER_ID;")
