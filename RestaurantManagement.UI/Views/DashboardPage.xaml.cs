@@ -1410,6 +1410,7 @@ public partial class DashboardPage : ContentPage
         ManagementPopup.IsVisible = false;
     }
 
+    // Reservation list, popup saves and status transitions are persisted through the restaurant-scoped API.
     private async Task LoadReservationsAsync(DashboardViewModel vm, bool showErrors = true)
     {
         try
