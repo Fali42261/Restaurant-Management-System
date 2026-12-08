@@ -2,8 +2,8 @@ namespace RestaurantManagement.UI.Models;
 
 public sealed class KitchenTicketApiModel
 {
-    public Guid TicketId { get; set; }
-    public Guid OrderId { get; set; }
+    public int TicketId { get; set; }
+    public int OrderId { get; set; }
     public string OrderNumber { get; set; } = string.Empty;
     public string OrderType { get; set; } = string.Empty;
     public string? Location { get; set; }
