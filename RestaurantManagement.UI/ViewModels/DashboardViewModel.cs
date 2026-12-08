@@ -158,7 +158,7 @@ public sealed class DashboardViewModel : BaseViewModel
         AdvanceKotCommand = new Command<KotTicket>(async ticket => await AdvanceKotAsync(ticket));
         RefreshKitchenCommand = new Command(async () => await RefreshKitchenAsync());
         NotifyOrderCounts();
-        InitializeSampleDashboardData();
+        _ = LoadDashboardSummaryAsync();
     }
 
     public string TodayRevenueText { get => _todayRevenueText; private set => SetProperty(ref _todayRevenueText, value); }
@@ -237,6 +237,7 @@ public sealed class DashboardViewModel : BaseViewModel
             var api = new AuthService();
             var summary = await api.GetDashboardSummaryAsync();
             if (summary is null) throw new InvalidOperationException("The dashboard API returned no data.");
+
             TodayRevenueText = $"₹{summary.TodaySales:N0}";
             ActiveOrdersText = summary.ActiveOrders.ToString();
             TodayOrdersDetailText = $"{summary.TodayOrders} orders today";
@@ -244,44 +245,11 @@ public sealed class DashboardViewModel : BaseViewModel
             AvailableTablesText = $"{summary.AvailableTables} available";
             TodayReservationsText = summary.TodayReservations.ToString();
             UpcomingGuestsText = $"{summary.UpcomingGuests} upcoming guests";
-
-            var today = DateTime.Today;
-            var from = today.AddDays(-6);
-            var sales = await api.GetDashboardSalesAsync(from, today);
-            var daily = Enumerable.Range(0, 7).Select(i => from.AddDays(i))
-                .Select(day => new { Day = day, Amount = sales.FirstOrDefault(x => x.SaleDate.Date == day.Date)?.GrossSales ?? 0m })
-                .ToArray();
-            var max = daily.Max(x => x.Amount);
-            var scale = max <= 0 ? 1m : max;
-            RevenueBar1Height = (double)Math.Max(2m, daily[0].Amount / scale * 145m);
-            RevenueBar2Height = (double)Math.Max(2m, daily[1].Amount / scale * 145m);
-            RevenueBar3Height = (double)Math.Max(2m, daily[2].Amount / scale * 145m);
-            RevenueBar4Height = (double)Math.Max(2m, daily[3].Amount / scale * 145m);
-            RevenueBar5Height = (double)Math.Max(2m, daily[4].Amount / scale * 145m);
-            RevenueBar6Height = (double)Math.Max(2m, daily[5].Amount / scale * 145m);
-            RevenueBar7Height = (double)Math.Max(2m, daily[6].Amount / scale * 145m);
-            RevenueDay1 = daily[0].Day.ToString("ddd");
-            RevenueDay2 = daily[1].Day.ToString("ddd");
-            RevenueDay3 = daily[2].Day.ToString("ddd");
-            RevenueDay4 = daily[3].Day.ToString("ddd");
-            RevenueDay5 = daily[4].Day.ToString("ddd");
-            RevenueDay6 = daily[5].Day.ToString("ddd");
-            RevenueDay7 = daily[6].Day.ToString("ddd");
-            RevenueAxisTop = max.ToString("0");
-            RevenueAxis75 = (max * .75m).ToString("0");
-            RevenueAxis50 = (max * .50m).ToString("0");
-            RevenueAxis25 = (max * .25m).ToString("0");
-
-            var topProducts = await api.GetDashboardTopProductsAsync(from, today);
-            DashboardTopProducts.Clear();
-            foreach (var product in topProducts)
-                DashboardTopProducts.Add(product);
-
-            DashboardDataStatus = "Live KPIs, 7-day sales chart and popular products connected.";
+            DashboardDataStatus = "Live dashboard KPIs connected to the selected restaurant.";
         }
         catch
         {
-            DashboardDataStatus = "Some dashboard data could not be loaded. Check API/database connection.";
+            DashboardDataStatus = "Dashboard data could not be loaded. Check API/database connection.";
         }
     }
 
