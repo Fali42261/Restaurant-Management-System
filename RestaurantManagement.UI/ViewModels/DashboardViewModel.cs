@@ -117,6 +117,8 @@ public sealed class DashboardViewModel : BaseViewModel
     public string UpcomingGuestsText { get => _upcomingGuestsText; private set => SetProperty(ref _upcomingGuestsText, value); }
     public string DashboardDataStatus { get => _dashboardDataStatus; private set => SetProperty(ref _dashboardDataStatus, value); }
     public ObservableCollection<DashboardTopProduct> DashboardTopProducts { get; } = new();
+    private bool _isRevenueDataEmpty = true;
+    public bool IsRevenueDataEmpty { get => _isRevenueDataEmpty; private set => SetProperty(ref _isRevenueDataEmpty, value); }
     private double _revenueBar1Height = 2, _revenueBar2Height = 2, _revenueBar3Height = 2, _revenueBar4Height = 2, _revenueBar5Height = 2, _revenueBar6Height = 2, _revenueBar7Height = 2;
     private string _revenueDay1 = "—", _revenueDay2 = "—", _revenueDay3 = "—", _revenueDay4 = "—", _revenueDay5 = "—", _revenueDay6 = "—", _revenueDay7 = "—";
     private string _revenueAxisTop = "0", _revenueAxis75 = "0", _revenueAxis50 = "0", _revenueAxis25 = "0";
@@ -157,6 +159,7 @@ public sealed class DashboardViewModel : BaseViewModel
             var to = DateTime.Today;
 
             var sales = await api.GetDashboardSalesAsync(from, to);
+            IsRevenueDataEmpty = sales is null || !sales.Any(point => point.GrossSales > 0);
             var dailySales = Enumerable.Range(0, 7)
                 .Select(offset => from.AddDays(offset))
                 .Select(day => new
@@ -200,6 +203,7 @@ public sealed class DashboardViewModel : BaseViewModel
         catch
         {
             DashboardTopProducts.Clear();
+            IsRevenueDataEmpty = true;
             for (var index = 0; index < 7; index++)
             {
                 SetRevenueBar(index, 2d);
