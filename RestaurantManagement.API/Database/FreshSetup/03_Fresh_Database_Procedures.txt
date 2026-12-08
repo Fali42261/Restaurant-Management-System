@@ -731,7 +731,7 @@ BEGIN
 
     SELECT TOP (10)
         OI.ProductName AS Name,
-        SUM(OI.Quantity) AS QuantitySold,
+        CONVERT(INT, SUM(OI.Quantity)) AS QuantitySold,
         SUM(OI.LineTotal) AS Sales
     FROM dbo.OrderItems OI
     INNER JOIN dbo.Orders O
