@@ -103,6 +103,30 @@ public sealed class AuthService : IAuthService
         return await Api.GetAsync<List<DashboardTopProduct>>(route, authorized: true, cancellationToken: cancellationToken) ?? [];
     }
 
+    public async Task<ReportsSummary?> GetReportsSummaryAsync(DateTime from, DateTime to, CancellationToken cancellationToken = default)
+    {
+        var route = $"{AppConfig.Routes.ReportsSummary}?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}";
+        return await Api.GetAsync<ReportsSummary>(route, authorized: true, cancellationToken: cancellationToken);
+    }
+
+    public async Task<List<ReportPaymentRow>> GetReportPaymentsAsync(DateTime from, DateTime to, CancellationToken cancellationToken = default)
+    {
+        var route = $"{AppConfig.Routes.ReportsPayments}?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}";
+        return await Api.GetAsync<List<ReportPaymentRow>>(route, authorized: true, cancellationToken: cancellationToken) ?? [];
+    }
+
+    public async Task<List<ReportOrderStatusRow>> GetReportOrderStatusesAsync(DateTime from, DateTime to, CancellationToken cancellationToken = default)
+    {
+        var route = $"{AppConfig.Routes.ReportsOrderStatuses}?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}";
+        return await Api.GetAsync<List<ReportOrderStatusRow>>(route, authorized: true, cancellationToken: cancellationToken) ?? [];
+    }
+
+    public async Task<List<ReportStaffPerformanceRow>> GetReportStaffPerformanceAsync(DateTime from, DateTime to, CancellationToken cancellationToken = default)
+    {
+        var route = $"{AppConfig.Routes.ReportsStaffPerformance}?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}";
+        return await Api.GetAsync<List<ReportStaffPerformanceRow>>(route, authorized: true, cancellationToken: cancellationToken) ?? [];
+    }
+
     public async Task<List<KitchenTicketApiModel>> GetKitchenTicketsAsync(CancellationToken cancellationToken = default)
     {
         var page = await Api.GetAsync<PagedApiResult<KitchenTicketApiModel>>(AppConfig.Routes.KitchenTickets, authorized: true, cancellationToken: cancellationToken);
@@ -189,4 +213,44 @@ public sealed class AuthService : IAuthService
     }
 
 
+}
+
+
+public sealed class ReportsSummary
+{
+    public decimal PaidRevenue { get; set; }
+    public decimal OutstandingAmount { get; set; }
+    public decimal Discounts { get; set; }
+    public decimal TaxAmount { get; set; }
+    public int TotalBills { get; set; }
+    public int PaidBills { get; set; }
+    public int UnpaidBills { get; set; }
+    public int TotalOrders { get; set; }
+    public int CompletedOrders { get; set; }
+    public int OpenOrders { get; set; }
+    public int CancelledOrders { get; set; }
+    public int Reservations { get; set; }
+}
+
+public sealed class ReportPaymentRow
+{
+    public string PaymentMethod { get; set; } = "";
+    public int PaymentCount { get; set; }
+    public decimal TotalAmount { get; set; }
+}
+
+public sealed class ReportOrderStatusRow
+{
+    public string Status { get; set; } = "";
+    public int OrderCount { get; set; }
+    public decimal OrderValue { get; set; }
+}
+
+public sealed class ReportStaffPerformanceRow
+{
+    public int UserId { get; set; }
+    public string StaffName { get; set; } = "";
+    public int OrderCount { get; set; }
+    public int CompletedOrders { get; set; }
+    public decimal CompletedSales { get; set; }
 }
