@@ -762,3 +762,305 @@ FROM sys.procedures
 WHERE name IN (N'usp_Dashboard_Sales', N'usp_Dashboard_TopProducts')
 ORDER BY name;
 GO
+
+/* ============================================================================
+   17. RESERVATIONS
+   Existing dbo.Reservations and dbo.RestaurantTables tables are reused.
+   CREATE OR ALTER keeps this script safe to re-run; no duplicate procedures.
+============================================================================ */
+
+/* 17.1 Get one reservation (restaurant scoped) */
+CREATE OR ALTER PROCEDURE dbo.usp_Reservations_GetById
+    @ReservationId INT,
+    @RestaurantId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT r.ReservationId, r.GuestName, r.MobileNumber, r.GuestEmail,
+           r.ReservationDate, r.ReservationTime, r.GuestCount,
+           r.RestaurantTableId AS TableId, t.TableName,
+           r.ReservationStatus AS Status, r.SpecialRequest AS Notes,
+           r.CreatedDate AS CreatedAt
+    FROM dbo.Reservations r
+    LEFT JOIN dbo.RestaurantTables t
+      ON t.RestaurantTableId = r.RestaurantTableId
+     AND t.RestaurantId = r.RestaurantId
+     AND t.IsDeleted = 0
+    WHERE r.ReservationId = @ReservationId
+      AND r.RestaurantId = @RestaurantId
+      AND r.IsDeleted = 0;
+END;
+GO
+
+/* 17.2 List reservations with optional filters and paging */
+CREATE OR ALTER PROCEDURE dbo.usp_Reservations_List
+    @RestaurantId INT,
+    @PageNumber INT = 1,
+    @PageSize INT = 25,
+    @ReservationDate DATE = NULL,
+    @Status NVARCHAR(30) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SET @PageNumber = CASE WHEN @PageNumber < 1 THEN 1 ELSE @PageNumber END;
+    SET @PageSize = CASE WHEN @PageSize < 1 THEN 25
+                         WHEN @PageSize > 100 THEN 100 ELSE @PageSize END;
+
+    SELECT r.ReservationId, r.GuestName, r.MobileNumber, r.GuestEmail,
+           r.ReservationDate, r.ReservationTime, r.GuestCount,
+           r.RestaurantTableId AS TableId, t.TableName,
+           r.ReservationStatus AS Status, r.SpecialRequest AS Notes,
+           r.CreatedDate AS CreatedAt
+    FROM dbo.Reservations r
+    LEFT JOIN dbo.RestaurantTables t
+      ON t.RestaurantTableId = r.RestaurantTableId
+     AND t.RestaurantId = r.RestaurantId
+     AND t.IsDeleted = 0
+    WHERE r.RestaurantId = @RestaurantId
+      AND r.IsDeleted = 0
+      AND (@ReservationDate IS NULL OR r.ReservationDate = @ReservationDate)
+      AND (@Status IS NULL OR r.ReservationStatus = @Status)
+    ORDER BY r.ReservationDate DESC, r.ReservationTime DESC, r.ReservationId DESC
+    OFFSET (@PageNumber - 1) * @PageSize ROWS
+    FETCH NEXT @PageSize ROWS ONLY;
+END;
+GO
+
+/* 17.3 Create reservation; throws clear SQL errors for invalid table/capacity/conflict */
+CREATE OR ALTER PROCEDURE dbo.usp_Reservations_Create
+    @RestaurantId INT,
+    @RestaurantTableId INT = NULL,
+    @GuestName NVARCHAR(150),
+    @MobileNumber NVARCHAR(25),
+    @ReservationDate DATE,
+    @ReservationTime TIME(0),
+    @GuestCount INT,
+    @SpecialRequest NVARCHAR(1000) = NULL,
+    @UserId INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF NULLIF(LTRIM(RTRIM(@GuestName)), N'') IS NULL OR @GuestCount < 1
+        THROW 51001, 'Guest name and a positive guest count are required.', 1;
+
+    BEGIN TRANSACTION;
+
+    IF @RestaurantTableId IS NOT NULL
+    BEGIN
+        DECLARE @Capacity INT;
+
+        SELECT @Capacity = Capacity
+        FROM dbo.RestaurantTables WITH (UPDLOCK, HOLDLOCK)
+        WHERE RestaurantTableId = @RestaurantTableId
+          AND RestaurantId = @RestaurantId
+          AND IsDeleted = 0
+          AND TableStatus <> N'OutOfService';
+
+        IF @Capacity IS NULL
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51002, 'Selected table was not found in this restaurant or is unavailable.', 1;
+        END;
+
+        IF @GuestCount > @Capacity
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51003, 'Guest count exceeds the selected table capacity.', 1;
+        END;
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM dbo.Reservations WITH (UPDLOCK, HOLDLOCK)
+            WHERE RestaurantId = @RestaurantId
+              AND RestaurantTableId = @RestaurantTableId
+              AND ReservationDate = @ReservationDate
+              AND ABS(DATEDIFF(MINUTE, CAST(ReservationTime AS DATETIME2),
+                               CAST(@ReservationTime AS DATETIME2))) < 90
+              AND IsDeleted = 0
+              AND ReservationStatus IN (N'Pending', N'Confirmed')
+        )
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51004, 'This table already has a reservation around the selected time.', 1;
+        END;
+    END;
+
+    INSERT dbo.Reservations
+        (RestaurantId, RestaurantTableId, GuestName, MobileNumber,
+         ReservationDate, ReservationTime, GuestCount, ReservationStatus,
+         SpecialRequest, CreatedBy, CreatedDate, IsDeleted)
+    VALUES
+        (@RestaurantId, @RestaurantTableId, LTRIM(RTRIM(@GuestName)),
+         LTRIM(RTRIM(@MobileNumber)), @ReservationDate, @ReservationTime,
+         @GuestCount, N'Pending', @SpecialRequest, @UserId, SYSUTCDATETIME(), 0);
+
+    DECLARE @NewReservationId INT = CONVERT(INT, SCOPE_IDENTITY());
+    COMMIT TRANSACTION;
+
+    SELECT @NewReservationId AS ReservationId;
+END;
+GO
+
+/* 17.4 Update pending/confirmed reservation */
+CREATE OR ALTER PROCEDURE dbo.usp_Reservations_Update
+    @ReservationId INT,
+    @RestaurantId INT,
+    @RestaurantTableId INT = NULL,
+    @GuestName NVARCHAR(150),
+    @MobileNumber NVARCHAR(25),
+    @ReservationDate DATE,
+    @ReservationTime TIME(0),
+    @GuestCount INT,
+    @SpecialRequest NVARCHAR(1000) = NULL,
+    @UserId INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF NULLIF(LTRIM(RTRIM(@GuestName)), N'') IS NULL OR @GuestCount < 1
+        THROW 51001, 'Guest name and a positive guest count are required.', 1;
+
+    BEGIN TRANSACTION;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM dbo.Reservations WITH (UPDLOCK, HOLDLOCK)
+        WHERE ReservationId = @ReservationId
+          AND RestaurantId = @RestaurantId
+          AND IsDeleted = 0
+          AND ReservationStatus IN (N'Pending', N'Confirmed')
+    )
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51005, 'Reservation was not found or cannot be edited in its current status.', 1;
+    END;
+
+    IF @RestaurantTableId IS NOT NULL
+    BEGIN
+        DECLARE @Capacity INT;
+
+        SELECT @Capacity = Capacity
+        FROM dbo.RestaurantTables WITH (UPDLOCK, HOLDLOCK)
+        WHERE RestaurantTableId = @RestaurantTableId
+          AND RestaurantId = @RestaurantId
+          AND IsDeleted = 0
+          AND TableStatus <> N'OutOfService';
+
+        IF @Capacity IS NULL
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51002, 'Selected table was not found in this restaurant or is unavailable.', 1;
+        END;
+
+        IF @GuestCount > @Capacity
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51003, 'Guest count exceeds the selected table capacity.', 1;
+        END;
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM dbo.Reservations WITH (UPDLOCK, HOLDLOCK)
+            WHERE RestaurantId = @RestaurantId
+              AND RestaurantTableId = @RestaurantTableId
+              AND ReservationId <> @ReservationId
+              AND ReservationDate = @ReservationDate
+              AND ABS(DATEDIFF(MINUTE, CAST(ReservationTime AS DATETIME2),
+                               CAST(@ReservationTime AS DATETIME2))) < 90
+              AND IsDeleted = 0
+              AND ReservationStatus IN (N'Pending', N'Confirmed')
+        )
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51004, 'This table already has a reservation around the selected time.', 1;
+        END;
+    END;
+
+    UPDATE dbo.Reservations
+    SET RestaurantTableId = @RestaurantTableId,
+        GuestName = LTRIM(RTRIM(@GuestName)),
+        MobileNumber = LTRIM(RTRIM(@MobileNumber)),
+        ReservationDate = @ReservationDate,
+        ReservationTime = @ReservationTime,
+        GuestCount = @GuestCount,
+        SpecialRequest = @SpecialRequest,
+        UpdatedBy = @UserId,
+        UpdatedDate = SYSUTCDATETIME()
+    WHERE ReservationId = @ReservationId
+      AND RestaurantId = @RestaurantId
+      AND IsDeleted = 0;
+
+    COMMIT TRANSACTION;
+    SELECT CAST(1 AS BIT) AS Updated;
+END;
+GO
+
+/* 17.5 Change reservation status */
+CREATE OR ALTER PROCEDURE dbo.usp_Reservations_UpdateStatus
+    @ReservationId INT,
+    @RestaurantId INT,
+    @Status NVARCHAR(30),
+    @UserId INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @Status NOT IN (N'Pending', N'Confirmed', N'Cancelled',
+                       N'Seated', N'Completed', N'NoShow')
+        THROW 51006, 'Invalid reservation status.', 1;
+
+    UPDATE dbo.Reservations
+    SET ReservationStatus = @Status,
+        UpdatedBy = @UserId,
+        UpdatedDate = SYSUTCDATETIME()
+    WHERE ReservationId = @ReservationId
+      AND RestaurantId = @RestaurantId
+      AND IsDeleted = 0;
+
+    SELECT @@ROWCOUNT AS AffectedRows;
+END;
+GO
+
+/* 17.6 Soft delete reservation */
+CREATE OR ALTER PROCEDURE dbo.usp_Reservations_Delete
+    @ReservationId INT,
+    @RestaurantId INT,
+    @UserId INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    UPDATE dbo.Reservations
+    SET IsDeleted = 1,
+        DeletedBy = @UserId,
+        DeletedDate = SYSUTCDATETIME()
+    WHERE ReservationId = @ReservationId
+      AND RestaurantId = @RestaurantId
+      AND IsDeleted = 0;
+
+    SELECT @@ROWCOUNT AS AffectedRows;
+END;
+GO
+
+/* Reservations procedure installation verification */
+SELECT SCHEMA_NAME(schema_id) AS SchemaName, name AS ProcedureName, modify_date
+FROM sys.procedures
+WHERE name IN
+(
+    N'usp_Reservations_GetById',
+    N'usp_Reservations_List',
+    N'usp_Reservations_Create',
+    N'usp_Reservations_Update',
+    N'usp_Reservations_UpdateStatus',
+    N'usp_Reservations_Delete'
+)
+ORDER BY name;
+GO
