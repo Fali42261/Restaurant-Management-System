@@ -22,7 +22,8 @@ public sealed class UsersController(SqlDataAccess db, IPasswordHasher<string> ha
             P("@PageNumber", page),
             P("@PageSize", size + 1),
             P("@Search", string.IsNullOrWhiteSpace(search) ? null : search.Trim()),
-            P("@RestaurantId", CurrentRestaurantId));
+            P("@RestaurantId", CurrentRestaurantId),
+            P("@ActorRole", User.IsInRole("Owner") ? "Owner" : "Manager"));
 
         var hasMore = rows.Count > size;
         if (hasMore) rows.RemoveAt(size);
