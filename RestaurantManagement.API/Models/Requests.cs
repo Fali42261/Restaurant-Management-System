@@ -27,3 +27,4 @@ public sealed record UpdateInventoryItemRequest(string Name,string Unit,decimal 
 public sealed record ReplaceOrderItemsRequest(List<OrderItemRequest> Items);
 
 public sealed record CreateRestaurantRequest(string Name, string MobileNumber, string Address, TimeSpan OpeningTime, TimeSpan ClosingTime, string[] OperatingDays);
+public sealed record CreateStaffRequest(string FullName, string Email, string MobileNumber, string Password, string Role);
