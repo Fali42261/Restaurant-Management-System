@@ -18,7 +18,7 @@ public sealed class StaffRecord
     public bool IsActive { get; set; }
     public string StatusText => IsActive ? "Active" : "Inactive";
     public string StatusActionText => IsActive ? "Deactivate" : "Activate";
-    public string StatusColor => IsActive ? "#17804A" : "#B42318";
+    public Microsoft.Maui.Graphics.Color StatusColor => IsActive ? Microsoft.Maui.Graphics.Color.FromArgb("#17804A") : Microsoft.Maui.Graphics.Color.FromArgb("#B42318");
 }
 
 public sealed record StaffCreateRequest(string FullName, string Email, string MobileNumber, string Password, string Role);
