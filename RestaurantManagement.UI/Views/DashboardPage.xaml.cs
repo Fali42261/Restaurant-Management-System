@@ -36,7 +36,9 @@ public partial class DashboardPage : ContentPage
         BindingContext = vm;
         AttachViewModel(vm);
         StaffList.ItemsSource = _staffMembers;
-        StaffRolePicker.ItemsSource = new[] { "Staff", "Manager" };
+        StaffRolePicker.ItemsSource = string.Equals(RestaurantSession.User?.Role, "Owner", StringComparison.OrdinalIgnoreCase)
+            ? new[] { "Staff", "Manager" }
+            : new[] { "Staff" };
         StaffRolePicker.SelectedIndex = 0;
         ReservationStatusFilterPicker.ItemsSource = new[] { "All statuses", "Pending", "Confirmed", "Seated", "Completed", "Cancelled", "NoShow" };
         ReservationStatusFilterPicker.SelectedIndex = 0;
