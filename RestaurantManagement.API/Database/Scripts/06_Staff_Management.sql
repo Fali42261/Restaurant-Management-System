@@ -3,7 +3,8 @@ CREATE OR ALTER PROCEDURE dbo.usp_Staff_ListPaged
     @PageNumber INT = 1,
     @PageSize INT = 25,
     @Search NVARCHAR(150) = NULL,
-    @RestaurantId INT
+    @RestaurantId INT,
+    @ActorRole NVARCHAR(30)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -17,6 +18,7 @@ BEGIN
     INNER JOIN dbo.Roles R ON R.RoleId = UR.RoleId AND R.IsDeleted = 0
     WHERE U.IsDeleted = 0
       AND R.RoleName IN (N'Manager', N'Staff')
+      AND (@ActorRole = N'Owner' OR R.RoleName = N'Staff')
       AND (@Search IS NULL OR U.FullName LIKE N'%' + @Search + N'%'
            OR U.Email LIKE N'%' + @Search + N'%' OR U.MobileNumber LIKE N'%' + @Search + N'%')
     ORDER BY U.FullName, U.UserId
