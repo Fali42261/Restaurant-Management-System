@@ -806,7 +806,7 @@ BEGIN
 
     SET @PageNumber = CASE WHEN @PageNumber < 1 THEN 1 ELSE @PageNumber END;
     SET @PageSize = CASE WHEN @PageSize < 1 THEN 25
-                         WHEN @PageSize > 100 THEN 100 ELSE @PageSize END;
+                         WHEN @PageSize > 101 THEN 101 ELSE @PageSize END;
 
     SELECT r.ReservationId, r.GuestName, r.MobileNumber, r.GuestEmail,
            r.ReservationDate, r.ReservationTime, r.GuestCount,
