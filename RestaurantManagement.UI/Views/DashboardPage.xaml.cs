@@ -3,6 +3,7 @@ using RestaurantManagement.UI.Services.Api;
 using RestaurantManagement.UI.Configuration;
 using System.Text.Json;
 using System.Globalization;
+using System.Collections.ObjectModel;
 using RestaurantManagement.UI.Models;
 using RestaurantManagement.UI.ViewModels;
 
@@ -14,6 +15,9 @@ public partial class DashboardPage : ContentPage
     private double _lastHeight = -1;
     private bool _changingRestaurant;
     private readonly ApiClient _apiClient = new();
+    private readonly StaffApiService _staffApi = new();
+    private readonly ObservableCollection<StaffRecord> _staffMembers = new();
+    private StaffRecord? _editingStaff;
     private string _selectedBillingCycle = "Monthly";
     private string? _currentSubscriptionPlanCode;
     private readonly Dictionary<string, int> _productIds = new(StringComparer.OrdinalIgnoreCase);
@@ -31,6 +35,9 @@ public partial class DashboardPage : ContentPage
         var vm = new DashboardViewModel();
         BindingContext = vm;
         AttachViewModel(vm);
+        StaffList.ItemsSource = _staffMembers;
+        StaffRolePicker.ItemsSource = new[] { "Staff", "Manager" };
+        StaffRolePicker.SelectedIndex = 0;
         ReservationStatusFilterPicker.ItemsSource = new[] { "All statuses", "Pending", "Confirmed", "Seated", "Completed", "Cancelled", "NoShow" };
         ReservationStatusFilterPicker.SelectedIndex = 0;
         ReservationFilterDatePicker.Date = DateTime.Today;
@@ -853,12 +860,17 @@ public partial class DashboardPage : ContentPage
         if (BindingContext is DashboardViewModel vm)
             vm.NavigateCommand.Execute("Settings");
         SelectSettingsTab("Staff");
+        _ = LoadStaffAsync();
         ((Border)FindByName("UserMenu")).IsVisible = false;
     }
     private void SubscriptionMenuClicked(object sender, EventArgs e) { ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Subscription"); ((Border)FindByName("UserMenu")).IsVisible = false; }
     private void SettingsMenuTapped(object sender, TappedEventArgs e) => SettingsMenuClicked(sender, EventArgs.Empty);
 
-    private void SettingsStaffTabClicked(object sender, EventArgs e) => SelectSettingsTab("Staff");
+    private void SettingsStaffTabClicked(object sender, EventArgs e)
+    {
+        SelectSettingsTab("Staff");
+        _ = LoadStaffAsync();
+    }
     private void SettingsRolesTabClicked(object sender, EventArgs e) => SelectSettingsTab("Roles");
     private void SettingsAccountTabClicked(object sender, EventArgs e) => SelectSettingsTab("Account");
 
@@ -876,6 +888,132 @@ public partial class DashboardPage : ContentPage
         SetSettingsTabButton((Button)FindByName("SettingsRolesTabButton"), roles);
         SetSettingsTabButton((Button)FindByName("SettingsAccountTabButton"), account);
     }
+
+
+    private async Task LoadStaffAsync()
+    {
+        StaffLoadStatus.Text = "Loading staff records...";
+        try
+        {
+            var result = await _staffApi.GetStaffAsync();
+            _staffMembers.Clear();
+            foreach (var item in result?.Items ?? [])
+                _staffMembers.Add(item);
+            StaffLoadStatus.Text = _staffMembers.Count == 0
+                ? "No staff records found for this restaurant."
+                : $"Showing {_staffMembers.Count} staff member(s).";
+        }
+        catch (Exception ex)
+        {
+            _staffMembers.Clear();
+            StaffLoadStatus.Text = $"Unable to load staff: {ex.Message}";
+        }
+    }
+
+    private void RefreshStaffClicked(object sender, EventArgs e) => _ = LoadStaffAsync();
+
+    private void AddStaffClicked(object sender, EventArgs e)
+    {
+        _editingStaff = null;
+        StaffEditorTitle.Text = "Add Staff";
+        StaffNameEntry.Text = string.Empty;
+        StaffEmailEntry.Text = string.Empty;
+        StaffMobileEntry.Text = string.Empty;
+        StaffPasswordEntry.Text = string.Empty;
+        StaffPasswordContainer.IsVisible = true;
+        StaffRolePicker.SelectedItem = "Staff";
+        StaffActiveSwitch.IsToggled = true;
+        StaffEditorPanel.IsVisible = true;
+    }
+
+    private void EditStaffClicked(object sender, EventArgs e)
+    {
+        if (sender is not Button button || button.CommandParameter is not StaffRecord staff) return;
+        _editingStaff = staff;
+        StaffEditorTitle.Text = "Edit Staff";
+        StaffNameEntry.Text = staff.FullName;
+        StaffEmailEntry.Text = staff.Email;
+        StaffMobileEntry.Text = staff.MobileNumber;
+        StaffPasswordEntry.Text = string.Empty;
+        StaffPasswordContainer.IsVisible = false;
+        StaffRolePicker.SelectedItem = staff.Role;
+        StaffActiveSwitch.IsToggled = staff.IsActive;
+        StaffEditorPanel.IsVisible = true;
+    }
+
+    private void CancelStaffClicked(object sender, EventArgs e) => StaffEditorPanel.IsVisible = false;
+
+    private async void SaveStaffClicked(object sender, EventArgs e)
+    {
+        var fullName = StaffNameEntry.Text?.Trim() ?? string.Empty;
+        var email = StaffEmailEntry.Text?.Trim() ?? string.Empty;
+        var mobile = StaffMobileEntry.Text?.Trim() ?? string.Empty;
+        var role = StaffRolePicker.SelectedItem?.ToString() ?? "Staff";
+        if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(mobile))
+        {
+            await DisplayAlert("Validation", "Full name, email and mobile number are required.", "OK");
+            return;
+        }
+
+        try
+        {
+            if (_editingStaff is null)
+            {
+                var password = StaffPasswordEntry.Text ?? string.Empty;
+                if (!IsStrongStaffPassword(password))
+                {
+                    await DisplayAlert("Validation", "Password must contain at least 8 characters with uppercase, lowercase, number and symbol.", "OK");
+                    return;
+                }
+                await _staffApi.CreateStaffAsync(new StaffCreateRequest(fullName, email, mobile, password, role));
+            }
+            else
+            {
+                await _staffApi.UpdateStaffAsync(_editingStaff.UserId,
+                    new StaffUpdateRequest(fullName, email, mobile, role, StaffActiveSwitch.IsToggled));
+            }
+
+            StaffEditorPanel.IsVisible = false;
+            await LoadStaffAsync();
+            await DisplayAlert("Success", _editingStaff is null ? "Staff member added." : "Staff member updated.", "OK");
+            _editingStaff = null;
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Staff Management", ex.Message, "OK");
+        }
+    }
+
+    private async void ToggleStaffStatusClicked(object sender, EventArgs e)
+    {
+        if (sender is not Button button || button.CommandParameter is not StaffRecord staff) return;
+        var newStatus = !staff.IsActive;
+        var action = newStatus ? "activate" : "deactivate";
+        if (!await DisplayAlert("Confirm status", $"Do you want to {action} {staff.FullName}?", "Yes", "Cancel")) return;
+        try
+        {
+            await _staffApi.UpdateStaffAsync(staff.UserId,
+                new StaffUpdateRequest(staff.FullName, staff.Email, staff.MobileNumber, staff.Role, newStatus));
+            await LoadStaffAsync();
+        }
+        catch (Exception ex) { await DisplayAlert("Staff Management", ex.Message, "OK"); }
+    }
+
+    private async void DeleteStaffClicked(object sender, EventArgs e)
+    {
+        if (sender is not Button button || button.CommandParameter is not StaffRecord staff) return;
+        if (!await DisplayAlert("Remove staff", $"Remove {staff.FullName} from this restaurant?", "Remove", "Cancel")) return;
+        try
+        {
+            await _staffApi.DeleteStaffAsync(staff.UserId);
+            await LoadStaffAsync();
+        }
+        catch (Exception ex) { await DisplayAlert("Staff Management", ex.Message, "OK"); }
+    }
+
+    private static bool IsStrongStaffPassword(string value) =>
+        value.Length >= 8 && value.Any(char.IsUpper) && value.Any(char.IsLower) &&
+        value.Any(char.IsDigit) && value.Any(c => !char.IsLetterOrDigit(c));
 
     private static void SetSettingsTabButton(Button button, bool selected)
     {
