@@ -71,6 +71,10 @@ public static class AppConfig
         public const string DeleteOrder = "api/v1/orders/{0}";
         public const string PayBill = "api/v1/pos/bills/{0}/pay";
         public const string UpdateKotStatus = "api/v1/kots/{0}/status";
+        public const string StaffList = "api/v1/users/staff?pageNumber=1&pageSize=100";
+        public const string StaffCreate = "api/v1/users/staff";
+        public const string StaffUpdate = "api/v1/users/{0}";
+        public const string StaffDelete = "api/v1/users/{0}";
         public const string SubscriptionPlans = "api/v1/settings/subscriptions/plans";
         public const string CurrentSubscription = "api/v1/settings/subscriptions/current";
         public const string SubscriptionHistory = "api/v1/settings/subscriptions/history";
