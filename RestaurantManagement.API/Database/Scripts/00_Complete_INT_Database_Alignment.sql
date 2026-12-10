@@ -496,6 +496,8 @@ BEGIN
     PaymentMethod NVARCHAR(30) NOT NULL,
     Amount DECIMAL(18,2) NOT NULL,
     PaymentStatus NVARCHAR(30) NOT NULL CONSTRAINT DF_Payments_Status DEFAULT('Completed'),
+    CashReceived DECIMAL(18,2) NOT NULL CONSTRAINT DF_Payments_CashReceived DEFAULT(0),
+    ChangeAmount DECIMAL(18,2) NOT NULL CONSTRAINT DF_Payments_ChangeAmount DEFAULT(0),
     PaidDate DATETIME2(0) NOT NULL CONSTRAINT DF_Payments_PaidDate DEFAULT(SYSUTCDATETIME()),
     Notes NVARCHAR(500) NULL,
     CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Payments_CreatedDate DEFAULT(SYSUTCDATETIME()),
@@ -508,6 +510,12 @@ BEGIN
     CONSTRAINT CK_Payments_Amount CHECK(Amount>0)
 );
 END;
+GO
+
+IF COL_LENGTH(N'dbo.Payments',N'CashReceived') IS NULL
+    ALTER TABLE dbo.Payments ADD CashReceived DECIMAL(18,2) NOT NULL CONSTRAINT DF_Payments_CashReceived DEFAULT(0) WITH VALUES;
+IF COL_LENGTH(N'dbo.Payments',N'ChangeAmount') IS NULL
+    ALTER TABLE dbo.Payments ADD ChangeAmount DECIMAL(18,2) NOT NULL CONSTRAINT DF_Payments_ChangeAmount DEFAULT(0) WITH VALUES;
 GO
 
 /* ============================================================================
@@ -3449,6 +3457,7 @@ BEGIN
         SELECT
             kt.KitchenTicketId AS TicketId,
             kt.OrderId,
+            kt.TicketNumber,
             o.OrderNumber,
             o.OrderType,
             o.RestaurantTableId AS TableId,
@@ -3481,7 +3490,7 @@ BEGIN
             kt.CreatedDate, kt.UpdatedDate
     )
     SELECT
-        TicketId, OrderId, OrderNumber, OrderType, TableId, Location,
+        TicketId, OrderId, TicketNumber, OrderNumber, OrderType, TableId, Location,
         Status, CreatedAt, UpdatedAt, COALESCE(Items, N'') AS Items
     FROM TicketRows
     ORDER BY CreatedAt DESC, TicketId DESC
@@ -3492,50 +3501,82 @@ GO
 
 CREATE OR ALTER PROCEDURE dbo.usp_KitchenTicket_UpdateStatus
     @TicketId INT,
-    @Status NVARCHAR(30)
+    @Status NVARCHAR(30),
+    @UpdatedBy INT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @RestaurantId INT = TRY_CONVERT(INT, SESSION_CONTEXT(N'RestaurantId'));
-    DECLARE @CurrentStatus NVARCHAR(30);
+    DECLARE @CurrentStatus NVARCHAR(30), @OrderId INT, @TableId INT, @Now DATETIME2(0)=SYSUTCDATETIME();
 
-    SELECT @CurrentStatus = TicketStatus
-    FROM dbo.KitchenTickets
-    WHERE KitchenTicketId = @TicketId
-      AND RestaurantId = @RestaurantId
-      AND IsDeleted = 0;
+    SELECT @CurrentStatus=kt.TicketStatus,@OrderId=kt.OrderId,@TableId=o.RestaurantTableId
+    FROM dbo.KitchenTickets kt
+    INNER JOIN dbo.Orders o ON o.OrderId=kt.OrderId AND o.RestaurantId=kt.RestaurantId AND o.IsDeleted=0
+    WHERE kt.KitchenTicketId=@TicketId AND kt.RestaurantId=@RestaurantId AND kt.IsDeleted=0;
 
     IF @CurrentStatus IS NULL
-    BEGIN
-        SELECT CAST(0 AS INT) AS UpdatedRows, N'NotFound' AS Outcome;
-        RETURN;
-    END;
+    BEGIN SELECT CAST(0 AS INT) AS UpdatedRows,N'NotFound' AS Outcome; RETURN; END;
 
     IF NOT
     (
-        (@CurrentStatus = N'New' AND @Status IN (N'Preparing', N'Cancelled'))
-        OR (@CurrentStatus = N'Preparing' AND @Status IN (N'Ready', N'Cancelled'))
-        OR (@CurrentStatus = N'Ready' AND @Status IN (N'Served', N'Cancelled'))
+        (@CurrentStatus=N'New' AND @Status IN(N'Preparing',N'Cancelled'))
+        OR (@CurrentStatus=N'Preparing' AND @Status IN(N'Ready',N'Cancelled'))
+        OR (@CurrentStatus=N'Ready' AND @Status IN(N'Served',N'Cancelled'))
     )
-    BEGIN
-        SELECT CAST(0 AS INT) AS UpdatedRows, N'InvalidTransition' AS Outcome;
-        RETURN;
-    END;
+    BEGIN SELECT CAST(0 AS INT) AS UpdatedRows,N'InvalidTransition' AS Outcome; RETURN; END;
 
-    UPDATE dbo.KitchenTickets
-    SET TicketStatus = @Status,
-        UpdatedDate = SYSUTCDATETIME()
-    WHERE KitchenTicketId = @TicketId
-      AND RestaurantId = @RestaurantId
-      AND IsDeleted = 0
-      AND TicketStatus = @CurrentStatus;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        UPDATE dbo.KitchenTickets
+        SET TicketStatus=@Status,
+            StartedDate=CASE WHEN @Status=N'Preparing' AND StartedDate IS NULL THEN @Now ELSE StartedDate END,
+            CompletedDate=CASE WHEN @Status IN(N'Served',N'Cancelled') THEN @Now ELSE CompletedDate END,
+            UpdatedBy=@UpdatedBy,UpdatedDate=@Now
+        WHERE KitchenTicketId=@TicketId AND RestaurantId=@RestaurantId
+          AND IsDeleted=0 AND TicketStatus=@CurrentStatus;
 
-    DECLARE @UpdatedRows INT = @@ROWCOUNT;
+        DECLARE @UpdatedRows INT=@@ROWCOUNT;
+        IF @UpdatedRows=1
+        BEGIN
+            UPDATE dbo.Orders
+            SET OrderStatus=CASE
+                    WHEN @Status=N'Served' AND EXISTS
+                    (
+                        SELECT 1 FROM dbo.Bills b
+                        WHERE b.OrderId=@OrderId AND b.RestaurantId=@RestaurantId AND b.IsDeleted=0
+                          AND b.BillStatus=N'Paid' AND b.AmountPaid>=b.TotalAmount
+                    ) THEN N'Completed'
+                    ELSE @Status
+                END,
+                UpdatedBy=@UpdatedBy,UpdatedDate=@Now
+            WHERE OrderId=@OrderId AND RestaurantId=@RestaurantId AND IsDeleted=0;
 
-    SELECT
-        @UpdatedRows AS UpdatedRows,
-        CASE WHEN @UpdatedRows = 1 THEN N'Updated' ELSE N'Conflict' END AS Outcome;
+            IF @TableId IS NOT NULL
+            BEGIN
+                UPDATE dbo.RestaurantTables
+                SET TableStatus=CASE
+                        WHEN @Status=N'Cancelled' THEN N'Available'
+                        WHEN @Status=N'Served' AND EXISTS
+                        (
+                            SELECT 1 FROM dbo.Bills b
+                            WHERE b.OrderId=@OrderId AND b.RestaurantId=@RestaurantId AND b.IsDeleted=0
+                              AND b.BillStatus=N'Paid' AND b.AmountPaid>=b.TotalAmount
+                        ) THEN N'Available'
+                        ELSE @Status
+                    END,
+                    UpdatedBy=@UpdatedBy,UpdatedDate=@Now
+                WHERE RestaurantTableId=@TableId AND RestaurantId=@RestaurantId AND IsDeleted=0;
+            END;
+        END;
+        COMMIT TRANSACTION;
+        SELECT @UpdatedRows AS UpdatedRows,CASE WHEN @UpdatedRows=1 THEN N'Updated' ELSE N'Conflict' END AS Outcome;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
 END;
 GO
 CREATE OR ALTER PROCEDURE dbo.usp_InventoryItems_ListPaged
