@@ -57,6 +57,8 @@ jobs:
           # CI uses a disposable SQL Server container. Exercise the exact consolidated,
           # non-destructive installer that is intended for the existing swapDigitDb.
           sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/Scripts/00_Complete_INT_Database_Alignment.sql
+          # Re-run the same installer to verify it is idempotent and does not duplicate objects/data.
+          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/Scripts/00_Complete_INT_Database_Alignment.sql
 
       - name: Run API and test register, login, restaurant creation, selection and dashboard
         shell: bash
