@@ -87,7 +87,7 @@ public sealed class DashboardViewModel : BaseViewModel
         FilteredPosProducts = new ObservableCollection<MenuProduct>();
         PosCart = new ObservableCollection<CartLine>();
         PosCart.CollectionChanged += (_, _) => RefreshPosTotals();
-        AddPosToCartCommand = new Command<string>(AddPosToCart);
+        AddPosToCartCommand = new Command<MenuProduct>(AddPosToCart);
         IncreasePosQuantityCommand = new Command<CartLine>(line => { if (line != null) { line.Quantity++; RefreshPosTotals(); } });
         DecreasePosQuantityCommand = new Command<CartLine>(line => { if (line != null) { if (line.Quantity <= 1) PosCart.Remove(line); else line.Quantity--; RefreshPosTotals(); } });
         RemovePosCartLineCommand = new Command<CartLine>(line => { if (line != null) PosCart.Remove(line); });
@@ -102,6 +102,7 @@ public sealed class DashboardViewModel : BaseViewModel
         AddToCartCommand = new Command<string>(AddToCart);
         RemoveCartLineCommand = new Command<CartLine>(line => { if (line != null) SelfServiceCart.Remove(line); });
         AdvanceKotCommand = new Command<KotTicket>(async ticket => await AdvanceKotAsync(ticket));
+        CancelKotCommand = new Command<KotTicket>(async ticket => await CancelKotAsync(ticket));
         RefreshKitchenCommand = new Command(async () => await RefreshKitchenAsync());
         NotifyOrderCounts();
         _ = LoadDashboardSummaryAsync();
@@ -286,9 +287,9 @@ public sealed class DashboardViewModel : BaseViewModel
                     !row.Location.Equals(orderType, StringComparison.OrdinalIgnoreCase))
                     orderType = $"{orderType} • {row.Location}";
 
-                var ticketNumber = string.IsNullOrWhiteSpace(row.OrderNumber)
-                    ? $"KOT-{row.TicketId.ToString("0000")}"
-                    : row.OrderNumber;
+                var ticketNumber = !string.IsNullOrWhiteSpace(row.TicketNumber)
+                    ? row.TicketNumber
+                    : $"KOT-{row.TicketId.ToString("0000")}";
 
                 KitchenTickets.Add(new KotTicket(
                     row.TicketId, ticketNumber, orderType, row.Items, row.Status, row.CreatedAt));
@@ -332,11 +333,26 @@ public sealed class DashboardViewModel : BaseViewModel
         }
     }
 
+    private async Task CancelKotAsync(KotTicket? ticket)
+    {
+        if (ticket is null || !ticket.CanCancel) return;
+        try
+        {
+            await new OrdersPosApiService().UpdateKitchenTicketStatusAsync(ticket.TicketId, "Cancelled");
+            await RefreshKitchenAsync();
+        }
+        catch (Exception ex)
+        {
+            KitchenDataStatus = $"Ticket {ticket.TicketNumber} could not be cancelled: {ex.Message}";
+        }
+    }
+
     private void NotifyKitchenCounts()
     {
         OnPropertyChanged(nameof(NewKotCount));
         OnPropertyChanged(nameof(PreparingKotCount));
         OnPropertyChanged(nameof(ReadyKotCount));
+        OnPropertyChanged(nameof(ServedKotCount));
     }
 
     public ObservableCollection<TableRecord> Tables { get; }
@@ -544,6 +560,7 @@ public sealed class DashboardViewModel : BaseViewModel
     public ICommand IncreaseSelfServiceQuantityCommand { get; }
     public ICommand DecreaseSelfServiceQuantityCommand { get; }
     public ICommand AdvanceKotCommand { get; }
+    public ICommand CancelKotCommand { get; }
     public ICommand RefreshKitchenCommand { get; }
     public ICommand ViewBillCommand { get; }
     public ObservableCollection<ReservationRecord> Reservations { get; }
@@ -783,14 +800,14 @@ public sealed class DashboardViewModel : BaseViewModel
     public int NewKotCount => KitchenTickets.Count(x => x.Status == "New");
     public int PreparingKotCount => KitchenTickets.Count(x => x.Status == "Preparing");
     public int ReadyKotCount => KitchenTickets.Count(x => x.Status == "Ready");
+    public int ServedKotCount => KitchenTickets.Count(x => x.Status == "Served");
 
 
-    private void AddPosToCart(string? productName)
+    private void AddPosToCart(MenuProduct? product)
     {
-        var product = PosProducts.FirstOrDefault(x => x.Name == productName);
-        if (product == null) return;
-        var line = PosCart.FirstOrDefault(x => x.ProductName == product.Name);
-        if (line == null) PosCart.Add(new CartLine(product.Name, product.Price));
+        if (product is null || product.ProductId <= 0) return;
+        var line = PosCart.FirstOrDefault(x => x.ProductId == product.ProductId);
+        if (line is null) PosCart.Add(new CartLine(product.Name, product.Price, product.ProductId));
         else line.Quantity++;
         RefreshPosTotals();
     }
@@ -1082,7 +1099,8 @@ public sealed class MenuProduct
 public sealed class CartLine : BaseViewModel
 {
     private int _quantity = 1;
-    public CartLine(string productName, decimal unitPrice) { ProductName = productName; UnitPrice = unitPrice; }
+    public CartLine(string productName, decimal unitPrice, int productId = 0) { ProductName = productName; UnitPrice = unitPrice; ProductId = productId; }
+    public int ProductId { get; }
     public string ProductName { get; }
     public decimal UnitPrice { get; }
     public int Quantity { get => _quantity; set { if (SetProperty(ref _quantity, Math.Max(1, value))) { OnPropertyChanged(nameof(LineTotal)); OnPropertyChanged(nameof(LineTotalText)); } } }
@@ -1105,6 +1123,7 @@ public sealed class KotTicket : BaseViewModel
     public string Status { get => _status; private set { if (SetProperty(ref _status, value)) { OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StatusColor)); OnPropertyChanged(nameof(CanAdvance)); } } }
     public string ActionText => Status switch { "New" => "Start Preparing", "Preparing" => "Mark Ready", "Ready" => "Mark Served", "Served" => "Served", "Cancelled" => "Cancelled", _ => "Completed" };
     public bool CanAdvance => Status is "New" or "Preparing" or "Ready";
+    public bool CanCancel => Status is "New" or "Preparing" or "Ready";
     public string StatusColor => Status switch { "New" => "#B7791F", "Preparing" => "#2563A6", "Ready" => "#17804A", _ => "#64748B" };
     public void SetStatus(string status) => Status = status;
     public void Advance() { Status = Status switch { "New" => "Preparing", "Preparing" => "Ready", "Ready" => "Served", _ => "Served" }; }
