@@ -59,8 +59,9 @@ public sealed class OrdersPosApiService
     public Task<PagedResult<OrderDto>?> GetOrdersAsync(CancellationToken ct = default) =>
         SendAsync<PagedResult<OrderDto>>(HttpMethod.Get, AppConfig.Routes.Orders, null, ct);
 
-    public Task<PagedResult<KitchenTicketDto>?> GetKitchenTicketsAsync(CancellationToken ct = default) =>
-        SendAsync<PagedResult<KitchenTicketDto>>(HttpMethod.Get, AppConfig.Routes.KitchenTickets + "?pageNumber=1&pageSize=500", null, ct);
+    public Task<PagedResult<KitchenTicketDto>?> GetKitchenTicketsAsync(int pageNumber = 1, int pageSize = 100, CancellationToken ct = default) =>
+        SendAsync<PagedResult<KitchenTicketDto>>(HttpMethod.Get,
+            AppConfig.Routes.KitchenTickets + $"?pageNumber={Math.Max(1, pageNumber)}&pageSize={Math.Clamp(pageSize, 1, 100)}", null, ct);
 
     public Task UpdateKitchenTicketStatusAsync(int ticketId, string status, CancellationToken ct = default)
     {
