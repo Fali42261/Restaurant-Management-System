@@ -147,7 +147,7 @@ COMMIT TRANSACTION;",
         var billStatus=amountPaid>=total?"Paid":amountPaid>0?"PartiallyPaid":"Unpaid";
         var changeAmount=payment=="Cash"?Math.Max(0m,request.CashReceived-amountPaid):0m;
         if(request.AmountPaid>total)return BadRequest(new {success=false,message="Amount paid cannot exceed the payable amount."});
-        if(!request.GenerateInvoice&&request.AmountPaid>0)return BadRequest(new {success=false,message="A payment cannot be recorded without generating an invoice."});
+        if(!request.GenerateInvoice&&payment!="Unpaid")return BadRequest(new {success=false,message="Select Unpaid when deferring invoice generation to the cashier."});
         if(request.AmountPaid>0&&payment=="Unpaid")return BadRequest(new {success=false,message="Select a payment method when recording a payment."});
         if(payment=="Cash"&&request.AmountPaid>0&&request.CashReceived<request.AmountPaid)return BadRequest(new {success=false,message="Cash received must cover the amount being paid."});
 
