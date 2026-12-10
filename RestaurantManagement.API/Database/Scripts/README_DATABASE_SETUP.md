@@ -55,3 +55,14 @@ Those files are retained for historical reference and are not the approved execu
 The script returns the installed tables, procedures and indexes at the end. The repository's `DevApi SQL and Auth Integration` workflow runs this same approved script against a disposable SQL Server container and then performs API smoke tests.
 
 A successful GitHub workflow validates the disposable CI database only. It does not prove that a user's existing SQL Server instance has been migrated; the approved script must still be run and reviewed on that instance.
+
+
+## In-app notifications
+
+The consolidated installer also creates `Notifications` and `NotificationReads` (per-user read state), plus database event triggers for new orders, KOT creation/status changes, reservations, completed payments, and low-stock movements. The authenticated API is available under `/api/v1/notifications`:
+
+- `GET /api/v1/notifications?pageSize=50` — latest notifications and unread count for the signed-in restaurant/user.
+- `PUT /api/v1/notifications/{id}/read` — mark one notification as read.
+- `PUT /api/v1/notifications/read-all` — mark all current restaurant notifications as read.
+
+The MAUI dashboard refreshes the bell list periodically while the page is open. This is in-app polling, not mobile push delivery; Firebase Cloud Messaging is a separate future phase.
