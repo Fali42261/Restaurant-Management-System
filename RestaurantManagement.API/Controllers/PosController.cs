@@ -138,6 +138,9 @@ COMMIT TRANSACTION;",
         var total=subtotal-request.Discount+request.Tax;
         if(total<=0)return BadRequest(new {success=false,message="Order total must be greater than zero."});
         var amountPaid=request.AmountPaid;
+        // Backward compatibility: older clients that omit AmountPaid but select a paid method
+        // continue to record a full payment. New POS clients send the exact paid amount.
+        if(amountPaid==0m&&payment!="Unpaid")amountPaid=total;
         var paymentStatus=amountPaid>=total?"Paid":amountPaid>0?"PartiallyPaid":"Pending";
         var billStatus=amountPaid>=total?"Paid":amountPaid>0?"PartiallyPaid":"Unpaid";
         var changeAmount=payment=="Cash"?Math.Max(0m,request.CashReceived-amountPaid):0m;
