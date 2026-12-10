@@ -19,13 +19,13 @@ public sealed class InventoryApiService
         return result?.Items ?? [];
     }
 
-    public async Task<Guid> CreateItemAsync(string name, string unit, decimal openingStock, decimal reorderLevel, decimal costPrice, CancellationToken cancellationToken = default)
+    public async Task<int> CreateItemAsync(string name, string unit, decimal openingStock, decimal reorderLevel, decimal costPrice, CancellationToken cancellationToken = default)
     {
         var result = await _api.PostAsync<CreatedInventoryItemDto>(AppConfig.Routes.InventoryItems,
             new { Name = name, Unit = unit, OpeningStock = openingStock, ReorderLevel = reorderLevel, CostPrice = costPrice },
             authorized: true, cancellationToken: cancellationToken);
-        return result?.ItemId is { } id && id != Guid.Empty
-            ? id
+        return result?.ItemId is > 0
+            ? result.ItemId
             : throw new ApiException("The API did not return the created inventory item ID.", HttpStatusCode.BadGateway);
     }
 
@@ -36,21 +36,21 @@ public sealed class InventoryApiService
             authorized: true, cancellationToken: cancellationToken);
     }
 
-    public async Task ArchiveItemAsync(Guid itemId, CancellationToken cancellationToken = default) =>
+    public async Task ArchiveItemAsync(int itemId, CancellationToken cancellationToken = default) =>
         await _api.DeleteAsync<object>(string.Format(AppConfig.Routes.InventoryItemById, itemId), authorized: true, cancellationToken: cancellationToken);
 
-    public async Task RecordMovementAsync(Guid itemId, string type, decimal quantity, string? reference, string? notes, CancellationToken cancellationToken = default)
+    public async Task RecordMovementAsync(int itemId, string type, decimal quantity, string? reference, string? notes, CancellationToken cancellationToken = default)
     {
         await _api.PostAsync<object>(AppConfig.Routes.InventoryMovements,
             new { ItemId = itemId, MovementType = type, Quantity = quantity, Reference = reference, Notes = notes },
             authorized: true, cancellationToken: cancellationToken);
     }
 
-    public async Task<List<StockMovementDto>> GetMovementsAsync(Guid? itemId = null, CancellationToken cancellationToken = default)
+    public async Task<List<StockMovementDto>> GetMovementsAsync(int? itemId = null, CancellationToken cancellationToken = default)
     {
         var route = AppConfig.Routes.InventoryMovementsList;
         if (itemId.HasValue)
-            route += $"&itemId={itemId.Value:D}";
+            route += $"&itemId={itemId.Value}";
         var result = await _api.GetAsync<InventoryMovementsPage>(route, authorized: true, cancellationToken: cancellationToken);
         return result?.Items ?? [];
     }
