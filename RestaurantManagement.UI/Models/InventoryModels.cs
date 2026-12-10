@@ -18,14 +18,13 @@ public sealed class InventoryMovementsPage
 
 public sealed class InventoryItemDto
 {
-    public Guid ItemId { get; set; }
+    public int ItemId { get; set; }
     public string Name { get; set; } = "";
     public string Unit { get; set; } = "";
     public decimal CurrentStock { get; set; }
     public decimal ReorderLevel { get; set; }
     public decimal CostPrice { get; set; }
     public bool IsActive { get; set; }
-
     public string StockText => $"{CurrentStock:0.###} {Unit}";
     public string ReorderText => $"Reorder at {ReorderLevel:0.###} {Unit}";
     public string CostText => $"₹{CostPrice:N2} / {Unit}";
@@ -38,13 +37,13 @@ public sealed class InventoryItemDto
 
 public sealed class CreatedInventoryItemDto
 {
-    public Guid ItemId { get; set; }
+    public int ItemId { get; set; }
 }
 
 public sealed class StockMovementDto
 {
-    public Guid MovementId { get; set; }
-    public Guid ItemId { get; set; }
+    public int MovementId { get; set; }
+    public int ItemId { get; set; }
     public string ItemName { get; set; } = "";
     public string MovementType { get; set; } = "";
     public decimal Quantity { get; set; }
