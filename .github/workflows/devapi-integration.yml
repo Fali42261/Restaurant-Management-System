@@ -312,17 +312,22 @@ jobs:
           echo "$PARTIAL_BILLS" | jq -e --arg id "$PARTIAL_BILL_ID" 'any(.data.items[]; ((.billId // .BillId) | tostring) == $id and (.status // .Status) == "PartiallyPaid" and (.amountPaid // .AmountPaid) == 5)' >/dev/null
           sqlcmd -S localhost,1433 -d swapDigitDb -U sa -P "$SA_PASSWORD" -C -b -Q "IF NOT EXISTS(SELECT 1 FROM dbo.Payments WHERE BillId=$PARTIAL_BILL_ID AND Amount=5 AND CashReceived=8 AND ChangeAmount=3 AND IsDeleted=0) THROW 51090,'POS partial payment cash/change audit failed.',1;"
 
-          PARTIAL_KOTS=$(curl -fsS http://127.0.0.1:5080/api/v1/kots?pageNumber=1\&pageSize=20 -H "Authorization: Bearer $SCOPED_TOKEN")
-          PARTIAL_TICKET_ID=$(echo "$PARTIAL_KOTS" | jq -r --arg order "$PARTIAL_ORDER_ID" '.data.items[] | select(((.orderId // .OrderId) | tostring) == $order) | (.ticketId // .TicketId)')
-          echo "$PARTIAL_KOTS" | jq -e --arg order "$PARTIAL_ORDER_ID" 'any(.data.items[]; ((.orderId // .OrderId) | tostring) == $order and ((.ticketNumber // .TicketNumber) | type) == "string" and ((.ticketNumber // .TicketNumber) | length) > 0)' >/dev/null
-          test -n "$PARTIAL_TICKET_ID" && test "$PARTIAL_TICKET_ID" != "null"
-          curl -fsS -X PUT "http://127.0.0.1:5080/api/v1/kots/$PARTIAL_TICKET_ID/status" \
+          # A separately unpaid ticket can be cancelled; partial-payment tickets must be refunded first.
+          CANCEL_CHECKOUT=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/pos/checkout \
+            -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' \
+            -d "$(jq -n --arg product "$PRODUCT_ID" '{customerName:"CI Cancel Guest",orderType:"Takeaway",tableId:null,discount:0,tax:0,paymentMethod:"Unpaid",cashReceived:0,amountPaid:0,items:[{productId:($product|tonumber),quantity:1,notes:null}]}')")
+          CANCEL_ORDER_ID=$(echo "$CANCEL_CHECKOUT" | jq -r '.data.orderId // .data.OrderId')
+          CANCEL_KOTS=$(curl -fsS http://127.0.0.1:5080/api/v1/kots?pageNumber=1\&pageSize=20 -H "Authorization: Bearer $SCOPED_TOKEN")
+          CANCEL_TICKET_ID=$(echo "$CANCEL_KOTS" | jq -r --arg order "$CANCEL_ORDER_ID" '.data.items[] | select(((.orderId // .OrderId) | tostring) == $order) | (.ticketId // .TicketId)')
+          echo "$CANCEL_KOTS" | jq -e --arg order "$CANCEL_ORDER_ID" 'any(.data.items[]; ((.orderId // .OrderId) | tostring) == $order and ((.ticketNumber // .TicketNumber) | type) == "string" and ((.ticketNumber // .TicketNumber) | length) > 0)' >/dev/null
+          test -n "$CANCEL_TICKET_ID" && test "$CANCEL_TICKET_ID" != "null"
+          curl -fsS -X PUT "http://127.0.0.1:5080/api/v1/kots/$CANCEL_TICKET_ID/status" \
             -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' \
             -d '{"status":"Cancelled"}' | jq -e '.success == true' >/dev/null
           CANCELLED_KOTS=$(curl -fsS http://127.0.0.1:5080/api/v1/kots?pageNumber=1\&pageSize=20 -H "Authorization: Bearer $SCOPED_TOKEN")
-          echo "$CANCELLED_KOTS" | jq -e --arg order "$PARTIAL_ORDER_ID" 'any(.data.items[]; ((.orderId // .OrderId) | tostring) == $order and (.status // .Status) == "Cancelled")' >/dev/null
+          echo "$CANCELLED_KOTS" | jq -e --arg order "$CANCEL_ORDER_ID" 'any(.data.items[]; ((.orderId // .OrderId) | tostring) == $order and (.status // .Status) == "Cancelled")' >/dev/null
           CANCELLED_ORDERS=$(curl -fsS http://127.0.0.1:5080/api/v1/orders?pageNumber=1\&pageSize=20 -H "Authorization: Bearer $SCOPED_TOKEN")
-          echo "$CANCELLED_ORDERS" | jq -e --arg id "$PARTIAL_ORDER_ID" 'any(.data.items[]; ((.orderId // .OrderId) | tostring) == $id and (.status // .Status) == "Cancelled")' >/dev/null
+          echo "$CANCELLED_ORDERS" | jq -e --arg id "$CANCEL_ORDER_ID" 'any(.data.items[]; ((.orderId // .OrderId) | tostring) == $id and (.status // .Status) == "Cancelled")' >/dev/null
 
           DB_CHECK=$(sqlcmd -S localhost,1433 -d swapDigitDb -U sa -P "$SA_PASSWORD" -C -b -h -1 -W \
             -Q "SET NOCOUNT ON; SELECT COUNT(1) FROM dbo.Restaurants WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0; SELECT COUNT(1) FROM dbo.UserRestaurants ur INNER JOIN dbo.Roles r ON r.RoleId=ur.RoleId WHERE ur.UserId=$USER_ID AND ur.RestaurantId=$RESTAURANT_ID AND r.RoleName=N'Owner' AND ur.IsDeleted=0; SELECT COUNT(1) FROM dbo.RefreshTokens WHERE UserId=$USER_ID;")
