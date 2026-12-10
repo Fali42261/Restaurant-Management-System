@@ -1452,7 +1452,7 @@
                             <VerticalStackLayout Spacing="4">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <Label Text="{Binding Title}" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
-                                    <Label Grid.Column="1" Text="{Binding IsRead, StringFormat='{}{0}'}" FontSize="9" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
+                                    <Label Grid.Column="1" Text="{Binding NotificationType}" FontSize="9" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
                                 </Grid>
                                 <Label Text="{Binding Message}" FontSize="11" TextColor="{AppThemeBinding Light=#475569, Dark=#C7D2E5}"/>
                                 <Grid ColumnDefinitions="*,Auto">
