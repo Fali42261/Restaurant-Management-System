@@ -34,6 +34,8 @@ public partial class DashboardPage : ContentPage
     private readonly List<TableDto> _tables = [];
     private readonly IDispatcherTimer _tableTimer;
     private readonly IDispatcherTimer _kotTimer;
+    private readonly IDispatcherTimer _notificationTimer;
+    private readonly ObservableCollection<NotificationItem> _notifications = new();
     private ReservationRecord? _editingReservation;
 
     public DashboardPage()
@@ -44,6 +46,10 @@ public partial class DashboardPage : ContentPage
         AttachViewModel(vm);
         _kotTimer = Dispatcher.CreateTimer();
         _kotTimer.Interval = TimeSpan.FromSeconds(15);
+        _notificationTimer = Dispatcher.CreateTimer();
+        _notificationTimer.Interval = TimeSpan.FromSeconds(20);
+        _notificationTimer.Tick += async (_, _) => await RefreshNotificationsAsync(showErrors: false);
+        NotificationsList.ItemsSource = _notifications;
         _kotTimer.Tick += async (_, _) =>
         {
             if (BindingContext is DashboardViewModel current &&
@@ -71,6 +77,8 @@ public partial class DashboardPage : ContentPage
             _ = LoadReservationsAsync(vm, showErrors: false);
             ConfigureRestaurantHeader();
             ConfigureResponsiveLayout(Width, Height);
+            _ = RefreshNotificationsAsync(showErrors: false);
+            _notificationTimer.Start();
             vm.RefreshTableTimers();
             _ = LoadOrdersAsync(vm);
             _ = LoadBillsAsync(vm);
@@ -93,7 +101,7 @@ public partial class DashboardPage : ContentPage
                 await LoadReservationsAsync(current, showErrors: false);
             }
         };
-        Unloaded += (_, _) => { _tableTimer.Stop(); _kotTimer.Stop(); };
+        Unloaded += (_, _) => { _tableTimer.Stop(); _kotTimer.Stop(); _notificationTimer.Stop(); };
     }
 
     protected override void OnSizeAllocated(double width, double height)
@@ -883,14 +891,75 @@ public partial class DashboardPage : ContentPage
         ((Border)FindByName("NotificationPopup")).IsVisible = false;
     }
 
-    private void ToggleNotificationPopup(object sender, EventArgs e)
+    private async void ToggleNotificationPopup(object sender, EventArgs e)
     {
         var popup = (Border)FindByName("NotificationPopup");
         popup.IsVisible = !popup.IsVisible;
         ((Border)FindByName("UserMenu")).IsVisible = false;
+        if (popup.IsVisible) await RefreshNotificationsAsync(showErrors: true);
     }
 
     private void CloseNotificationPopup(object sender, EventArgs e) => ((Border)FindByName("NotificationPopup")).IsVisible = false;
+
+    private async Task RefreshNotificationsAsync(bool showErrors)
+    {
+        try
+        {
+            var response = await _apiClient.GetAsync<NotificationListResponse>("api/v1/notifications?pageSize=50", authorized: true);
+            _notifications.Clear();
+            foreach (var item in response?.Items ?? [])
+                _notifications.Add(item);
+            var unread = Math.Max(0, response?.UnreadCount ?? 0);
+            NotificationButton.Text = unread == 0 ? "🔔" : unread > 99 ? "🔔 99+" : $"🔔 {unread}";
+            NotificationStatusLabel.Text = unread == 0
+                ? "You're all caught up."
+                : $"{unread} unread notification(s)";
+        }
+        catch (Exception ex)
+        {
+            NotificationStatusLabel.Text = showErrors ? $"Unable to load notifications: {ex.Message}" : "Notifications will retry automatically.";
+        }
+    }
+
+    private async void MarkAllNotificationsReadClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            await _apiClient.PutAsync<object>("api/v1/notifications/read-all", authorized: true);
+            await RefreshNotificationsAsync(showErrors: true);
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Notifications", ex.Message, "OK");
+        }
+    }
+
+    private async void OpenNotificationClicked(object sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: NotificationItem item }) return;
+        try
+        {
+            if (!item.IsRead)
+                await _apiClient.PutAsync<object>($"api/v1/notifications/{item.NotificationId}/read", authorized: true);
+            var section = item.RelatedEntityType switch
+            {
+                "Order" => "Orders",
+                "KOT" => "KOT",
+                "Reservation" => "Reservations",
+                "Bill" => "Sales / Bills",
+                "Inventory" => "Store / Godown",
+                _ => "Dashboard"
+            };
+            if (BindingContext is DashboardViewModel vm)
+                vm.NavigateCommand.Execute(section);
+            ((Border)FindByName("NotificationPopup")).IsVisible = false;
+            await RefreshNotificationsAsync(showErrors: false);
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Notifications", ex.Message, "OK");
+        }
+    }
     private void MenuManagementMenuClicked(object sender, EventArgs e) { ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Menu Management"); ((Border)FindByName("UserMenu")).IsVisible = false; }
     private void MenuManagementMenuTapped(object sender, TappedEventArgs e) => MenuManagementMenuClicked(sender, EventArgs.Empty);
     private void SettingsMenuClicked(object sender, EventArgs e)
