@@ -117,8 +117,8 @@ COMMIT TRANSACTION;",
         var type=Normalize(request.OrderType,new[]{"DineIn","Takeaway","Delivery"});
         var payment=Normalize(request.PaymentMethod,new[]{"Cash","UPI","Card","Online","Unpaid"});
         if(type is null||payment is null)return BadRequest(new {success=false,message="Select a valid order type and payment method."});
-        if(request.CustomerName?.Length>150||request.Discount<0||request.Tax<0||request.CashReceived<0)
-            return BadRequest(new {success=false,message="Customer name, discount, tax or cash amount is invalid."});
+        if(request.CustomerName?.Length>150||request.Discount<0||request.Tax<0||request.CashReceived<0||request.AmountPaid<0)
+            return BadRequest(new {success=false,message="Customer name, discount, tax, paid amount or cash amount is invalid."});
         if(type=="DineIn"&&!request.TableId.HasValue)return BadRequest(new {success=false,message="Select a table for dine-in orders."});
 
         var ids=request.Items.Select(x=>x.ProductId).Distinct().ToArray();
@@ -137,7 +137,13 @@ COMMIT TRANSACTION;",
         if(request.Discount>subtotal)return BadRequest(new {success=false,message="Discount cannot exceed subtotal."});
         var total=subtotal-request.Discount+request.Tax;
         if(total<=0)return BadRequest(new {success=false,message="Order total must be greater than zero."});
-        if(payment=="Cash"&&request.CashReceived<total)return BadRequest(new {success=false,message="Cash received must cover the payable amount."});
+        var amountPaid=request.AmountPaid;
+        var paymentStatus=amountPaid>=total?"Paid":amountPaid>0?"PartiallyPaid":"Pending";
+        var billStatus=amountPaid>=total?"Paid":amountPaid>0?"PartiallyPaid":"Unpaid";
+        var changeAmount=payment=="Cash"?Math.Max(0m,request.CashReceived-amountPaid):0m;
+        if(request.AmountPaid>total)return BadRequest(new {success=false,message="Amount paid cannot exceed the payable amount."});
+        if(request.AmountPaid>0&&payment=="Unpaid")return BadRequest(new {success=false,message="Select a payment method when recording a payment."});
+        if(payment=="Cash"&&request.AmountPaid>0&&request.CashReceived<request.AmountPaid)return BadRequest(new {success=false,message="Cash received must cover the amount being paid."});
 
         var lines=request.Items.Select(x=>new {
             ProductId=x.ProductId,ProductName=byId[x.ProductId]["ProductName"]?.ToString(),
@@ -147,11 +153,11 @@ COMMIT TRANSACTION;",
         var json=JsonSerializer.Serialize(lines);
         var rows=await Db.QueryAsync(@"SET XACT_ABORT ON;
 BEGIN TRANSACTION;
-DECLARE @OrderId INT,@BillId INT=NULL,@TicketId INT,@OrderNumber NVARCHAR(40),@InvoiceNumber NVARCHAR(50)=NULL;
+DECLARE @OrderId INT,@BillId INT,@TicketId INT,@OrderNumber NVARCHAR(40),@InvoiceNumber NVARCHAR(50);
 SET @OrderNumber='ORD-'+UPPER(REPLACE(CONVERT(VARCHAR(36),NEWID()),'-',''));
 INSERT dbo.Orders(RestaurantId,OrderNumber,OrderType,RestaurantTableId,CustomerName,Subtotal,DiscountAmount,TaxAmount,TotalAmount,OrderStatus,PaymentStatus,CreatedBy,CreatedDate,IsDeleted)
 VALUES(@RestaurantId,@OrderNumber,@OrderType,@TableId,@CustomerName,@Subtotal,@Discount,@Tax,@Total,'Placed',
-CASE WHEN @PaymentMethod='Unpaid' THEN 'Pending' ELSE 'Paid' END,@UserId,SYSUTCDATETIME(),0);
+@PaymentStatus,@UserId,SYSUTCDATETIME(),0);
 SET @OrderId=CONVERT(INT,SCOPE_IDENTITY());
 INSERT dbo.OrderItems(RestaurantId,OrderId,ProductId,ProductName,Quantity,UnitPrice,DiscountAmount,LineTotal,Notes,CreatedBy,CreatedDate,IsDeleted)
 SELECT @RestaurantId,@OrderId,j.ProductId,j.ProductName,j.Quantity,j.UnitPrice,0,j.LineTotal,j.Notes,@UserId,SYSUTCDATETIME(),0
@@ -160,27 +166,28 @@ INSERT dbo.KitchenTickets(RestaurantId,OrderId,TicketNumber,TicketStatus,Created
 VALUES(@RestaurantId,@OrderId,'KOT-'+@OrderNumber,'New',@UserId,SYSUTCDATETIME(),0);
 SET @TicketId=CONVERT(INT,SCOPE_IDENTITY());
 IF @TableId IS NOT NULL UPDATE dbo.RestaurantTables SET TableStatus='Order Placed',UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE RestaurantTableId=@TableId AND RestaurantId=@RestaurantId;
-IF @PaymentMethod<>'Unpaid'
+SET @InvoiceNumber='INV-'+UPPER(REPLACE(CONVERT(VARCHAR(36),NEWID()),'-',''));
+INSERT dbo.Bills(RestaurantId,OrderId,InvoiceNumber,Subtotal,DiscountAmount,TaxAmount,TotalAmount,AmountPaid,BillStatus,CreatedBy,CreatedDate,IsDeleted)
+VALUES(@RestaurantId,@OrderId,@InvoiceNumber,@Subtotal,@Discount,@Tax,@Total,@AmountPaid,@BillStatus,@UserId,SYSUTCDATETIME(),0);
+SET @BillId=CONVERT(INT,SCOPE_IDENTITY());
+IF @AmountPaid>0
 BEGIN
- SET @InvoiceNumber='INV-'+UPPER(REPLACE(CONVERT(VARCHAR(36),NEWID()),'-',''));
- INSERT dbo.Bills(RestaurantId,OrderId,InvoiceNumber,Subtotal,DiscountAmount,TaxAmount,TotalAmount,AmountPaid,BillStatus,CreatedBy,CreatedDate,IsDeleted)
- VALUES(@RestaurantId,@OrderId,@InvoiceNumber,@Subtotal,@Discount,@Tax,@Total,@Total,'Paid',@UserId,SYSUTCDATETIME(),0);
- SET @BillId=CONVERT(INT,SCOPE_IDENTITY());
- INSERT dbo.Payments(RestaurantId,OrderId,BillId,PaymentMethod,Amount,PaymentStatus,PaidDate,CreatedBy,CreatedDate,IsDeleted)
- VALUES(@RestaurantId,@OrderId,@BillId,@PaymentMethod,@Total,'Completed',SYSUTCDATETIME(),@UserId,SYSUTCDATETIME(),0);
+ INSERT dbo.Payments(RestaurantId,OrderId,BillId,PaymentMethod,Amount,PaymentStatus,PaidDate,CashReceived,ChangeAmount,CreatedBy,CreatedDate,IsDeleted)
+ VALUES(@RestaurantId,@OrderId,@BillId,@PaymentMethod,@AmountPaid,'Completed',SYSUTCDATETIME(),@CashReceived,@ChangeAmount,@UserId,SYSUTCDATETIME(),0);
 END
 COMMIT TRANSACTION;
 SELECT @OrderId AS OrderId,@OrderNumber AS OrderNumber,@TicketId AS TicketId,@BillId AS BillId,@InvoiceNumber AS InvoiceNumber,
  @Subtotal AS Subtotal,@Discount AS Discount,@Tax AS Tax,@Total AS Total,
- CASE WHEN @PaymentMethod='Unpaid' THEN 'Unpaid' ELSE 'Paid' END AS PaymentStatus,'New' AS KotStatus;",
+ @PaymentStatus AS PaymentStatus,@AmountPaid AS AmountPaid,@BillStatus AS BillStatus,@ChangeAmount AS ChangeAmount,'New' AS KotStatus;",
             P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),
             P("@OrderType",type),P("@TableId",request.TableId),P("@CustomerName",request.CustomerName?.Trim()),
             P("@Subtotal",subtotal),P("@Discount",request.Discount),P("@Tax",request.Tax),P("@Total",total),
-            P("@PaymentMethod",payment),P("@ItemsJson",json));
+            P("@PaymentMethod",payment),P("@AmountPaid",amountPaid),P("@BillStatus",billStatus),P("@PaymentStatus",paymentStatus),
+            P("@CashReceived",request.CashReceived),P("@ChangeAmount",changeAmount),P("@ItemsJson",json));
         if(rows.Count==0)return StatusCode(500,new {success=false,message="Checkout did not return a saved order."});
         return CreatedResult(rows[0],"Order and KOT saved successfully. Billing remains separate.");
     }
 }
 
-public sealed record PosCheckoutRequest(string? CustomerName,string OrderType,int? TableId,decimal Discount,decimal Tax,string PaymentMethod,decimal CashReceived,List<PosCheckoutItemRequest> Items);
+public sealed record PosCheckoutRequest(string? CustomerName,string OrderType,int? TableId,decimal Discount,decimal Tax,string PaymentMethod,decimal CashReceived,List<PosCheckoutItemRequest> Items,decimal AmountPaid=0m);
 public sealed record PosCheckoutItemRequest(int ProductId,int Quantity,string? Notes);
