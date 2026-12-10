@@ -1,0 +1,8 @@
+namespace RestaurantManagement.UI.Models;
+public sealed class AccountSettingsEnvelope { public AccountRestaurantModel? Restaurant {get;set;} public List<AccountSettingValue> Preferences {get;set;}=[]; }
+public sealed class AccountRestaurantModel { public int RestaurantId {get;set;} public string RestaurantName {get;set;}=""; public string? Email {get;set;} public string? PhoneNumber {get;set;} public string? AddressLine1 {get;set;} public string? City {get;set;} public string? State {get;set;} public string? PostalCode {get;set;} public string? Country {get;set;} public string? TimeZoneId {get;set;} }
+public sealed class AccountSettingValue { public string SettingKey {get;set;}=""; public string? SettingValue {get;set;} }
+public sealed class SupportTicketPage { public List<SupportTicketRecord> Items {get;set;}=[]; }
+public sealed class SupportTicketRecord { public int SupportTicketId {get;set;} public string Subject {get;set;}=""; public string Priority {get;set;}="Normal"; public string Status {get;set;}="Open"; public DateTime CreatedDate {get;set;} public string PriorityLabel=>$"Priority: {Priority} · {CreatedDate.ToLocalTime():g}"; public string ActionText=>Status.Equals("Closed",StringComparison.OrdinalIgnoreCase)?"Reopen ticket":"Close ticket"; }
+public sealed class RoleRecord { public int RoleId {get;set;} public string RoleName {get;set;}=""; public string? Description {get;set;} public bool IsSystemRole {get;set;} }
+public sealed class RolePermissionRecord { public int PermissionId {get;set;} public string PermissionCode {get;set;}=""; public string PermissionName {get;set;}=""; public string ModuleName {get;set;}=""; public bool IsGranted {get;set;} }
