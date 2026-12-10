@@ -3328,7 +3328,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET @PageNumber = CASE WHEN @PageNumber < 1 THEN 1 ELSE @PageNumber END;
-    SET @PageSize = CASE WHEN @PageSize < 1 THEN 25 WHEN @PageSize > 101 THEN 101 ELSE @PageSize END;
+    SET @PageSize = CASE WHEN @PageSize < 1 THEN 25 WHEN @PageSize > 501 THEN 501 ELSE @PageSize END;
 
     SELECT U.UserId, U.FullName, U.Email, U.MobileNumber, R.RoleName AS Role, U.IsActive
     FROM dbo.Users U
@@ -3485,7 +3485,7 @@ BEGIN
           AND kt.RestaurantId = TRY_CONVERT(INT, SESSION_CONTEXT(N'RestaurantId'))
           AND (@Status IS NULL OR kt.TicketStatus = @Status)
         GROUP BY
-            kt.KitchenTicketId, kt.OrderId, o.OrderNumber, o.OrderType,
+            kt.KitchenTicketId, kt.OrderId, kt.TicketNumber, o.OrderNumber, o.OrderType,
             o.RestaurantTableId, rt.TableName, kt.TicketStatus,
             kt.CreatedDate, kt.UpdatedDate
     )
