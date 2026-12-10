@@ -798,25 +798,64 @@
                         </VerticalStackLayout>
 
                         <VerticalStackLayout x:Name="SettingsRolesContent" IsVisible="False" Spacing="12">
-                            <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="16">
-                                <VerticalStackLayout Spacing="5">
-                                    <Label Text="Roles &amp; Permissions" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}" />
-                                    <Label Text="Create roles and control which features each staff member can access." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
+                            <Label Text="Roles &amp; Permissions" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}"/>
+                            <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="14">
+                                <VerticalStackLayout Spacing="8">
+                                    <Label Text="Create Custom Role" FontSize="16" FontAttributes="Bold"/>
+                                    <Entry x:Name="CustomRoleNameEntry" Placeholder="Role name (e.g. Supervisor)"/>
+                                    <Entry x:Name="CustomRoleDescriptionEntry" Placeholder="Description (optional)"/>
+                                    <Button Text="Create Role" Clicked="CreateCustomRoleClicked" BackgroundColor="#2563EB" TextColor="White" HorizontalOptions="Start"/>
                                 </VerticalStackLayout>
                             </Border>
-                            <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="16">
-                                <Label Text="Role list and permission assignment will be connected here." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
+                            <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="14">
+                                <VerticalStackLayout Spacing="8">
+                                    <Grid ColumnDefinitions="*,Auto"><Label Text="Roles" FontSize="16" FontAttributes="Bold"/><Button Grid.Column="1" Text="Refresh" Clicked="RefreshRolesClicked"/></Grid>
+                                    <Picker x:Name="SettingsRolePicker" Title="Select role" SelectedIndexChanged="SettingsRoleChanged"/>
+                                    <Label x:Name="RoleDescriptionLabel" Text="Select a role." FontSize="11"/>
+                                    <CollectionView x:Name="RolePermissionsList" SelectionMode="None" HeightRequest="340">
+                                        <CollectionView.ItemsLayout><LinearItemsLayout Orientation="Vertical" ItemSpacing="4"/></CollectionView.ItemsLayout>
+                                        <CollectionView.ItemTemplate><DataTemplate>
+                                            <Grid ColumnDefinitions="*,Auto" Padding="6" BackgroundColor="{AppThemeBinding Light=#F8FAFC, Dark=#17243D}">
+                                                <VerticalStackLayout><Label Text="{Binding PermissionName}" FontSize="12" FontAttributes="Bold"/><Label Text="{Binding ModuleName}" FontSize="10"/></VerticalStackLayout>
+                                                <CheckBox Grid.Column="1" IsChecked="{Binding IsGranted,Mode=TwoWay}"/>
+                                            </Grid>
+                                        </DataTemplate></CollectionView.ItemTemplate>
+                                    </CollectionView>
+                                    <Grid ColumnDefinitions="*,Auto"><Label x:Name="RolePermissionStatus" Text="Select permissions to configure." FontSize="10" VerticalTextAlignment="Center"/><Button Grid.Column="1" x:Name="SaveRolePermissionsButton" Text="Save Permissions" Clicked="SaveRolePermissionsClicked" BackgroundColor="#2563EB" TextColor="White"/></Grid>
+                                </VerticalStackLayout>
                             </Border>
                         </VerticalStackLayout>
 
                         <VerticalStackLayout x:Name="SettingsAccountContent" IsVisible="False" Spacing="12">
-                            <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="16">
-                                <VerticalStackLayout Spacing="5">
-                                    <Label Text="Account Settings" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}" />
-                                    <Label Text="Manage account information, security and preferences." FontSize="13" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
-                                    <Button Text="Change password" Clicked="ChangePasswordMenuClicked" BackgroundColor="#2563EB" TextColor="White" FontSize="12" Padding="14,8" HorizontalOptions="Start" />
+                            <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="14">
+                                <VerticalStackLayout Spacing="8">
+                                    <Label Text="Account Settings" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}"/>
+                                    <Label Text="Restaurant profile, business preferences and account security." FontSize="12"/>
+                                    <Button Text="Change password" Clicked="ChangePasswordMenuClicked" BackgroundColor="#2563EB" TextColor="White" HorizontalOptions="Start"/>
                                 </VerticalStackLayout>
                             </Border>
+                            <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="14">
+                                <VerticalStackLayout Spacing="8">
+                                    <Grid ColumnDefinitions="*,Auto"><Label Text="Restaurant Profile" FontSize="16" FontAttributes="Bold"/><Button Grid.Column="1" Text="Refresh" Clicked="RefreshAccountSettingsClicked"/></Grid>
+                                    <Entry x:Name="AccountRestaurantNameEntry" Placeholder="Restaurant name"/>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8"><Entry x:Name="AccountEmailEntry" Placeholder="Email" Keyboard="Email"/><Entry Grid.Column="1" x:Name="AccountPhoneEntry" Placeholder="Phone" Keyboard="Telephone"/></Grid>
+                                    <Entry x:Name="AccountAddressEntry" Placeholder="Address"/>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8"><Entry x:Name="AccountCityEntry" Placeholder="City"/><Entry Grid.Column="1" x:Name="AccountStateEntry" Placeholder="State"/></Grid>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8"><Entry x:Name="AccountPostalEntry" Placeholder="Postal code"/><Entry Grid.Column="1" x:Name="AccountCountryEntry" Placeholder="Country"/></Grid>
+                                    <Entry x:Name="AccountTimeZoneEntry" Placeholder="Time zone (Asia/Kolkata)"/>
+                                    <Button Text="Save Restaurant Profile" Clicked="SaveRestaurantProfileClicked" BackgroundColor="#2563EB" TextColor="White" HorizontalOptions="Start"/>
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="14">
+                                <VerticalStackLayout Spacing="8">
+                                    <Label Text="Business Preferences" FontSize="16" FontAttributes="Bold"/>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8"><Entry x:Name="AccountCurrencyEntry" Placeholder="Currency (INR)"/><Entry Grid.Column="1" x:Name="AccountPreferenceTimeZoneEntry" Placeholder="Time zone"/></Grid>
+                                    <HorizontalStackLayout><Label Text="Email notifications" VerticalTextAlignment="Center"/><Switch x:Name="AccountEmailNotificationsSwitch" IsToggled="True"/></HorizontalStackLayout>
+                                    <HorizontalStackLayout><Label Text="Order alerts" VerticalTextAlignment="Center"/><Switch x:Name="AccountOrderAlertsSwitch" IsToggled="True"/></HorizontalStackLayout>
+                                    <Button Text="Save Preferences" Clicked="SaveAccountPreferencesClicked" BackgroundColor="#2563EB" TextColor="White" HorizontalOptions="Start"/>
+                                </VerticalStackLayout>
+                            </Border>
+                            <Label x:Name="AccountSettingsStatus" Text="Account settings are loaded from your selected restaurant." FontSize="10"/>
                         </VerticalStackLayout>
                     </VerticalStackLayout>
 
@@ -952,11 +991,33 @@
                                 <Label Text="For assistance with tables, orders, kitchen tickets, reservations, billing and reports, contact your system administrator or swapDigit support team." FontSize="14" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#B9C5BF}" />
                             </VerticalStackLayout>
                         </Border>
-                        <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="16">
-                            <VerticalStackLayout Spacing="5">
-                                <Label Text="App information" FontSize="16" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}" />
-                                <Label Text="swapDigit Restaurant Management" FontSize="13" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#B9C5BF}" />
-                                <Label Text="Help content and support contact details can be configured here." FontSize="12" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
+                        <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="14">
+                            <VerticalStackLayout Spacing="8">
+                                <Label Text="Create Support Ticket" FontSize="17" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}"/>
+                                <Entry x:Name="SupportSubjectEntry" Placeholder="Subject"/>
+                                <Picker x:Name="SupportPriorityPicker" Title="Priority"/>
+                                <Editor x:Name="SupportMessageEditor" Placeholder="Describe your issue..." AutoSize="TextChanges" MinimumHeightRequest="100"/>
+                                <Button Text="Submit Ticket" Clicked="SubmitSupportTicketClicked" BackgroundColor="#2563EB" TextColor="White" HorizontalOptions="Start"/>
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="14">
+                            <VerticalStackLayout Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto"><Label Text="My Support Tickets" FontSize="17" FontAttributes="Bold"/><Button Grid.Column="1" Text="Refresh" Clicked="RefreshSupportTicketsClicked"/></Grid>
+                                <CollectionView x:Name="SupportTicketList" SelectionMode="None" HeightRequest="320">
+                                    <CollectionView.EmptyView><Label Text="No support tickets found." Padding="12" HorizontalTextAlignment="Center"/></CollectionView.EmptyView>
+                                    <CollectionView.ItemsLayout><LinearItemsLayout Orientation="Vertical" ItemSpacing="8"/></CollectionView.ItemsLayout>
+                                    <CollectionView.ItemTemplate><DataTemplate>
+                                        <Border BackgroundColor="{AppThemeBinding Light=#F8FAFC, Dark=#17243D}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34445F}" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="10">
+                                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                                                <Label Text="{Binding Subject}" FontSize="13" FontAttributes="Bold"/>
+                                                <Label Grid.Column="1" Text="{Binding Status}" FontSize="10" TextColor="#2563EB"/>
+                                                <Label Grid.Row="1" Text="{Binding PriorityLabel}" FontSize="10"/>
+                                                <Button Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding ActionText}" CommandParameter="{Binding .}" Clicked="UpdateSupportTicketStatusClicked" HorizontalOptions="Start" FontSize="10"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate></CollectionView.ItemTemplate>
+                                </CollectionView>
+                                <Label x:Name="SupportTicketStatusLabel" Text="Support ticket history." FontSize="10"/>
                             </VerticalStackLayout>
                         </Border>
                     </VerticalStackLayout>
