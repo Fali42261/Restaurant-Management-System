@@ -40,6 +40,9 @@ public partial class DashboardPage : ContentPage
         BindingContext = vm;
         AttachViewModel(vm);
         StaffList.ItemsSource = _staffMembers;
+        var isOwner = string.Equals(RestaurantSession.User?.Role, "Owner", StringComparison.OrdinalIgnoreCase);
+        SettingsRolesTabButton.IsVisible = isOwner;
+        SaveRestaurantProfileButton.IsVisible = isOwner;
         SupportTicketList.ItemsSource = _supportTickets;
         RolePermissionsList.ItemsSource = _rolePermissions;
         SupportPriorityPicker.ItemsSource = new[] { "Low", "Normal", "High", "Urgent" };
