@@ -3674,3 +3674,135 @@ SELECT name AS IndexName,OBJECT_NAME(object_id) AS TableName,is_unique,is_disabl
 FROM sys.indexes WHERE index_id>0 AND is_hypothetical=0 ORDER BY TableName,IndexName;
 PRINT 'swapDigitDb complete INT alignment script finished. Review verification result sets before API testing.';
 GO
+
+/* ============================================================================
+   21. IN-APP NOTIFICATIONS
+   Restaurant-wide events are stored once; read state is tracked per user.
+============================================================================ */
+IF OBJECT_ID(N'dbo.Notifications',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Notifications
+    (
+        NotificationId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Notifications PRIMARY KEY,
+        RestaurantId INT NOT NULL,
+        NotificationType NVARCHAR(40) NOT NULL,
+        Title NVARCHAR(120) NOT NULL,
+        Message NVARCHAR(500) NOT NULL,
+        RelatedEntityType NVARCHAR(40) NULL,
+        RelatedEntityId INT NULL,
+        CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Notifications_CreatedDate DEFAULT(SYSUTCDATETIME()),
+        IsDeleted BIT NOT NULL CONSTRAINT DF_Notifications_IsDeleted DEFAULT(0),
+        CONSTRAINT FK_Notifications_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId)
+    );
+END;
+GO
+IF OBJECT_ID(N'dbo.NotificationReads',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.NotificationReads
+    (
+        NotificationReadId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_NotificationReads PRIMARY KEY,
+        NotificationId BIGINT NOT NULL,
+        UserId INT NOT NULL,
+        ReadDate DATETIME2(0) NOT NULL CONSTRAINT DF_NotificationReads_ReadDate DEFAULT(SYSUTCDATETIME()),
+        CONSTRAINT FK_NotificationReads_Notifications FOREIGN KEY(NotificationId) REFERENCES dbo.Notifications(NotificationId),
+        CONSTRAINT FK_NotificationReads_Users FOREIGN KEY(UserId) REFERENCES dbo.Users(UserId),
+        CONSTRAINT UQ_NotificationReads_Notification_User UNIQUE(NotificationId,UserId)
+    );
+END;
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Notifications') AND name=N'IX_Notifications_Restaurant_Created')
+    CREATE INDEX IX_Notifications_Restaurant_Created ON dbo.Notifications(RestaurantId,CreatedDate DESC,NotificationId DESC) INCLUDE(NotificationType,Title,RelatedEntityType,RelatedEntityId) WHERE IsDeleted=0;
+GO
+
+CREATE OR ALTER TRIGGER dbo.tr_Orders_Notifications_Insert
+ON dbo.Orders
+AFTER INSERT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT dbo.Notifications(RestaurantId,NotificationType,Title,Message,RelatedEntityType,RelatedEntityId)
+    SELECT i.RestaurantId,N'Order',N'New order received',
+           CONCAT(N'Order ',i.OrderNumber,N' has been placed.'),
+           N'Order',i.OrderId
+    FROM inserted i
+    WHERE i.IsDeleted=0;
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.tr_KitchenTickets_Notifications
+ON dbo.KitchenTickets
+AFTER INSERT,UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT dbo.Notifications(RestaurantId,NotificationType,Title,Message,RelatedEntityType,RelatedEntityId)
+    SELECT i.RestaurantId,
+           CASE WHEN d.KitchenTicketId IS NULL THEN N'KOT' ELSE N'KOT Status' END,
+           CASE WHEN d.KitchenTicketId IS NULL THEN N'New KOT generated' ELSE N'KOT status updated' END,
+           CONCAT(N'Kitchen ticket ',COALESCE(i.TicketNumber,CONCAT(N'#',i.KitchenTicketId)),N' is ',i.TicketStatus,N'.'),
+           N'KOT',i.KitchenTicketId
+    FROM inserted i
+    LEFT JOIN deleted d ON d.KitchenTicketId=i.KitchenTicketId
+    WHERE i.IsDeleted=0
+      AND (d.KitchenTicketId IS NULL OR ISNULL(d.TicketStatus,N'')<>ISNULL(i.TicketStatus,N''));
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.tr_Reservations_Notifications
+ON dbo.Reservations
+AFTER INSERT,UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT dbo.Notifications(RestaurantId,NotificationType,Title,Message,RelatedEntityType,RelatedEntityId)
+    SELECT i.RestaurantId,
+           CASE WHEN d.ReservationId IS NULL THEN N'Reservation' ELSE N'Reservation Status' END,
+           CASE WHEN d.ReservationId IS NULL THEN N'New reservation received' ELSE N'Reservation updated' END,
+           CONCAT(i.GuestName,N' - ',CONVERT(NVARCHAR(10),i.ReservationDate,120),N' ',CONVERT(NVARCHAR(5),i.ReservationTime),N' (',i.ReservationStatus,N').'),
+           N'Reservation',i.ReservationId
+    FROM inserted i
+    LEFT JOIN deleted d ON d.ReservationId=i.ReservationId
+    WHERE i.IsDeleted=0
+      AND (d.ReservationId IS NULL OR ISNULL(d.ReservationStatus,N'')<>ISNULL(i.ReservationStatus,N''));
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.tr_Payments_Notifications_Insert
+ON dbo.Payments
+AFTER INSERT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT dbo.Notifications(RestaurantId,NotificationType,Title,Message,RelatedEntityType,RelatedEntityId)
+    SELECT i.RestaurantId,N'Payment',N'Payment received',
+           CONCAT(N'Payment of ',FORMAT(i.Amount,N'N2'),N' received by ',i.PaymentMethod,N'.'),
+           N'Bill',i.BillId
+    FROM inserted i
+    WHERE i.IsDeleted=0 AND i.PaymentStatus=N'Completed';
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.tr_StockMovements_LowStock_Notification
+ON dbo.StockMovements
+AFTER INSERT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT dbo.Notifications(RestaurantId,NotificationType,Title,Message,RelatedEntityType,RelatedEntityId)
+    SELECT i.RestaurantId,N'Low Stock',N'Low stock alert',
+           CONCAT(item.ItemName,N' is running low. Current stock: ',CONVERT(NVARCHAR(40),item.CurrentStock),N' ',item.UnitName,N'.'),
+           N'Inventory',item.InventoryItemId
+    FROM inserted i
+    INNER JOIN dbo.InventoryItems item
+        ON item.InventoryItemId=i.InventoryItemId AND item.RestaurantId=i.RestaurantId
+    WHERE i.IsDeleted=0 AND item.IsDeleted=0 AND item.IsActive=1
+      AND item.CurrentStock<=item.ReorderLevel
+      AND NOT EXISTS
+      (
+          SELECT 1 FROM dbo.Notifications n
+          WHERE n.RestaurantId=i.RestaurantId AND n.RelatedEntityType=N'Inventory'
+            AND n.RelatedEntityId=item.InventoryItemId AND n.NotificationType=N'Low Stock'
+            AND n.CreatedDate>=DATEADD(HOUR,-24,SYSUTCDATETIME()) AND n.IsDeleted=0
+      );
+END;
+GO
