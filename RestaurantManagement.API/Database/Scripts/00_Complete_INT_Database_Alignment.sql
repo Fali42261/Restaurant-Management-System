@@ -169,6 +169,17 @@ GO
 END;
 GO
 
+/* Duplicate blockers are checked before any active-name unique index is created. */
+IF EXISTS(SELECT 1 FROM dbo.Users WHERE IsDeleted=0 GROUP BY Email HAVING COUNT_BIG(*)>1)
+    THROW 51020,'Duplicate active email addresses exist in dbo.Users. Resolve duplicates before unique indexes.',1;
+IF EXISTS(SELECT 1 FROM dbo.Users WHERE IsDeleted=0 AND MobileNumber IS NOT NULL GROUP BY MobileNumber HAVING COUNT_BIG(*)>1)
+    THROW 51021,'Duplicate active mobile numbers exist in dbo.Users. Resolve duplicates before unique indexes.',1;
+IF EXISTS(SELECT 1 FROM dbo.Restaurants WHERE IsDeleted=0 GROUP BY LOWER(LTRIM(RTRIM(RestaurantName))) HAVING COUNT_BIG(*)>1)
+    THROW 51022,'Duplicate active restaurant names exist. Resolve duplicates before unique index.',1;
+IF EXISTS(SELECT 1 FROM dbo.Restaurants WHERE IsDeleted=0 AND RestaurantCode IS NOT NULL GROUP BY RestaurantCode HAVING COUNT_BIG(*)>1)
+    THROW 51023,'Duplicate active restaurant codes exist. Resolve duplicates before unique index.',1;
+GO
+
 /* One user can belong to many restaurants and have a different role per restaurant. */
 /* Enforce unique restaurant names (case-insensitive and whitespace-trimmed). */
 IF COL_LENGTH(N'dbo.Restaurants',N'RestaurantNameNormalized') IS NULL
@@ -993,6 +1004,11 @@ GO
 
 
 /* Idempotent system reference data. Existing custom rows are not overwritten. */
+UPDATE dbo.Roles
+SET IsSystemRole=1
+WHERE RestaurantId IS NULL AND IsDeleted=0
+  AND RoleName IN (N'Owner',N'Manager',N'Staff',N'Kitchen',N'Cashier');
+
 INSERT dbo.Roles(RoleName,Description,IsSystemRole,RestaurantId)
 SELECT v.RoleName,v.Description,1,NULL
 FROM (VALUES
@@ -1002,7 +1018,7 @@ FROM (VALUES
  (N'Kitchen',N'Kitchen team member'),
  (N'Cashier',N'Cashier and POS operator')
 ) v(RoleName,Description)
-WHERE NOT EXISTS(SELECT 1 FROM dbo.Roles r WHERE r.RoleName=v.RoleName AND r.IsSystemRole=1 AND r.RestaurantId IS NULL AND r.IsDeleted=0);
+WHERE NOT EXISTS(SELECT 1 FROM dbo.Roles r WHERE r.RoleName=v.RoleName AND r.RestaurantId IS NULL AND r.IsDeleted=0);
 
 INSERT dbo.SubscriptionPlans(PlanCode,PlanName,Description,MonthlyPrice,QuarterlyPrice,YearlyPrice,TrialDays,FeaturesJson,IsActive,SortOrder)
 SELECT v.PlanCode,v.PlanName,v.Description,0,0,0,v.TrialDays,v.FeaturesJson,1,v.SortOrder
