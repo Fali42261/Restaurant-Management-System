@@ -1,4 +1,5 @@
 using System.Net;
+using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -83,6 +84,8 @@ public sealed class ApiClient
     private async Task<HttpResponseMessage> SendHttpRequestAsync(
         HttpMethod method, string route, object? payload, string? accessToken, CancellationToken cancellationToken)
     {
+        var stopwatch = Stopwatch.StartNew();
+        UiLog.Information(nameof(ApiClient), "HTTP {Method} {Route} started", method.Method, route);
         using var request = new HttpRequestMessage(method, route);
         if (!string.IsNullOrWhiteSpace(accessToken))
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
@@ -91,7 +94,9 @@ public sealed class ApiClient
 
         try
         {
-            return await _httpClient.SendAsync(request, cancellationToken);
+            var response = await _httpClient.SendAsync(request, cancellationToken);
+            UiLog.Information(nameof(ApiClient), "HTTP {Method} {Route} returned {StatusCode} in {ElapsedMs} ms", method.Method, route, (int)response.StatusCode, stopwatch.ElapsedMilliseconds);
+            return response;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -99,10 +104,12 @@ public sealed class ApiClient
         }
         catch (TaskCanceledException ex)
         {
+            UiLog.Error(nameof(ApiClient), ex, "HTTP {Method} {Route} timed out", method.Method, route);
             throw new ApiException("The API request timed out. Please try again.", HttpStatusCode.RequestTimeout, ex);
         }
         catch (HttpRequestException ex)
         {
+            UiLog.Error(nameof(ApiClient), ex, "HTTP {Method} {Route} connection failed", method.Method, route);
             throw new ApiException($"Unable to connect to the API at {AppConfig.Api.BaseUrl}. Check that the API is running.", HttpStatusCode.ServiceUnavailable, ex);
         }
     }
