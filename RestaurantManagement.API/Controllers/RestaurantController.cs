@@ -499,7 +499,7 @@ ORDER BY b.CreatedDate DESC OFFSET @Offset ROWS FETCH NEXT @Take ROWS ONLY",
             r.Total != r.Subtotal - r.Discount + r.Tax ||
             !new[] { "DineIn", "Dine-In", "Dine In", "Takeaway", "Take Away", "Delivery" }.Contains(r.OrderType, StringComparer.OrdinalIgnoreCase) ||
             !new[] { "Cash", "UPI", "Card", "Online", "Unpaid" }.Contains(r.PaymentMethod, StringComparer.OrdinalIgnoreCase) ||
-            (r.PaymentMethod.Equals("Unpaid", StringComparison.OrdinalIgnoreCase) && r.AmountPaid > 0))
+            (string.Equals(r.PaymentMethod, "Unpaid", StringComparison.OrdinalIgnoreCase) && r.AmountPaid > 0))
             return BadRequest(new { success = false, message = "Invalid bill details or totals. Total must equal subtotal minus discount plus tax." });
 
         if (!r.OrderId.HasValue || r.OrderId.Value <= 0)
