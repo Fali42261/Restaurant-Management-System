@@ -48,7 +48,7 @@ public partial class DashboardPage : ContentPage
         {
             if (BindingContext is DashboardViewModel current &&
                 current.SelectedSection.Equals("KOT", StringComparison.OrdinalIgnoreCase))
-                await current.RefreshKitchenAsync();
+                await current.RefreshKitchenAsync(preserveLoadedPages: true);
         };
         StaffList.ItemsSource = _staffMembers;
         var isOwner = string.Equals(RestaurantSession.User?.Role, "Owner", StringComparison.OrdinalIgnoreCase);
