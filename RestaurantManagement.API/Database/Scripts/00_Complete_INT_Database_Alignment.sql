@@ -3519,6 +3519,13 @@ BEGIN
     IF @CurrentStatus IS NULL
     BEGIN SELECT CAST(0 AS INT) AS UpdatedRows,N'NotFound' AS Outcome; RETURN; END;
 
+    IF @Status=N'Cancelled' AND EXISTS
+    (
+        SELECT 1 FROM dbo.Bills
+        WHERE OrderId=@OrderId AND RestaurantId=@RestaurantId AND IsDeleted=0 AND AmountPaid>0
+    )
+    BEGIN SELECT CAST(0 AS INT) AS UpdatedRows,N'PaymentExists' AS Outcome; RETURN; END;
+
     IF NOT
     (
         (@CurrentStatus=N'New' AND @Status IN(N'Preparing',N'Cancelled'))
@@ -3552,6 +3559,14 @@ BEGIN
                 END,
                 UpdatedBy=@UpdatedBy,UpdatedDate=@Now
             WHERE OrderId=@OrderId AND RestaurantId=@RestaurantId AND IsDeleted=0;
+
+            IF @Status=N'Cancelled'
+            BEGIN
+                UPDATE dbo.Bills
+                SET BillStatus=N'Cancelled',UpdatedBy=@UpdatedBy,UpdatedDate=@Now
+                WHERE OrderId=@OrderId AND RestaurantId=@RestaurantId
+                  AND IsDeleted=0 AND AmountPaid=0 AND BillStatus=N'Unpaid';
+            END;
 
             IF @TableId IS NOT NULL
             BEGIN
