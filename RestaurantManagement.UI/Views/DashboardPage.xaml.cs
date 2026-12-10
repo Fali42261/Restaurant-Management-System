@@ -17,6 +17,10 @@ public partial class DashboardPage : ContentPage
     private readonly ApiClient _apiClient = new();
     private readonly StaffApiService _staffApi = new();
     private readonly ObservableCollection<StaffRecord> _staffMembers = new();
+    private readonly ObservableCollection<SupportTicketRecord> _supportTickets = new();
+    private readonly ObservableCollection<RolePermissionRecord> _rolePermissions = new();
+    private List<RoleRecord> _roles = [];
+    private RoleRecord? _selectedRole;
     private StaffRecord? _editingStaff;
     private string _selectedBillingCycle = "Monthly";
     private string? _currentSubscriptionPlanCode;
@@ -36,6 +40,10 @@ public partial class DashboardPage : ContentPage
         BindingContext = vm;
         AttachViewModel(vm);
         StaffList.ItemsSource = _staffMembers;
+        SupportTicketList.ItemsSource = _supportTickets;
+        RolePermissionsList.ItemsSource = _rolePermissions;
+        SupportPriorityPicker.ItemsSource = new[] { "Low", "Normal", "High", "Urgent" };
+        SupportPriorityPicker.SelectedItem = "Normal";
         StaffRolePicker.ItemsSource = string.Equals(RestaurantSession.User?.Role, "Owner", StringComparison.OrdinalIgnoreCase)
             ? new[] { "Staff", "Manager" }
             : new[] { "Staff" };
@@ -873,8 +881,8 @@ public partial class DashboardPage : ContentPage
         SelectSettingsTab("Staff");
         _ = LoadStaffAsync();
     }
-    private void SettingsRolesTabClicked(object sender, EventArgs e) => SelectSettingsTab("Roles");
-    private void SettingsAccountTabClicked(object sender, EventArgs e) => SelectSettingsTab("Account");
+    private void SettingsRolesTabClicked(object sender, EventArgs e) { SelectSettingsTab("Roles"); _ = LoadRolesAsync(); }
+    private void SettingsAccountTabClicked(object sender, EventArgs e) { SelectSettingsTab("Account"); _ = LoadAccountSettingsAsync(); }
 
     private void SelectSettingsTab(string selected)
     {
@@ -1023,6 +1031,86 @@ public partial class DashboardPage : ContentPage
         button.TextColor = Color.FromArgb(selected ? "#FFFFFF" : "#1E3A8A");
         button.FontAttributes = selected ? FontAttributes.Bold : FontAttributes.None;
     }
+
+    private async Task LoadAccountSettingsAsync()
+    {
+        AccountSettingsStatus.Text="Loading account settings...";
+        try {
+            var data=await _apiClient.GetAsync<AccountSettingsEnvelope>(AppConfig.Routes.AccountSettings,authorized:true);
+            var r=data?.Restaurant;
+            if(r!=null){AccountRestaurantNameEntry.Text=r.RestaurantName;AccountEmailEntry.Text=r.Email;AccountPhoneEntry.Text=r.PhoneNumber;AccountAddressEntry.Text=r.AddressLine1;AccountCityEntry.Text=r.City;AccountStateEntry.Text=r.State;AccountPostalEntry.Text=r.PostalCode;AccountCountryEntry.Text=r.Country;AccountTimeZoneEntry.Text=r.TimeZoneId;AccountPreferenceTimeZoneEntry.Text=r.TimeZoneId;}
+            var json=data?.Preferences?.FirstOrDefault(v=>v.SettingKey=="AccountPreferences")?.SettingValue;
+            if(!string.IsNullOrWhiteSpace(json)){using var doc=JsonDocument.Parse(json);var root=doc.RootElement;AccountCurrencyEntry.Text=root.TryGetProperty("currency",out var cur)?cur.GetString():"INR";AccountPreferenceTimeZoneEntry.Text=root.TryGetProperty("timeZoneId",out var tz)?tz.GetString():AccountTimeZoneEntry.Text;AccountEmailNotificationsSwitch.IsToggled=!root.TryGetProperty("emailNotifications",out var em)||em.GetBoolean();AccountOrderAlertsSwitch.IsToggled=!root.TryGetProperty("orderAlerts",out var oa)||oa.GetBoolean();}
+            else AccountCurrencyEntry.Text="INR";
+            AccountSettingsStatus.Text="Account settings loaded.";
+        } catch(Exception ex){AccountSettingsStatus.Text=ex.Message;}
+    }
+    private void RefreshAccountSettingsClicked(object sender,EventArgs e)=>_ = LoadAccountSettingsAsync();
+    private async void SaveRestaurantProfileClicked(object sender,EventArgs e)
+    {
+        try {
+            if(string.IsNullOrWhiteSpace(AccountRestaurantNameEntry.Text)){await DisplayAlert("Account Settings","Restaurant name is required.","OK");return;}
+            await _apiClient.PutAsync<JsonElement>(AppConfig.Routes.AccountRestaurant,new {RestaurantName=AccountRestaurantNameEntry.Text.Trim(),Email=AccountEmailEntry.Text?.Trim(),PhoneNumber=AccountPhoneEntry.Text?.Trim(),AddressLine1=AccountAddressEntry.Text?.Trim(),City=AccountCityEntry.Text?.Trim(),State=AccountStateEntry.Text?.Trim(),PostalCode=AccountPostalEntry.Text?.Trim(),Country=AccountCountryEntry.Text?.Trim(),TimeZoneId=AccountTimeZoneEntry.Text?.Trim()},authorized:true);
+            AccountSettingsStatus.Text="Restaurant profile saved."; ConfigureRestaurantHeader(); await DisplayAlert("Success","Restaurant profile updated.","OK");
+        } catch(Exception ex){await DisplayAlert("Account Settings",ex.Message,"OK");}
+    }
+    private async void SaveAccountPreferencesClicked(object sender,EventArgs e)
+    {
+        try {
+            await _apiClient.PutAsync<JsonElement>(AppConfig.Routes.AccountPreferences,new {Currency=AccountCurrencyEntry.Text?.Trim(),TimeZoneId=AccountPreferenceTimeZoneEntry.Text?.Trim(),EmailNotifications=AccountEmailNotificationsSwitch.IsToggled,OrderAlerts=AccountOrderAlertsSwitch.IsToggled},authorized:true);
+            AccountSettingsStatus.Text="Business preferences saved."; await DisplayAlert("Success","Business preferences saved.","OK");
+        } catch(Exception ex){await DisplayAlert("Account Settings",ex.Message,"OK");}
+    }
+    private async Task LoadSupportTicketsAsync()
+    {
+        SupportTicketStatusLabel.Text="Loading tickets...";
+        try {var page=await _apiClient.GetAsync<SupportTicketPage>(AppConfig.Routes.SupportTickets+"?pageNumber=1&pageSize=50",authorized:true);_supportTickets.Clear();foreach(var t in page?.Items??[])_supportTickets.Add(t);SupportTicketStatusLabel.Text=_supportTickets.Count==0?"No support tickets found.":$"Showing {_supportTickets.Count} ticket(s).";}
+        catch(Exception ex){SupportTicketStatusLabel.Text=ex.Message;}
+    }
+    private void RefreshSupportTicketsClicked(object sender,EventArgs e)=>_ = LoadSupportTicketsAsync();
+    private async void SubmitSupportTicketClicked(object sender,EventArgs e)
+    {
+        try {
+            if(string.IsNullOrWhiteSpace(SupportSubjectEntry.Text)||string.IsNullOrWhiteSpace(SupportMessageEditor.Text)){await DisplayAlert("Help & Support","Enter a subject and describe your issue.","OK");return;}
+            await _apiClient.PostAsync<JsonElement>(AppConfig.Routes.SupportTickets,new {Subject=SupportSubjectEntry.Text.Trim(),Message=SupportMessageEditor.Text.Trim(),Priority=SupportPriorityPicker.SelectedItem?.ToString()??"Normal"},authorized:true);
+            SupportSubjectEntry.Text="";SupportMessageEditor.Text="";SupportPriorityPicker.SelectedItem="Normal";await LoadSupportTicketsAsync();await DisplayAlert("Success","Support ticket submitted.","OK");
+        } catch(Exception ex){await DisplayAlert("Help & Support",ex.Message,"OK");}
+    }
+    private async void UpdateSupportTicketStatusClicked(object sender,EventArgs e)
+    {
+        if(sender is not Button b||b.CommandParameter is not SupportTicketRecord t)return;
+        var next=t.Status.Equals("Closed",StringComparison.OrdinalIgnoreCase)?"Open":"Closed";
+        if(!await DisplayAlert("Support Ticket",$"Change ticket #{t.SupportTicketId} to {next}?","Confirm","Cancel"))return;
+        try{await _apiClient.PutAsync<JsonElement>(string.Format(AppConfig.Routes.SupportTicketStatus,t.SupportTicketId),new {Status=next},authorized:true);await LoadSupportTicketsAsync();}
+        catch(Exception ex){await DisplayAlert("Help & Support",ex.Message,"OK");}
+    }
+    private async Task LoadRolesAsync()
+    {
+        RolePermissionStatus.Text="Loading roles...";
+        try{_roles=await _apiClient.GetAsync<List<RoleRecord>>(AppConfig.Routes.Roles,authorized:true)??[];SettingsRolePicker.ItemsSource=_roles.Select(r=>r.RoleName).ToList();if(_roles.Count>0){var i=_selectedRole==null?0:_roles.FindIndex(r=>r.RoleId==_selectedRole.RoleId);SettingsRolePicker.SelectedIndex=i>=0?i:0;}else{_rolePermissions.Clear();RolePermissionStatus.Text="No roles available.";}}
+        catch(Exception ex){RolePermissionStatus.Text=ex.Message;}
+    }
+    private void RefreshRolesClicked(object sender,EventArgs e)=>_ = LoadRolesAsync();
+    private async void SettingsRoleChanged(object sender,EventArgs e)
+    {
+        if(SettingsRolePicker.SelectedIndex<0||SettingsRolePicker.SelectedIndex>=_roles.Count)return;
+        _selectedRole=_roles[SettingsRolePicker.SelectedIndex];RoleDescriptionLabel.Text=_selectedRole.Description??(_selectedRole.IsSystemRole?"Built-in system role":"Custom restaurant role");
+        SaveRolePermissionsButton.IsEnabled=!_selectedRole.IsSystemRole;
+        try{var rows=await _apiClient.GetAsync<List<RolePermissionRecord>>(string.Format(AppConfig.Routes.RolePermissions,_selectedRole.RoleId),authorized:true);_rolePermissions.Clear();foreach(var row in rows??[])_rolePermissions.Add(row);RolePermissionStatus.Text=_selectedRole.IsSystemRole?"Built-in role permissions are read-only.":"Select permissions and save.";}
+        catch(Exception ex){RolePermissionStatus.Text=ex.Message;}
+    }
+    private async void CreateCustomRoleClicked(object sender,EventArgs e)
+    {
+        try{if(string.IsNullOrWhiteSpace(CustomRoleNameEntry.Text)){await DisplayAlert("Roles & Permissions","Enter a role name.","OK");return;}await _apiClient.PostAsync<JsonElement>(AppConfig.Routes.Roles,new {RoleName=CustomRoleNameEntry.Text.Trim(),Description=CustomRoleDescriptionEntry.Text?.Trim()},authorized:true);CustomRoleNameEntry.Text="";CustomRoleDescriptionEntry.Text="";await LoadRolesAsync();await DisplayAlert("Success","Custom role created.","OK");}
+        catch(Exception ex){await DisplayAlert("Roles & Permissions",ex.Message,"OK");}
+    }
+    private async void SaveRolePermissionsClicked(object sender,EventArgs e)
+    {
+        if(_selectedRole==null||_selectedRole.IsSystemRole)return;
+        try{var ids=_rolePermissions.Where(p=>p.IsGranted).Select(p=>p.PermissionId).ToArray();await _apiClient.PutAsync<JsonElement>(string.Format(AppConfig.Routes.RolePermissions,_selectedRole.RoleId),new {PermissionIds=ids},authorized:true);RolePermissionStatus.Text="Permissions saved.";await DisplayAlert("Success","Role permissions saved.","OK");}
+        catch(Exception ex){await DisplayAlert("Roles & Permissions",ex.Message,"OK");}
+    }
+
     private async void ChangePasswordMenuClicked(object sender, EventArgs e)
     {
         try
@@ -1484,7 +1572,12 @@ public partial class DashboardPage : ContentPage
         public DateTime CreatedDate { get; set; }
     }
 
-    private void HelpMenuClicked(object sender, EventArgs e) { ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Help Support"); ((Border)FindByName("UserMenu")).IsVisible = false; }
+    private void HelpMenuClicked(object sender, EventArgs e)
+    {
+        ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Help Support");
+        ((Border)FindByName("UserMenu")).IsVisible = false;
+        _ = LoadSupportTicketsAsync();
+    }
     private async void LogoutMenuClicked(object sender, EventArgs e)
     {
         try { await new AuthService().SignOutAsync(); }
