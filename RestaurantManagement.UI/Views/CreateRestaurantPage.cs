@@ -83,7 +83,7 @@ public sealed class CreateRestaurantPage : ContentPage
             !normalizedMobile.All(char.IsDigit) || address.Length is 0 or > 500 || days.Length == 0 ||
             _opening.Time == _closing.Time)
         {
-            await DisplayAlert("Check details", "Enter a valid restaurant name, mobile number, address, different opening/closing times and at least one operating day.", "OK");
+            await DisplayAlertAsync("Check details", "Enter a valid restaurant name, mobile number, address, different opening/closing times and at least one operating day.", "OK");
             return;
         }
 
@@ -99,7 +99,7 @@ public sealed class CreateRestaurantPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Restaurant creation failed", ex.Message, "OK");
+            await DisplayAlertAsync("Restaurant creation failed", ex.Message, "OK");
         }
         finally
         {
