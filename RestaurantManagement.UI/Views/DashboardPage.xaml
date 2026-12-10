@@ -1433,15 +1433,37 @@
             </Border>
         </VerticalStackLayout>
     </Border>
-    <Border x:Name="NotificationPopup" Grid.Column="1" IsVisible="False" BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="12" WidthRequest="270" HorizontalOptions="End" VerticalOptions="Start" Margin="0,62,8,0" ZIndex="101">
+    <Border x:Name="NotificationPopup" Grid.Column="1" IsVisible="False" BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="12" WidthRequest="320" HorizontalOptions="End" VerticalOptions="Start" Margin="0,62,8,0" ZIndex="101">
         <VerticalStackLayout Spacing="8">
-            <Grid ColumnDefinitions="*,Auto">
-                <Label Text="Notifications" FontSize="16" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
-                <Button Grid.Column="1" Text="✕" Clicked="CloseNotificationPopup" BackgroundColor="{AppThemeBinding Light=#E8EEFF, Dark=#172554}" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#B9C5BF}" FontSize="13" Padding="7,3"/>
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                <Label Text="Notifications" FontSize="16" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" VerticalTextAlignment="Center"/>
+                <Button Grid.Column="1" Text="Mark all read" Clicked="MarkAllNotificationsReadClicked" FontSize="10" Padding="6,3" BackgroundColor="{AppThemeBinding Light=#E8EEFF, Dark=#172554}" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#B9C5BF}"/>
+                <Button Grid.Column="2" Text="✕" Clicked="CloseNotificationPopup" BackgroundColor="{AppThemeBinding Light=#E8EEFF, Dark=#172554}" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#B9C5BF}" FontSize="13" Padding="7,3"/>
             </Grid>
             <BoxView HeightRequest="1" BackgroundColor="#DCE5F5"/>
-            <Label Text="You're all caught up." FontSize="14" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#1E293B, Dark=#EAF0FF}"/>
-            <Label Text="New orders, reservations and kitchen alerts will appear here." FontSize="12" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}"/>
+            <Label x:Name="NotificationStatusLabel" Text="Loading notifications..." FontSize="11" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}"/>
+            <CollectionView x:Name="NotificationsList" HeightRequest="310" SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <Label Text="You're all caught up." FontSize="13" FontAttributes="Bold" Padding="8" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Border Stroke="{AppThemeBinding Light=#E2E8F0, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 9" Padding="8" Margin="0,3">
+                            <VerticalStackLayout Spacing="4">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="{Binding Title}" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
+                                    <Label Grid.Column="1" Text="{Binding IsRead, StringFormat='{}{0}'}" FontSize="9" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
+                                </Grid>
+                                <Label Text="{Binding Message}" FontSize="11" TextColor="{AppThemeBinding Light=#475569, Dark=#C7D2E5}"/>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="{Binding TimeText}" FontSize="9" TextColor="{AppThemeBinding Light=#94A3B8, Dark=#94A3B8}" VerticalTextAlignment="Center"/>
+                                    <Button Grid.Column="1" Text="Open" Clicked="OpenNotificationClicked" FontSize="10" Padding="8,2" BackgroundColor="#2563EB" TextColor="White"/>
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
         </VerticalStackLayout>
     </Border>
 
