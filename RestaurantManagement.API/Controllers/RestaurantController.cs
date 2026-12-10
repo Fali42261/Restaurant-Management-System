@@ -427,7 +427,7 @@ ORDER BY oi.OrderItemId", P("@Id", id));
     public async Task<IActionResult> Kots([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 25, [FromQuery] string? status = null)
     {
         var page = Math.Max(1, pageNumber);
-        var size = Math.Clamp(pageSize, 1, 100);
+        var size = Math.Clamp(pageSize, 1, 500);
         var rows = await Db.QueryProcedureAsync("dbo.usp_KitchenTickets_ListPaged", P("@PageNumber", page), P("@PageSize", size + 1), P("@Status", status));
         var hasMore = rows.Count > size;
         if (hasMore) rows.RemoveAt(size);
