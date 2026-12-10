@@ -86,7 +86,7 @@ public partial class DashboardPage : ContentPage
             _ = LoadProductsAsync(vm);
             // Subscription endpoints are intentionally called only when the user
             // opens Subscription from the menu (or presses its refresh button).
-            _tableTimer.Start();
+            _tableTimer?.Start();
             if (vm.SelectedSection.Equals("KOT", StringComparison.OrdinalIgnoreCase))
                 _kotTimer.Start();
         };
