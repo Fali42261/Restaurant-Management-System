@@ -689,14 +689,29 @@ public partial class DashboardPage : ContentPage
         }
     }
 
-    private void TableActionClicked(object? sender, EventArgs e)
+    private async void TableActionClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: TableRecord table } ||
             BindingContext is not DashboardViewModel vm)
             return;
 
         var nextStatus = vm.GetNextTableStatus(table);
-        vm.SetTableStatus(table, nextStatus);
+        try
+        {
+            var service = new OrdersPosApiService();
+            await service.SendMenuRequestAsync<object>(
+                HttpMethod.Put,
+                $"api/v1/tables/{table.Id}/status",
+                new { Status = nextStatus });
+
+            await LoadTableDashboardDataAsync(vm, showErrors: false);
+            UiLog.Information("Table status updated successfully for table {TableId} to {Status}", table.Id, nextStatus);
+        }
+        catch (Exception ex)
+        {
+            UiLog.Error(ex, "Failed to update table status for table {TableId}", table.Id);
+            await DisplayAlertAsync("Table status not updated", ex.Message, "OK");
+        }
     }
 
     private async void RefreshSelfServiceClicked(object? sender, EventArgs e)
