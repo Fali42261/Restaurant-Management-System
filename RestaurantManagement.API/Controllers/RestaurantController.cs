@@ -442,7 +442,12 @@ ORDER BY oi.OrderItemId", P("@Id", id));
             return BadRequest(new { success = false, message = "Invalid kitchen ticket status." });
 
         var status = allowed.First(x => x.Equals(r.Status, StringComparison.OrdinalIgnoreCase));
-        var rows = await Db.QueryProcedureAsync("dbo.usp_KitchenTicket_UpdateStatus", P("@TicketId", id), P("@Status", status));
+        var rows = await Db.QueryProcedureAsync(
+            "dbo.usp_KitchenTicket_UpdateStatus",
+            P("@TicketId", id),
+            P("@Status", status),
+            P("@UpdatedBy", CurrentUserId));
+
         if (rows.Count == 0) return NotFound();
         var outcome = rows[0]["Outcome"]?.ToString();
         if (outcome == "NotFound") return NotFound();
@@ -451,62 +456,7 @@ ORDER BY oi.OrderItemId", P("@Id", id));
         if (outcome != "Updated")
             return Conflict(new { success = false, message = "Kitchen ticket was changed by another request. Refresh and try again." });
 
-        var tableStatus = status switch
-        {
-            "Preparing" => "Preparing",
-            "Ready" => "Ready",
-            "Served" => "Served",
-            "Cancelled" => "Available",
-            _ => null
-        };
-        var orderStatus = status switch
-        {
-            "Preparing" => "Preparing",
-            "Ready" => "Ready",
-            "Served" => "Served",
-            "Cancelled" => "Cancelled",
-            _ => null
-        };
-        if (orderStatus is not null)
-        {
-            await Db.ExecuteAsync(@"UPDATE o
-SET o.OrderStatus=CASE
-    WHEN @Status=N'Served' AND EXISTS
-    (
-        SELECT 1 FROM dbo.Bills b
-        WHERE b.OrderId=o.OrderId AND b.RestaurantId=o.RestaurantId
-          AND b.IsDeleted=0 AND b.BillStatus=N'Paid'
-          AND b.AmountPaid>=b.TotalAmount
-    ) THEN N'Completed'
-    ELSE @Status
-END,
-o.UpdatedBy=@UserId,o.UpdatedDate=SYSUTCDATETIME()
-FROM dbo.Orders o
-INNER JOIN dbo.KitchenTickets kt ON kt.OrderId=o.OrderId AND kt.RestaurantId=o.RestaurantId
-WHERE kt.KitchenTicketId=@TicketId AND kt.RestaurantId=@RestaurantId AND kt.IsDeleted=0 AND o.IsDeleted=0",
-                P("@Status",orderStatus),P("@UserId",CurrentUserId),P("@TicketId",id),P("@RestaurantId",CurrentRestaurantId));
-        }
-        if (tableStatus is not null)
-        {
-            await Db.ExecuteAsync(@"UPDATE t
-SET t.TableStatus = CASE
-    WHEN @Status=N'Served' AND EXISTS
-    (
-        SELECT 1 FROM dbo.Bills b
-        WHERE b.OrderId=o.OrderId AND b.RestaurantId=o.RestaurantId
-          AND b.IsDeleted=0 AND b.BillStatus=N'Paid'
-          AND b.AmountPaid>=b.TotalAmount
-    ) THEN N'Available'
-    ELSE @Status
-END,
-t.UpdatedBy=@UserId, t.UpdatedDate = SYSUTCDATETIME()
-FROM dbo.RestaurantTables AS t
-INNER JOIN dbo.Orders AS o ON o.RestaurantTableId = t.RestaurantTableId AND o.RestaurantId = t.RestaurantId AND o.IsDeleted = 0
-INNER JOIN dbo.KitchenTickets AS kt ON kt.OrderId = o.OrderId AND kt.RestaurantId = o.RestaurantId
-WHERE kt.KitchenTicketId = @TicketId AND kt.RestaurantId=@RestaurantId AND kt.IsDeleted = 0 AND t.IsDeleted=0",
-                P("@Status", tableStatus),P("@UserId",CurrentUserId),P("@TicketId", id),P("@RestaurantId",CurrentRestaurantId));
-        }
-        return Success(null, "Kitchen ticket, order and linked table status updated.");
+        return Success(null, "Kitchen ticket, order and linked table status updated atomically.");
     }
 
     [HttpGet("bills/{id:int}")]
