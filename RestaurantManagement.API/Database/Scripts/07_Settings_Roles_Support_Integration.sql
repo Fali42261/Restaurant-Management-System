@@ -11,8 +11,8 @@ GO
 IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.Roles') AND name='UX_Roles_Restaurant_RoleName') CREATE UNIQUE INDEX UX_Roles_Restaurant_RoleName ON dbo.Roles(RestaurantId,RoleName) WHERE RestaurantId IS NOT NULL AND IsDeleted=0;
 GO
 MERGE dbo.Roles AS t USING (VALUES(N'Owner',N'Full access'),(N'Manager',N'Operational management'),(N'Staff',N'Staff access'),(N'Kitchen',N'Kitchen operations'),(N'Cashier',N'Billing operations')) s(RoleName,Description)
-ON t.RoleName=s.RoleName AND t.IsSystemRole=1
-WHEN MATCHED THEN UPDATE SET Description=s.Description,IsDeleted=0,RestaurantId=NULL
+ON t.RoleName=s.RoleName
+WHEN MATCHED THEN UPDATE SET Description=s.Description,IsDeleted=0,IsSystemRole=1,RestaurantId=NULL
 WHEN NOT MATCHED THEN INSERT(RoleName,Description,IsSystemRole,IsDeleted,CreatedDate) VALUES(s.RoleName,s.Description,1,0,SYSUTCDATETIME());
 GO
 DECLARE @Modules TABLE(ModuleName NVARCHAR(80));
