@@ -17,6 +17,10 @@ public sealed record OrderItemRequest(int ProductId, int Quantity, decimal UnitP
 public sealed record CreateReservationRequest(string GuestName, string MobileNumber, DateTime ReservationDate, TimeSpan ReservationTime, int GuestCount, int? TableId, string? Notes);
 public sealed record CreateBillRequest(int? OrderId, string CustomerName, string OrderType, decimal Subtotal, decimal Discount, decimal Tax, decimal Total, string PaymentMethod, decimal AmountPaid);
 public sealed record UpdateStatusRequest(string Status);
+public sealed record UpdateRestaurantAccountRequest(string RestaurantName,string? Email,string? PhoneNumber,string? AddressLine1,string? City,string? State,string? PostalCode,string? Country,string? TimeZoneId);
+public sealed record AccountPreferencesRequest(string Currency,string TimeZoneId,bool EmailNotifications,bool OrderAlerts);
+public sealed record CreateRoleRequest(string RoleName,string? Description);
+public sealed record UpdateRolePermissionsRequest(List<int> PermissionIds);
 public sealed record CreateInventoryItemRequest(string Name, string Unit, decimal OpeningStock, decimal ReorderLevel, decimal CostPrice);
 public sealed record StockMovementRequest(int ItemId, string MovementType, decimal Quantity, string? Reference, string? Notes);
 public sealed record CreateSupportTicketRequest(string Subject, string Message, string Priority);
