@@ -58,11 +58,11 @@ public sealed class DashboardViewModel : BaseViewModel
         Title = "Business Dashboard";
         LogoutCommand = new Command(async () => await Shell.Current.GoToAsync("//LoginPage"));
         NavigateCommand = new Command<string>(Navigate);
-        TableActionCommand = new Command<string>(_ => { });
-        AddReservationCommand = new Command(() => { });
+        TableActionCommand = new Command<string>(async tableId => await ExecuteTableActionAsync(tableId));
+        AddReservationCommand = new Command(async () => await ExecuteAddReservationAsync());
         ViewBillCommand = new Command<BillRecord>(b => { if (b != null) SelectedBill = b; });
         SupportCommand = new Command(() => Navigate("Help Support"));
-        NotificationCommand = new Command(() => { });
+        NotificationCommand = new Command(async () => await ExecuteNotificationAsync());
 
         Floors = new ObservableCollection<FloorRecord>();
         Tables = new ObservableCollection<TableRecord>();
@@ -589,6 +589,26 @@ public sealed class DashboardViewModel : BaseViewModel
     public int TotalOrderCount => Orders.Count;
     public int ActiveOrderCount => Orders.Count(o => o.Status != "Completed" && o.Status != "Cancelled");
     public int CompletedOrderCount => Orders.Count(o => o.Status == "Completed");
+
+    public Func<string, Task>? TableActionRequested { get; set; }
+    public Func<Task>? AddReservationRequested { get; set; }
+    public Func<Task>? NotificationRequested { get; set; }
+
+    private async Task ExecuteTableActionAsync(string? tableId)
+    {
+        if (string.IsNullOrWhiteSpace(tableId) || TableActionRequested is null) return;
+        await TableActionRequested(tableId);
+    }
+
+    private async Task ExecuteAddReservationAsync()
+    {
+        if (AddReservationRequested is not null) await AddReservationRequested();
+    }
+
+    private async Task ExecuteNotificationAsync()
+    {
+        if (NotificationRequested is not null) await NotificationRequested();
+    }
 
     public ICommand LogoutCommand { get; }
     public ICommand NavigateCommand { get; }
