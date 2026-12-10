@@ -217,7 +217,7 @@ OUTPUT INSERTED.BillId VALUES(@RestaurantId,@OrderId,@Invoice,@Subtotal,@Discoun
         var json=System.Text.Json.JsonSerializer.Serialize(request.Items.Select(x=>new {x.ProductId,ProductName=byId[x.ProductId]["ProductName"]?.ToString(),x.Quantity,UnitPrice=Convert.ToDecimal(byId[x.ProductId]["Price"]),LineTotal=Convert.ToDecimal(byId[x.ProductId]["Price"])*x.Quantity,x.Notes}));
         await Db.ExecuteAsync(@"SET XACT_ABORT ON;
 BEGIN TRANSACTION;
-DELETE dbo.OrderItems WHERE OrderId=@Id AND RestaurantId=@RestaurantId;
+UPDATE dbo.OrderItems SET IsDeleted=1,DeletedBy=@UserId,DeletedDate=SYSUTCDATETIME(),UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE OrderId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0;
 INSERT dbo.OrderItems(RestaurantId,OrderId,ProductId,ProductName,Quantity,UnitPrice,DiscountAmount,LineTotal,Notes,CreatedBy,CreatedDate,IsDeleted)
 SELECT @RestaurantId,@Id,j.ProductId,j.ProductName,j.Quantity,j.UnitPrice,0,j.LineTotal,j.Notes,@UserId,SYSUTCDATETIME(),0
 FROM OPENJSON(@ItemsJson) WITH(ProductId INT '$.ProductId',ProductName NVARCHAR(160) '$.ProductName',Quantity DECIMAL(18,3) '$.Quantity',UnitPrice DECIMAL(18,2) '$.UnitPrice',LineTotal DECIMAL(18,2) '$.LineTotal',Notes NVARCHAR(500) '$.Notes') j;
