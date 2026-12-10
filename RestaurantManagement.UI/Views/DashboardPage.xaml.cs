@@ -2400,6 +2400,11 @@ public partial class DashboardPage : ContentPage
             : balance > 0 ? $"Balance due: ₹{balance:N2}" : "No balance due";
     }
 
+    private void PosPaymentMethodChanged(object sender, EventArgs e)
+    {
+        PosTotalsChanged(sender, new TextChangedEventArgs(string.Empty, string.Empty));
+    }
+
     private async void RefreshPosMenuClicked(object sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
