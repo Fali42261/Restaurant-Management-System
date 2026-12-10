@@ -334,4 +334,14 @@ jobs:
           echo "$DB_CHECK"
           test -n "$DB_CHECK"
 
-          echo "PASS: current INT SQL schema, auth, owner registration with trial, subscription plans/current/activation/audit, floor/table CRUD, dashboard, product creation, atomic POS checkout, order/KOT persistence, bill payment and restaurant-scoped data."
+          # Verify database event triggers create restaurant-scoped notifications and read state is per user.
+          NOTIFICATIONS=$(curl -fsS "http://127.0.0.1:5080/api/v1/notifications?pageSize=50" -H "Authorization: Bearer $SCOPED_TOKEN")
+          echo "$NOTIFICATIONS" | jq -e '.success == true and (.data.unreadCount // .data.UnreadCount) > 0 and any(.data.items[]; (.notificationType // .NotificationType) == "Order") and any(.data.items[]; (.notificationType // .NotificationType) == "KOT") and any(.data.items[]; (.notificationType // .NotificationType) == "Payment")' >/dev/null
+          NOTIFICATION_ID=$(echo "$NOTIFICATIONS" | jq -r '.data.items[0].notificationId // .data.items[0].NotificationId')
+          test -n "$NOTIFICATION_ID" && test "$NOTIFICATION_ID" != "null"
+          curl -fsS -X PUT "http://127.0.0.1:5080/api/v1/notifications/$NOTIFICATION_ID/read" -H "Authorization: Bearer $SCOPED_TOKEN" | jq -e '.success == true' >/dev/null
+          curl -fsS -X PUT "http://127.0.0.1:5080/api/v1/notifications/read-all" -H "Authorization: Bearer $SCOPED_TOKEN" | jq -e '.success == true' >/dev/null
+          NOTIFICATIONS_AFTER_READ=$(curl -fsS "http://127.0.0.1:5080/api/v1/notifications?pageSize=50" -H "Authorization: Bearer $SCOPED_TOKEN")
+          echo "$NOTIFICATIONS_AFTER_READ" | jq -e '(.data.unreadCount // .data.UnreadCount) == 0' >/dev/null
+
+          echo "PASS: current INT SQL schema, auth, owner registration with trial, subscription plans/current/activation/audit, floor/table CRUD, dashboard, product creation, atomic POS checkout, order/KOT persistence, bill payment, event-generated notifications, notification read state and restaurant-scoped data."
