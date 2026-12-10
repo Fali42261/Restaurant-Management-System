@@ -82,7 +82,6 @@ BEGIN
     IsDeleted BIT NOT NULL CONSTRAINT DF_Users_IsDeleted DEFAULT(0),
     DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL
 );
-GO
 END;
 GO
 
@@ -100,7 +99,6 @@ BEGIN
     IsDeleted BIT NOT NULL CONSTRAINT DF_Roles_IsDeleted DEFAULT(0),
     DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL
 );
-GO
 END;
 GO
 
@@ -118,7 +116,6 @@ BEGIN
     DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
     CONSTRAINT UQ_Permissions_PermissionCode UNIQUE(PermissionCode)
 );
-GO
 END;
 GO
 
@@ -137,7 +134,6 @@ BEGIN
     CONSTRAINT FK_RolePermissions_Permissions FOREIGN KEY(PermissionId) REFERENCES dbo.Permissions(PermissionId),
     CONSTRAINT UQ_RolePermissions_Role_Permission UNIQUE(RoleId, PermissionId)
 );
-GO
 END;
 GO
 
@@ -165,7 +161,6 @@ BEGIN
     DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
     CONSTRAINT CK_Restaurants_RestaurantName CHECK(LEN(LTRIM(RTRIM(RestaurantName)))>0)
 );
-GO
 END;
 GO
 
@@ -211,7 +206,6 @@ BEGIN
     CONSTRAINT FK_UserRestaurants_Roles FOREIGN KEY(RoleId) REFERENCES dbo.Roles(RoleId),
     CONSTRAINT UQ_UserRestaurants_User_Restaurant UNIQUE(UserId, RestaurantId)
 );
-GO
 END;
 GO
 
@@ -241,7 +235,6 @@ BEGIN
     CONSTRAINT UQ_SubscriptionPlans_PlanCode UNIQUE(PlanCode),
     CONSTRAINT CK_SubscriptionPlans_Prices CHECK(MonthlyPrice>=0 AND QuarterlyPrice>=0 AND YearlyPrice>=0 AND TrialDays>=0)
 );
-GO
 END;
 GO
 
@@ -267,7 +260,6 @@ BEGIN
     CONSTRAINT CK_Subscriptions_Dates CHECK(EndDate>=StartsDate),
     CONSTRAINT CK_Subscriptions_Amount CHECK(Amount>=0)
 );
-GO
 END;
 GO
 
@@ -289,7 +281,6 @@ BEGIN
     CONSTRAINT FK_SubscriptionAudit_Subscriptions FOREIGN KEY(SubscriptionId) REFERENCES dbo.Subscriptions(SubscriptionId),
     CONSTRAINT FK_SubscriptionAudit_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId)
 );
-GO
 END;
 GO
 
@@ -308,7 +299,6 @@ BEGIN
     CONSTRAINT FK_RestaurantSettings_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
     CONSTRAINT UQ_RestaurantSettings_Restaurant_Key UNIQUE(RestaurantId, SettingKey)
 );
-GO
 END;
 GO
 
@@ -333,7 +323,6 @@ BEGIN
     CONSTRAINT FK_Categories_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
     CONSTRAINT UQ_Categories_Restaurant_Name UNIQUE(RestaurantId, CategoryName)
 );
-GO
 END;
 GO
 
@@ -358,7 +347,6 @@ BEGIN
     CONSTRAINT FK_Products_Categories FOREIGN KEY(CategoryId) REFERENCES dbo.Categories(CategoryId),
     CONSTRAINT CK_Products_Price CHECK(Price>=0)
 );
-GO
 END;
 GO
 
@@ -382,7 +370,6 @@ BEGIN
     CONSTRAINT FK_Floors_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
     CONSTRAINT UQ_Floors_Restaurant_Name UNIQUE(RestaurantId, FloorName)
 );
-GO
 END;
 GO
 
@@ -405,7 +392,6 @@ BEGIN
     CONSTRAINT CK_RestaurantTables_Capacity CHECK(Capacity>0),
     CONSTRAINT UQ_RestaurantTables_Restaurant_Table UNIQUE(RestaurantId, TableName)
 );
-GO
 END;
 GO
 
@@ -441,7 +427,6 @@ BEGIN
     CONSTRAINT UQ_Orders_Restaurant_OrderNumber UNIQUE(RestaurantId, OrderNumber),
     CONSTRAINT CK_Orders_Amounts CHECK(Subtotal>=0 AND DiscountAmount>=0 AND TaxAmount>=0 AND ServiceCharge>=0 AND TotalAmount>=0)
 );
-GO
 END;
 GO
 
@@ -469,7 +454,6 @@ BEGIN
     CONSTRAINT CK_OrderItems_Quantity CHECK(Quantity>0),
     CONSTRAINT CK_OrderItems_Amounts CHECK(UnitPrice>=0 AND DiscountAmount>=0 AND LineTotal>=0)
 );
-GO
 END;
 GO
 
@@ -497,7 +481,6 @@ BEGIN
     CONSTRAINT UQ_Bills_Restaurant_Invoice UNIQUE(RestaurantId, InvoiceNumber),
     CONSTRAINT CK_Bills_Amounts CHECK(Subtotal>=0 AND DiscountAmount>=0 AND TaxAmount>=0 AND TotalAmount>=0 AND AmountPaid>=0)
 );
-GO
 END;
 GO
 
@@ -524,7 +507,6 @@ BEGIN
     CONSTRAINT FK_Payments_Bills FOREIGN KEY(BillId) REFERENCES dbo.Bills(BillId),
     CONSTRAINT CK_Payments_Amount CHECK(Amount>0)
 );
-GO
 END;
 GO
 
@@ -551,7 +533,6 @@ BEGIN
     CONSTRAINT FK_KitchenTickets_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
     CONSTRAINT FK_KitchenTickets_Orders FOREIGN KEY(OrderId) REFERENCES dbo.Orders(OrderId)
 );
-GO
 END;
 GO
 
@@ -578,7 +559,6 @@ BEGIN
     CONSTRAINT FK_Reservations_RestaurantTables FOREIGN KEY(RestaurantTableId) REFERENCES dbo.RestaurantTables(RestaurantTableId),
     CONSTRAINT CK_Reservations_GuestCount CHECK(GuestCount>0)
 );
-GO
 END;
 GO
 
@@ -600,7 +580,6 @@ BEGIN
     CONSTRAINT FK_InventoryCategories_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
     CONSTRAINT UQ_InventoryCategories_Restaurant_Name UNIQUE(RestaurantId, CategoryName)
 );
-GO
 END;
 GO
 
@@ -626,7 +605,6 @@ BEGIN
     CONSTRAINT FK_InventoryItems_InventoryCategories FOREIGN KEY(InventoryCategoryId) REFERENCES dbo.InventoryCategories(InventoryCategoryId),
     CONSTRAINT CK_InventoryItems_Stock CHECK(CurrentStock>=0 AND ReorderLevel>=0 AND CostPrice>=0)
 );
-GO
 END;
 GO
 
@@ -652,7 +630,6 @@ BEGIN
     CONSTRAINT CK_StockMovements_Type CHECK(MovementType IN('IN','OUT','ADJUSTMENT')),
     CONSTRAINT CK_StockMovements_Quantity CHECK(Quantity>0)
 );
-GO
 END;
 GO
 
@@ -674,7 +651,6 @@ BEGIN
     DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
     CONSTRAINT FK_Suppliers_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId)
 );
-GO
 END;
 GO
 
@@ -701,7 +677,6 @@ BEGIN
     CONSTRAINT UQ_PurchaseOrders_Restaurant_Number UNIQUE(RestaurantId, PurchaseOrderNumber),
     CONSTRAINT CK_PurchaseOrders_Amounts CHECK(Subtotal>=0 AND TaxAmount>=0 AND TotalAmount>=0)
 );
-GO
 END;
 GO
 
@@ -727,7 +702,6 @@ BEGIN
     CONSTRAINT CK_PurchaseOrderItems_Quantities CHECK(Quantity>0 AND ReceivedQuantity>=0 AND ReceivedQuantity<=Quantity),
     CONSTRAINT CK_PurchaseOrderItems_Cost CHECK(UnitCost>=0 AND LineTotal>=0)
 );
-GO
 END;
 GO
 
@@ -753,7 +727,6 @@ BEGIN
     CONSTRAINT FK_SupportTickets_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
     CONSTRAINT FK_SupportTickets_AssignedTo FOREIGN KEY(AssignedToUserId) REFERENCES dbo.Users(UserId)
 );
-GO
 END;
 GO
 
@@ -771,7 +744,6 @@ BEGIN
     DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
     CONSTRAINT FK_SupportTicketMessages_SupportTickets FOREIGN KEY(SupportTicketId) REFERENCES dbo.SupportTickets(SupportTicketId)
 );
-GO
 END;
 GO
 
@@ -795,7 +767,6 @@ BEGIN
     CONSTRAINT FK_AuditLogs_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
     CONSTRAINT FK_AuditLogs_Users FOREIGN KEY(UserId) REFERENCES dbo.Users(UserId)
 );
-GO
 END;
 GO
 
@@ -814,7 +785,6 @@ BEGIN
     DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
     CONSTRAINT FK_RefreshTokens_Users FOREIGN KEY(UserId) REFERENCES dbo.Users(UserId)
 );
-GO
 END;
 GO
 
@@ -833,7 +803,6 @@ BEGIN
     DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
     CONSTRAINT FK_PasswordResetCodes_Users FOREIGN KEY(UserId) REFERENCES dbo.Users(UserId)
 );
-GO
 END;
 GO
 
