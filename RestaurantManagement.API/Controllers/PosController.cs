@@ -82,6 +82,8 @@ WHERE BillId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",P("@Id",id),P("
         if(rows.Count==0)return NotFound();
         if(rows[0]["BillStatus"]?.ToString()=="Paid")return Success(null,"Bill is already paid.");
         var total=Convert.ToDecimal(rows[0]["TotalAmount"]);
+        var alreadyPaid=Convert.ToDecimal(rows[0]["AmountPaid"]);
+        var balance=total-alreadyPaid;
         await Db.ExecuteAsync(@"SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 UPDATE dbo.Bills SET AmountPaid=TotalAmount,BillStatus='Paid',UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
@@ -102,7 +104,7 @@ INSERT dbo.Payments(RestaurantId,OrderId,BillId,PaymentMethod,Amount,PaymentStat
 SELECT @RestaurantId,OrderId,BillId,'Cash',@Total,'Completed',SYSUTCDATETIME(),@UserId,SYSUTCDATETIME(),0
 FROM dbo.Bills WHERE BillId=@Id AND NOT EXISTS(SELECT 1 FROM dbo.Payments WHERE BillId=@Id AND IsDeleted=0);
 COMMIT TRANSACTION;",
-            P("@Id",id),P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),P("@Total",total));
+            P("@Id",id),P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),P("@Total",total),P("@Balance",balance));
         return Success(null,"Bill marked as paid.");
     }
 
