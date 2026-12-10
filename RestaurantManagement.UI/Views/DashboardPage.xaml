@@ -843,7 +843,7 @@
                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8"><Entry x:Name="AccountCityEntry" Placeholder="City"/><Entry Grid.Column="1" x:Name="AccountStateEntry" Placeholder="State"/></Grid>
                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8"><Entry x:Name="AccountPostalEntry" Placeholder="Postal code"/><Entry Grid.Column="1" x:Name="AccountCountryEntry" Placeholder="Country"/></Grid>
                                     <Entry x:Name="AccountTimeZoneEntry" Placeholder="Time zone (Asia/Kolkata)"/>
-                                    <Button Text="Save Restaurant Profile" Clicked="SaveRestaurantProfileClicked" BackgroundColor="#2563EB" TextColor="White" HorizontalOptions="Start"/>
+                                    <Button x:Name="SaveRestaurantProfileButton" Text="Save Restaurant Profile" Clicked="SaveRestaurantProfileClicked" BackgroundColor="#2563EB" TextColor="White" HorizontalOptions="Start"/>
                                 </VerticalStackLayout>
                             </Border>
                             <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34464B}" StrokeThickness="1" StrokeShape="RoundRectangle 13" Padding="14">
