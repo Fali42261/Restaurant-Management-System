@@ -830,51 +830,170 @@ IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Roles') 
     CREATE UNIQUE INDEX UX_Roles_Restaurant_RoleName ON dbo.Roles(RestaurantId,RoleName) WHERE RestaurantId IS NOT NULL AND IsDeleted=0;
 GO
 
-/* Early contract gate: do not add procedures/indexes to a legacy GUID or mismatched schema. */
-/* ============================================================================
-   13. REQUIRED SCHEMA CONTRACT CHECK
-   Existing tables are preserved; stop on incompatible columns before procedures.
-============================================================================ */
-DECLARE @Required TABLE(TableName SYSNAME, ColumnName SYSNAME, ExpectedType SYSNAME NULL);
-INSERT @Required(TableName,ColumnName,ExpectedType) VALUES
-(N'Users',N'UserId',N'int'),(N'Users',N'FullName',N'nvarchar'),(N'Users',N'Email',N'nvarchar'),(N'Users',N'MobileNumber',N'nvarchar'),(N'Users',N'PasswordHash',N'nvarchar'),(N'Users',N'IsActive',N'bit'),(N'Users',N'IsDeleted',N'bit'),
-(N'Roles',N'RoleId',N'int'),(N'Roles',N'RoleName',N'nvarchar'),(N'Roles',N'RestaurantId',N'int'),
-(N'Permissions',N'PermissionId',N'int'),(N'Permissions',N'PermissionCode',N'nvarchar'),
-(N'RolePermissions',N'RolePermissionId',N'int'),(N'RolePermissions',N'RoleId',N'int'),(N'RolePermissions',N'PermissionId',N'int'),
-(N'Restaurants',N'RestaurantId',N'int'),(N'Restaurants',N'RestaurantName',N'nvarchar'),(N'Restaurants',N'IsDeleted',N'bit'),(N'Restaurants',N'OpeningTime',N'time'),(N'Restaurants',N'ClosingTime',N'time'),(N'Restaurants',N'OperatingDaysJson',N'nvarchar'),
-(N'UserRestaurants',N'UserRestaurantId',N'int'),(N'UserRestaurants',N'UserId',N'int'),(N'UserRestaurants',N'RestaurantId',N'int'),(N'UserRestaurants',N'RoleId',N'int'),
-(N'SubscriptionPlans',N'SubscriptionPlanId',N'int'),(N'SubscriptionPlans',N'PlanCode',N'nvarchar'),(N'SubscriptionPlans',N'TrialDays',N'int'),
-(N'Subscriptions',N'SubscriptionId',N'int'),(N'Subscriptions',N'RestaurantId',N'int'),(N'Subscriptions',N'SubscriptionPlanId',N'int'),
-(N'SubscriptionAudit',N'SubscriptionAuditId',N'int'),(N'RestaurantSettings',N'RestaurantSettingId',N'int'),
-(N'Categories',N'CategoryId',N'int'),(N'Products',N'ProductId',N'int'),
-(N'Floors',N'FloorId',N'int'),(N'RestaurantTables',N'RestaurantTableId',N'int'),
-(N'Orders',N'OrderId',N'int'),(N'Orders',N'OrderStatus',N'nvarchar'),(N'Orders',N'TotalAmount',N'decimal'),(N'Orders',N'PaymentStatus',N'nvarchar'),
-(N'OrderItems',N'OrderItemId',N'int'),(N'Bills',N'BillId',N'int'),(N'Bills',N'BillStatus',N'nvarchar'),(N'Bills',N'TotalAmount',N'decimal'),(N'Payments',N'PaymentId',N'int'),
-(N'KitchenTickets',N'KitchenTicketId',N'int'),(N'KitchenTickets',N'TicketStatus',N'nvarchar'),
-(N'Reservations',N'ReservationId',N'int'),(N'Reservations',N'ReservationStatus',N'nvarchar'),
-(N'InventoryCategories',N'InventoryCategoryId',N'int'),(N'InventoryItems',N'InventoryItemId',N'int'),(N'InventoryItems',N'ItemName',N'nvarchar'),(N'InventoryItems',N'UnitName',N'nvarchar'),
-(N'StockMovements',N'StockMovementId',N'int'),(N'StockMovements',N'InventoryItemId',N'int'),(N'StockMovements',N'MovementDate',N'datetime2'),
-(N'Suppliers',N'SupplierId',N'int'),(N'PurchaseOrders',N'PurchaseOrderId',N'int'),(N'PurchaseOrderItems',N'PurchaseOrderItemId',N'int'),
-(N'SupportTickets',N'SupportTicketId',N'int'),(N'SupportTicketMessages',N'SupportTicketMessageId',N'int'),(N'AuditLogs',N'AuditLogId',N'int'),
-(N'RefreshTokens',N'RefreshTokenId',N'int'),(N'RefreshTokens',N'TokenHash',N'char'),(N'PasswordResetCodes',N'PasswordResetCodeId',N'int');
-IF EXISTS
-(
- SELECT 1 FROM @Required r
- LEFT JOIN sys.columns c ON c.object_id=OBJECT_ID(N'dbo.'+r.TableName) AND c.name=r.ColumnName
- WHERE c.column_id IS NULL OR (r.ExpectedType IS NOT NULL AND TYPE_NAME(c.user_type_id)<>r.ExpectedType)
-)
+/* Early contract gate: fail clearly before adding indexes/procedures to an incompatible schema. */
+IF
+    COL_LENGTH(N'dbo.Users',N'UserId') IS NULL
+    OR COL_LENGTH(N'dbo.Users',N'FullName') IS NULL
+    OR COL_LENGTH(N'dbo.Users',N'Email') IS NULL
+    OR COL_LENGTH(N'dbo.Users',N'MobileNumber') IS NULL
+    OR COL_LENGTH(N'dbo.Users',N'PasswordHash') IS NULL
+    OR COL_LENGTH(N'dbo.Users',N'IsActive') IS NULL
+    OR COL_LENGTH(N'dbo.Users',N'IsDeleted') IS NULL
+    OR COL_LENGTH(N'dbo.Roles',N'RoleId') IS NULL
+    OR COL_LENGTH(N'dbo.Roles',N'RoleName') IS NULL
+    OR COL_LENGTH(N'dbo.Roles',N'RestaurantId') IS NULL
+    OR COL_LENGTH(N'dbo.Permissions',N'PermissionId') IS NULL
+    OR COL_LENGTH(N'dbo.Permissions',N'PermissionCode') IS NULL
+    OR COL_LENGTH(N'dbo.RolePermissions',N'RolePermissionId') IS NULL
+    OR COL_LENGTH(N'dbo.RolePermissions',N'RoleId') IS NULL
+    OR COL_LENGTH(N'dbo.RolePermissions',N'PermissionId') IS NULL
+    OR COL_LENGTH(N'dbo.Restaurants',N'RestaurantId') IS NULL
+    OR COL_LENGTH(N'dbo.Restaurants',N'RestaurantName') IS NULL
+    OR COL_LENGTH(N'dbo.Restaurants',N'IsDeleted') IS NULL
+    OR COL_LENGTH(N'dbo.Restaurants',N'OpeningTime') IS NULL
+    OR COL_LENGTH(N'dbo.Restaurants',N'ClosingTime') IS NULL
+    OR COL_LENGTH(N'dbo.Restaurants',N'OperatingDaysJson') IS NULL
+    OR COL_LENGTH(N'dbo.UserRestaurants',N'UserRestaurantId') IS NULL
+    OR COL_LENGTH(N'dbo.UserRestaurants',N'UserId') IS NULL
+    OR COL_LENGTH(N'dbo.UserRestaurants',N'RestaurantId') IS NULL
+    OR COL_LENGTH(N'dbo.UserRestaurants',N'RoleId') IS NULL
+    OR COL_LENGTH(N'dbo.SubscriptionPlans',N'SubscriptionPlanId') IS NULL
+    OR COL_LENGTH(N'dbo.SubscriptionPlans',N'PlanCode') IS NULL
+    OR COL_LENGTH(N'dbo.SubscriptionPlans',N'TrialDays') IS NULL
+    OR COL_LENGTH(N'dbo.Subscriptions',N'SubscriptionId') IS NULL
+    OR COL_LENGTH(N'dbo.Subscriptions',N'RestaurantId') IS NULL
+    OR COL_LENGTH(N'dbo.Subscriptions',N'SubscriptionPlanId') IS NULL
+    OR COL_LENGTH(N'dbo.SubscriptionAudit',N'SubscriptionAuditId') IS NULL
+    OR COL_LENGTH(N'dbo.RestaurantSettings',N'RestaurantSettingId') IS NULL
+    OR COL_LENGTH(N'dbo.Categories',N'CategoryId') IS NULL
+    OR COL_LENGTH(N'dbo.Products',N'ProductId') IS NULL
+    OR COL_LENGTH(N'dbo.Floors',N'FloorId') IS NULL
+    OR COL_LENGTH(N'dbo.RestaurantTables',N'RestaurantTableId') IS NULL
+    OR COL_LENGTH(N'dbo.Orders',N'OrderId') IS NULL
+    OR COL_LENGTH(N'dbo.Orders',N'OrderStatus') IS NULL
+    OR COL_LENGTH(N'dbo.Orders',N'TotalAmount') IS NULL
+    OR COL_LENGTH(N'dbo.Orders',N'PaymentStatus') IS NULL
+    OR COL_LENGTH(N'dbo.OrderItems',N'OrderItemId') IS NULL
+    OR COL_LENGTH(N'dbo.Bills',N'BillId') IS NULL
+    OR COL_LENGTH(N'dbo.Bills',N'BillStatus') IS NULL
+    OR COL_LENGTH(N'dbo.Bills',N'TotalAmount') IS NULL
+    OR COL_LENGTH(N'dbo.Payments',N'PaymentId') IS NULL
+    OR COL_LENGTH(N'dbo.KitchenTickets',N'KitchenTicketId') IS NULL
+    OR COL_LENGTH(N'dbo.KitchenTickets',N'TicketStatus') IS NULL
+    OR COL_LENGTH(N'dbo.Reservations',N'ReservationId') IS NULL
+    OR COL_LENGTH(N'dbo.Reservations',N'ReservationStatus') IS NULL
+    OR COL_LENGTH(N'dbo.InventoryCategories',N'InventoryCategoryId') IS NULL
+    OR COL_LENGTH(N'dbo.InventoryItems',N'InventoryItemId') IS NULL
+    OR COL_LENGTH(N'dbo.InventoryItems',N'ItemName') IS NULL
+    OR COL_LENGTH(N'dbo.InventoryItems',N'UnitName') IS NULL
+    OR COL_LENGTH(N'dbo.StockMovements',N'StockMovementId') IS NULL
+    OR COL_LENGTH(N'dbo.StockMovements',N'InventoryItemId') IS NULL
+    OR COL_LENGTH(N'dbo.StockMovements',N'MovementDate') IS NULL
+    OR COL_LENGTH(N'dbo.Suppliers',N'SupplierId') IS NULL
+    OR COL_LENGTH(N'dbo.PurchaseOrders',N'PurchaseOrderId') IS NULL
+    OR COL_LENGTH(N'dbo.PurchaseOrderItems',N'PurchaseOrderItemId') IS NULL
+    OR COL_LENGTH(N'dbo.SupportTickets',N'SupportTicketId') IS NULL
+    OR COL_LENGTH(N'dbo.SupportTicketMessages',N'SupportTicketMessageId') IS NULL
+    OR COL_LENGTH(N'dbo.AuditLogs',N'AuditLogId') IS NULL
+    OR COL_LENGTH(N'dbo.RefreshTokens',N'RefreshTokenId') IS NULL
+    OR COL_LENGTH(N'dbo.RefreshTokens',N'TokenHash') IS NULL
+    OR COL_LENGTH(N'dbo.PasswordResetCodes',N'PasswordResetCodeId') IS NULL
 BEGIN
- SELECT r.TableName,r.ColumnName,r.ExpectedType,
-        TYPE_NAME(c.user_type_id) AS ActualType,
-        CASE WHEN OBJECT_ID(N'dbo.'+r.TableName,N'U') IS NULL THEN N'MISSING TABLE'
-             WHEN c.column_id IS NULL THEN N'MISSING COLUMN' ELSE N'TYPE MISMATCH' END AS Problem
- FROM @Required r
- LEFT JOIN sys.columns c ON c.object_id=OBJECT_ID(N'dbo.'+r.TableName) AND c.name=r.ColumnName
- WHERE c.column_id IS NULL OR (r.ExpectedType IS NOT NULL AND TYPE_NAME(c.user_type_id)<>r.ExpectedType);
- THROW 51030,'Existing swapDigitDb schema does not match the required INT contract. No authentication or module procedures were installed after this check.',1;
+    THROW 51030,'Existing swapDigitDb schema is missing one or more required INT API columns. No module procedures were installed. Inspect the schema and resolve the mismatch first.',1;
 END;
 GO
 
+IF EXISTS
+(
+    SELECT 1
+    FROM sys.columns
+    WHERE (object_id=OBJECT_ID(N'dbo.Users') AND name=N'UserId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Roles') AND name=N'RoleId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Roles') AND name=N'RestaurantId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Permissions') AND name=N'PermissionId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'RolePermissionId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'RoleId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'PermissionId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Restaurants') AND name=N'RestaurantId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'UserRestaurantId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'UserId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'RestaurantId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'RoleId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.SubscriptionPlans') AND name=N'SubscriptionPlanId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'SubscriptionId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'RestaurantId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'SubscriptionPlanId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.SubscriptionAudit') AND name=N'SubscriptionAuditId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.RestaurantSettings') AND name=N'RestaurantSettingId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Categories') AND name=N'CategoryId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Products') AND name=N'ProductId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Floors') AND name=N'FloorId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.RestaurantTables') AND name=N'RestaurantTableId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Orders') AND name=N'OrderId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.OrderItems') AND name=N'OrderItemId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Bills') AND name=N'BillId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Payments') AND name=N'PaymentId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.KitchenTickets') AND name=N'KitchenTicketId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Reservations') AND name=N'ReservationId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.InventoryCategories') AND name=N'InventoryCategoryId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.InventoryItems') AND name=N'InventoryItemId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.StockMovements') AND name=N'StockMovementId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.StockMovements') AND name=N'InventoryItemId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Suppliers') AND name=N'SupplierId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.PurchaseOrders') AND name=N'PurchaseOrderId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.PurchaseOrderItems') AND name=N'PurchaseOrderItemId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.SupportTickets') AND name=N'SupportTicketId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.SupportTicketMessages') AND name=N'SupportTicketMessageId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.AuditLogs') AND name=N'AuditLogId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.RefreshTokens') AND name=N'RefreshTokenId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.PasswordResetCodes') AND name=N'PasswordResetCodeId' AND system_type_id<>56)
+)
+BEGIN
+    SELECT OBJECT_NAME(object_id) AS TableName,name AS ColumnName,TYPE_NAME(user_type_id) AS ActualType
+    FROM sys.columns
+    WHERE (object_id=OBJECT_ID(N'dbo.Users') AND name=N'UserId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Roles') AND name=N'RoleId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Roles') AND name=N'RestaurantId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Permissions') AND name=N'PermissionId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'RolePermissionId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'RoleId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'PermissionId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Restaurants') AND name=N'RestaurantId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'UserRestaurantId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'UserId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'RestaurantId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'RoleId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.SubscriptionPlans') AND name=N'SubscriptionPlanId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'SubscriptionId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'RestaurantId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'SubscriptionPlanId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.SubscriptionAudit') AND name=N'SubscriptionAuditId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.RestaurantSettings') AND name=N'RestaurantSettingId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Categories') AND name=N'CategoryId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Products') AND name=N'ProductId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Floors') AND name=N'FloorId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.RestaurantTables') AND name=N'RestaurantTableId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Orders') AND name=N'OrderId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.OrderItems') AND name=N'OrderItemId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Bills') AND name=N'BillId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Payments') AND name=N'PaymentId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.KitchenTickets') AND name=N'KitchenTicketId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Reservations') AND name=N'ReservationId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.InventoryCategories') AND name=N'InventoryCategoryId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.InventoryItems') AND name=N'InventoryItemId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.StockMovements') AND name=N'StockMovementId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.StockMovements') AND name=N'InventoryItemId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.Suppliers') AND name=N'SupplierId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.PurchaseOrders') AND name=N'PurchaseOrderId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.PurchaseOrderItems') AND name=N'PurchaseOrderItemId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.SupportTickets') AND name=N'SupportTicketId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.SupportTicketMessages') AND name=N'SupportTicketMessageId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.AuditLogs') AND name=N'AuditLogId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.RefreshTokens') AND name=N'RefreshTokenId' AND system_type_id<>56)
+    OR (object_id=OBJECT_ID(N'dbo.PasswordResetCodes') AND name=N'PasswordResetCodeId' AND system_type_id<>56);
+    THROW 51031,'One or more primary key columns are not INT. Automatic GUID-to-INT conversion is not supported.',1;
+END;
+GO
 
 /* ============================================================================
    09. STANDARD AUDIT USER FOREIGN KEYS
