@@ -100,6 +100,8 @@ public sealed class DashboardViewModel : BaseViewModel
         SelfServiceCart.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(CartTotalText)); OnPropertyChanged(nameof(SelfServiceSubtotalText)); OnPropertyChanged(nameof(SelfServiceTaxText)); OnPropertyChanged(nameof(SelfServiceTotalText)); };
         KitchenTickets = new ObservableCollection<KotTicket>();
         AddToCartCommand = new Command<string>(AddToCart);
+        IncreaseSelfServiceQuantityCommand = new Command<CartLine>(line => { if (line is not null) { line.Quantity++; NotifySelfServiceCartTotals(); } });
+        DecreaseSelfServiceQuantityCommand = new Command<CartLine>(line => { if (line is not null) { if (line.Quantity <= 1) SelfServiceCart.Remove(line); else line.Quantity--; NotifySelfServiceCartTotals(); } });
         RemoveCartLineCommand = new Command<CartLine>(line => { if (line != null) SelfServiceCart.Remove(line); });
         AdvanceKotCommand = new Command<KotTicket>(async ticket => await AdvanceKotAsync(ticket));
         CancelKotCommand = new Command<KotTicket>(async ticket => await CancelKotAsync(ticket));
@@ -169,7 +171,7 @@ public sealed class DashboardViewModel : BaseViewModel
                 .Select(day => new
                 {
                     Date = day,
-                    Amount = sales
+                    Amount = (sales ?? Enumerable.Empty<DashboardSalesPoint>())
                         .Where(point => point.SaleDate.Date == day.Date)
                         .Sum(point => point.GrossSales)
                 })
