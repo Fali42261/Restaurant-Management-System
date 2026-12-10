@@ -93,7 +93,7 @@ public sealed class CreateRestaurantPage : ContentPage
             _save.Text = "Creating...";
             var restaurant = await _auth.CreateRestaurantAsync(new CreateRestaurantInput(name, mobile, address, _opening.Time ?? TimeSpan.Zero, _closing.Time ?? TimeSpan.Zero, days));
             await _auth.SelectRestaurantAsync(restaurant);
-            RestaurantSession.Set(_user, [restaurant], restaurant);
+            RestaurantSession.Set(_user, new[] { restaurant }, restaurant);
             await Shell.Current.Navigation.PopModalAsync();
             await Shell.Current.GoToAsync(nameof(DashboardPage));
         }
