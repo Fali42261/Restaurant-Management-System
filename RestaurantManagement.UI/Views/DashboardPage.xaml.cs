@@ -2381,7 +2381,11 @@ public partial class DashboardPage : ContentPage
 
     private void PosTotalsChanged(object sender, TextChangedEventArgs e) => UpdatePosTotals();
 
-    private void PosPaymentMethodChanged(object sender, EventArgs e) => UpdatePosTotals();
+    private void PosPaymentMethodChanged(object sender, EventArgs e)
+    {
+        if (FindByName("PosCashReceivedEntry") is Entry)
+            UpdatePosTotals();
+    }
 
     private void UpdatePosTotals()
     {
