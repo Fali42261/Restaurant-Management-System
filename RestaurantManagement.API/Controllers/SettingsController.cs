@@ -55,9 +55,9 @@ public sealed class SettingsController(SqlDataAccess db) : ApiControllerBase(db)
             return BadRequest(new {success=false,message="Enter a valid currency code and time zone."});
         var json=System.Text.Json.JsonSerializer.Serialize(new {currency,timeZoneId=zone,emailNotifications=r.EmailNotifications,orderAlerts=r.OrderAlerts});
         await Db.ExecuteAsync("""
-            IF EXISTS(SELECT 1 FROM dbo.RestaurantSettings WHERE RestaurantId=@RestaurantId AND SettingKey=N'AccountPreferences' AND IsDeleted=0)
-              UPDATE dbo.RestaurantSettings SET SettingValue=@Value,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
-              WHERE RestaurantId=@RestaurantId AND SettingKey=N'AccountPreferences' AND IsDeleted=0;
+            IF EXISTS(SELECT 1 FROM dbo.RestaurantSettings WHERE RestaurantId=@RestaurantId AND SettingKey=N'AccountPreferences')
+              UPDATE dbo.RestaurantSettings SET SettingValue=@Value,IsDeleted=0,DeletedBy=NULL,DeletedDate=NULL,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+              WHERE RestaurantId=@RestaurantId AND SettingKey=N'AccountPreferences';
             ELSE INSERT dbo.RestaurantSettings(RestaurantId,SettingKey,SettingValue,CreatedBy,CreatedDate,IsDeleted)
               VALUES(@RestaurantId,N'AccountPreferences',@Value,@UserId,SYSUTCDATETIME(),0);
             """,P("@RestaurantId",CurrentRestaurantId),P("@Value",json),P("@UserId",CurrentUserId));
@@ -85,8 +85,8 @@ public sealed class SettingsController(SqlDataAccess db) : ApiControllerBase(db)
             return BadRequest(new { success = false, message = "Setting key and value are required; key max 100 and value max 4000 characters." });
 
         await Db.ExecuteAsync(
-            "IF EXISTS(SELECT 1 FROM dbo.RestaurantSettings WHERE RestaurantId=@RestaurantId AND SettingKey=@Key AND IsDeleted=0) " +
-            "UPDATE dbo.RestaurantSettings SET SettingValue=@Value,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE RestaurantId=@RestaurantId AND SettingKey=@Key AND IsDeleted=0 " +
+            "IF EXISTS(SELECT 1 FROM dbo.RestaurantSettings WHERE RestaurantId=@RestaurantId AND SettingKey=@Key) " +
+            "UPDATE dbo.RestaurantSettings SET SettingValue=@Value,IsDeleted=0,DeletedBy=NULL,DeletedDate=NULL,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE RestaurantId=@RestaurantId AND SettingKey=@Key " +
             "ELSE INSERT dbo.RestaurantSettings(RestaurantId,SettingKey,SettingValue,CreatedBy,CreatedDate,IsDeleted) VALUES(@RestaurantId,@Key,@Value,@UserId,SYSUTCDATETIME(),0)",
             P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),P("@Key",key.Trim()),P("@Value",request.Value));
         return Success(null, "Setting saved.");
