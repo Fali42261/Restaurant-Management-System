@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestaurantManagement.API.Infrastructure;
+using RestaurantManagement.API.Models;
 
 namespace RestaurantManagement.API.Controllers;
 
