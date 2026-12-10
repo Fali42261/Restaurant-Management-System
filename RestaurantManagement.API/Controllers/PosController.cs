@@ -149,7 +149,7 @@ COMMIT TRANSACTION;",
         if(request.AmountPaid>total)return BadRequest(new {success=false,message="Amount paid cannot exceed the payable amount."});
         if(!request.GenerateInvoice&&payment!="Unpaid")return BadRequest(new {success=false,message="Select Unpaid when deferring invoice generation to the cashier."});
         if(request.AmountPaid>0&&payment=="Unpaid")return BadRequest(new {success=false,message="Select a payment method when recording a payment."});
-        if(payment=="Cash"&&request.AmountPaid>0&&request.CashReceived<request.AmountPaid)return BadRequest(new {success=false,message="Cash received must cover the amount being paid."});
+        if(payment=="Cash"&&amountPaid>0&&request.CashReceived<amountPaid)return BadRequest(new {success=false,message="Cash received must cover the amount being paid."});
 
         var lines=request.Items.Select(x=>new {
             ProductId=x.ProductId,ProductName=byId[x.ProductId]["ProductName"]?.ToString(),
