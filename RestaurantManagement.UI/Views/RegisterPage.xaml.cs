@@ -11,13 +11,13 @@ public partial class RegisterPage : ContentPage
         BindingContext = new RegisterViewModel(new AuthService());
     }
 
-    private void TogglePasswordVisibility(object sender, EventArgs e)
+    private void TogglePasswordVisibility(object? sender, EventArgs e)
     {
         PasswordEntry.IsPassword = !PasswordEntry.IsPassword;
         PasswordEyeButton.Source = PasswordEntry.IsPassword ? "eye.png" : "eye_off.png";
     }
 
-    private void ToggleConfirmPasswordVisibility(object sender, EventArgs e)
+    private void ToggleConfirmPasswordVisibility(object? sender, EventArgs e)
     {
         ConfirmPasswordEntry.IsPassword = !ConfirmPasswordEntry.IsPassword;
         ConfirmPasswordEyeButton.Source = ConfirmPasswordEntry.IsPassword ? "eye.png" : "eye_off.png";
