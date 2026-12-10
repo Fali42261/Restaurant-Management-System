@@ -194,7 +194,9 @@ SELECT @OrderId AS OrderId,@OrderNumber AS OrderNumber,@TicketId AS TicketId,@Bi
             P("@PaymentMethod",payment),P("@AmountPaid",amountPaid),P("@BillStatus",billStatus),P("@PaymentStatus",paymentStatus),
             P("@CashReceived",request.CashReceived),P("@ChangeAmount",changeAmount),P("@GenerateInvoice",request.GenerateInvoice),P("@ItemsJson",json));
         if(rows.Count==0)return StatusCode(500,new {success=false,message="Checkout did not return a saved order."});
-        return CreatedResult(rows[0],"Order and KOT saved successfully. Billing remains separate.");
+        return CreatedResult(rows[0],request.GenerateInvoice
+            ? "Order, KOT and invoice saved successfully."
+            : "Order and KOT saved successfully. Generate the invoice at billing.");
     }
 }
 
