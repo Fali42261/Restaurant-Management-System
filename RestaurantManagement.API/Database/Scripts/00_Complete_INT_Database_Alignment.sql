@@ -820,6 +820,52 @@ IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Roles') 
     CREATE UNIQUE INDEX UX_Roles_Restaurant_RoleName ON dbo.Roles(RestaurantId,RoleName) WHERE RestaurantId IS NOT NULL AND IsDeleted=0;
 GO
 
+/* Early contract gate: do not add procedures/indexes to a legacy GUID or mismatched schema. */
+/* ============================================================================
+   13. REQUIRED SCHEMA CONTRACT CHECK
+   Existing tables are preserved; stop on incompatible columns before procedures.
+============================================================================ */
+DECLARE @Required TABLE(TableName SYSNAME, ColumnName SYSNAME, ExpectedType SYSNAME NULL);
+INSERT @Required(TableName,ColumnName,ExpectedType) VALUES
+(N'Users',N'UserId',N'int'),(N'Users',N'FullName',N'nvarchar'),(N'Users',N'Email',N'nvarchar'),(N'Users',N'MobileNumber',N'nvarchar'),(N'Users',N'PasswordHash',N'nvarchar'),(N'Users',N'IsActive',N'bit'),(N'Users',N'IsDeleted',N'bit'),
+(N'Roles',N'RoleId',N'int'),(N'Roles',N'RoleName',N'nvarchar'),(N'Roles',N'RestaurantId',N'int'),
+(N'Permissions',N'PermissionId',N'int'),(N'Permissions',N'PermissionCode',N'nvarchar'),
+(N'RolePermissions',N'RolePermissionId',N'int'),(N'RolePermissions',N'RoleId',N'int'),(N'RolePermissions',N'PermissionId',N'int'),
+(N'Restaurants',N'RestaurantId',N'int'),(N'Restaurants',N'RestaurantName',N'nvarchar'),(N'Restaurants',N'IsDeleted',N'bit'),
+(N'UserRestaurants',N'UserRestaurantId',N'int'),(N'UserRestaurants',N'UserId',N'int'),(N'UserRestaurants',N'RestaurantId',N'int'),(N'UserRestaurants',N'RoleId',N'int'),
+(N'SubscriptionPlans',N'SubscriptionPlanId',N'int'),(N'SubscriptionPlans',N'PlanCode',N'nvarchar'),(N'SubscriptionPlans',N'TrialDays',N'int'),
+(N'Subscriptions',N'SubscriptionId',N'int'),(N'Subscriptions',N'RestaurantId',N'int'),(N'Subscriptions',N'SubscriptionPlanId',N'int'),
+(N'SubscriptionAudit',N'SubscriptionAuditId',N'int'),(N'RestaurantSettings',N'RestaurantSettingId',N'int'),
+(N'Categories',N'CategoryId',N'int'),(N'Products',N'ProductId',N'int'),
+(N'Floors',N'FloorId',N'int'),(N'RestaurantTables',N'RestaurantTableId',N'int'),
+(N'Orders',N'OrderId',N'int'),(N'Orders',N'OrderStatus',N'nvarchar'),(N'Orders',N'TotalAmount',N'decimal'),(N'Orders',N'PaymentStatus',N'nvarchar'),
+(N'OrderItems',N'OrderItemId',N'int'),(N'Bills',N'BillId',N'int'),(N'Bills',N'BillStatus',N'nvarchar'),(N'Bills',N'TotalAmount',N'decimal'),(N'Payments',N'PaymentId',N'int'),
+(N'KitchenTickets',N'KitchenTicketId',N'int'),(N'KitchenTickets',N'TicketStatus',N'nvarchar'),
+(N'Reservations',N'ReservationId',N'int'),(N'Reservations',N'ReservationStatus',N'nvarchar'),
+(N'InventoryCategories',N'InventoryCategoryId',N'int'),(N'InventoryItems',N'InventoryItemId',N'int'),(N'InventoryItems',N'ItemName',N'nvarchar'),(N'InventoryItems',N'UnitName',N'nvarchar'),
+(N'StockMovements',N'StockMovementId',N'int'),(N'StockMovements',N'InventoryItemId',N'int'),(N'StockMovements',N'MovementDate',N'datetime2'),
+(N'Suppliers',N'SupplierId',N'int'),(N'PurchaseOrders',N'PurchaseOrderId',N'int'),(N'PurchaseOrderItems',N'PurchaseOrderItemId',N'int'),
+(N'SupportTickets',N'SupportTicketId',N'int'),(N'SupportTicketMessages',N'SupportTicketMessageId',N'int'),(N'AuditLogs',N'AuditLogId',N'int'),
+(N'RefreshTokens',N'RefreshTokenId',N'int'),(N'RefreshTokens',N'TokenHash',N'char'),(N'PasswordResetCodes',N'PasswordResetCodeId',N'int');
+IF EXISTS
+(
+ SELECT 1 FROM @Required r
+ LEFT JOIN sys.columns c ON c.object_id=OBJECT_ID(N'dbo.'+r.TableName) AND c.name=r.ColumnName
+ WHERE c.column_id IS NULL OR (r.ExpectedType IS NOT NULL AND TYPE_NAME(c.user_type_id)<>r.ExpectedType)
+)
+BEGIN
+ SELECT r.TableName,r.ColumnName,r.ExpectedType,
+        TYPE_NAME(c.user_type_id) AS ActualType,
+        CASE WHEN OBJECT_ID(N'dbo.'+r.TableName,N'U') IS NULL THEN N'MISSING TABLE'
+             WHEN c.column_id IS NULL THEN N'MISSING COLUMN' ELSE N'TYPE MISMATCH' END AS Problem
+ FROM @Required r
+ LEFT JOIN sys.columns c ON c.object_id=OBJECT_ID(N'dbo.'+r.TableName) AND c.name=r.ColumnName
+ WHERE c.column_id IS NULL OR (r.ExpectedType IS NOT NULL AND TYPE_NAME(c.user_type_id)<>r.ExpectedType);
+ THROW 51030,'Existing swapDigitDb schema does not match the required INT contract. No authentication or module procedures were installed after this check.',1;
+END;
+GO
+
+
 /* ============================================================================
    09. STANDARD AUDIT USER FOREIGN KEYS
    Added after all tables exist (including Users) to avoid creation-order issues.
@@ -1032,53 +1078,9 @@ FROM sys.foreign_keys fk
 JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id=fk.object_id
 ORDER BY TableName, ForeignKeyName;
 
-PRINT 'Fresh swapDigitDb table structure created. Stored procedures are the next phase.';
+PRINT 'Base INT table structure is present. Continuing with the validated API alignment.';
 GO
 
-
-/* ============================================================================
-   13. REQUIRED SCHEMA CONTRACT CHECK
-   Existing tables are preserved; stop on incompatible columns before procedures.
-============================================================================ */
-DECLARE @Required TABLE(TableName SYSNAME, ColumnName SYSNAME, ExpectedType SYSNAME NULL);
-INSERT @Required(TableName,ColumnName,ExpectedType) VALUES
-(N'Users',N'UserId',N'int'),(N'Users',N'FullName',N'nvarchar'),(N'Users',N'Email',N'nvarchar'),(N'Users',N'MobileNumber',N'nvarchar'),(N'Users',N'PasswordHash',N'nvarchar'),(N'Users',N'IsActive',N'bit'),(N'Users',N'IsDeleted',N'bit'),
-(N'Roles',N'RoleId',N'int'),(N'Roles',N'RoleName',N'nvarchar'),(N'Roles',N'RestaurantId',N'int'),
-(N'Permissions',N'PermissionId',N'int'),(N'Permissions',N'PermissionCode',N'nvarchar'),
-(N'RolePermissions',N'RolePermissionId',N'int'),(N'RolePermissions',N'RoleId',N'int'),(N'RolePermissions',N'PermissionId',N'int'),
-(N'Restaurants',N'RestaurantId',N'int'),(N'Restaurants',N'RestaurantName',N'nvarchar'),(N'Restaurants',N'IsDeleted',N'bit'),
-(N'UserRestaurants',N'UserRestaurantId',N'int'),(N'UserRestaurants',N'UserId',N'int'),(N'UserRestaurants',N'RestaurantId',N'int'),(N'UserRestaurants',N'RoleId',N'int'),
-(N'SubscriptionPlans',N'SubscriptionPlanId',N'int'),(N'SubscriptionPlans',N'PlanCode',N'nvarchar'),(N'SubscriptionPlans',N'TrialDays',N'int'),
-(N'Subscriptions',N'SubscriptionId',N'int'),(N'Subscriptions',N'RestaurantId',N'int'),(N'Subscriptions',N'SubscriptionPlanId',N'int'),
-(N'SubscriptionAudit',N'SubscriptionAuditId',N'int'),(N'RestaurantSettings',N'RestaurantSettingId',N'int'),
-(N'Categories',N'CategoryId',N'int'),(N'Products',N'ProductId',N'int'),
-(N'Floors',N'FloorId',N'int'),(N'RestaurantTables',N'RestaurantTableId',N'int'),
-(N'Orders',N'OrderId',N'int'),(N'Orders',N'OrderStatus',N'nvarchar'),(N'Orders',N'TotalAmount',N'decimal'),(N'Orders',N'PaymentStatus',N'nvarchar'),
-(N'OrderItems',N'OrderItemId',N'int'),(N'Bills',N'BillId',N'int'),(N'Bills',N'BillStatus',N'nvarchar'),(N'Bills',N'TotalAmount',N'decimal'),(N'Payments',N'PaymentId',N'int'),
-(N'KitchenTickets',N'KitchenTicketId',N'int'),(N'KitchenTickets',N'TicketStatus',N'nvarchar'),
-(N'Reservations',N'ReservationId',N'int'),(N'Reservations',N'ReservationStatus',N'nvarchar'),
-(N'InventoryCategories',N'InventoryCategoryId',N'int'),(N'InventoryItems',N'InventoryItemId',N'int'),(N'InventoryItems',N'ItemName',N'nvarchar'),(N'InventoryItems',N'UnitName',N'nvarchar'),
-(N'StockMovements',N'StockMovementId',N'int'),(N'StockMovements',N'InventoryItemId',N'int'),(N'StockMovements',N'MovementDate',N'datetime2'),
-(N'Suppliers',N'SupplierId',N'int'),(N'PurchaseOrders',N'PurchaseOrderId',N'int'),(N'PurchaseOrderItems',N'PurchaseOrderItemId',N'int'),
-(N'SupportTickets',N'SupportTicketId',N'int'),(N'SupportTicketMessages',N'SupportTicketMessageId',N'int'),(N'AuditLogs',N'AuditLogId',N'int'),
-(N'RefreshTokens',N'RefreshTokenId',N'int'),(N'RefreshTokens',N'TokenHash',N'char'),(N'PasswordResetCodes',N'PasswordResetCodeId',N'int');
-IF EXISTS
-(
- SELECT 1 FROM @Required r
- LEFT JOIN sys.columns c ON c.object_id=OBJECT_ID(N'dbo.'+r.TableName) AND c.name=r.ColumnName
- WHERE c.column_id IS NULL OR (r.ExpectedType IS NOT NULL AND TYPE_NAME(c.user_type_id)<>r.ExpectedType)
-)
-BEGIN
- SELECT r.TableName,r.ColumnName,r.ExpectedType,
-        TYPE_NAME(c.user_type_id) AS ActualType,
-        CASE WHEN OBJECT_ID(N'dbo.'+r.TableName,N'U') IS NULL THEN N'MISSING TABLE'
-             WHEN c.column_id IS NULL THEN N'MISSING COLUMN' ELSE N'TYPE MISMATCH' END AS Problem
- FROM @Required r
- LEFT JOIN sys.columns c ON c.object_id=OBJECT_ID(N'dbo.'+r.TableName) AND c.name=r.ColumnName
- WHERE c.column_id IS NULL OR (r.ExpectedType IS NOT NULL AND TYPE_NAME(c.user_type_id)<>r.ExpectedType);
- THROW 51030,'Existing swapDigitDb schema does not match the required INT contract. No authentication or module procedures were installed after this check.',1;
-END;
-GO
 
 /* ============================================================================
    14. SUBSCRIPTION CATALOG + HISTORY INDEX
