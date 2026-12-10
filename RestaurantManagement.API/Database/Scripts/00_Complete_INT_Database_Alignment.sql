@@ -807,6 +807,16 @@ END;
 GO
 
 
+
+/* Restaurant operating details required by RestaurantsController. */
+IF COL_LENGTH(N'dbo.Restaurants',N'OpeningTime') IS NULL
+    ALTER TABLE dbo.Restaurants ADD OpeningTime TIME(0) NULL;
+IF COL_LENGTH(N'dbo.Restaurants',N'ClosingTime') IS NULL
+    ALTER TABLE dbo.Restaurants ADD ClosingTime TIME(0) NULL;
+IF COL_LENGTH(N'dbo.Restaurants',N'OperatingDaysJson') IS NULL
+    ALTER TABLE dbo.Restaurants ADD OperatingDaysJson NVARCHAR(MAX) NULL;
+GO
+
 /* Multi-tenant roles: system roles are global; custom roles belong to a restaurant. */
 IF COL_LENGTH(N'dbo.Roles',N'RestaurantId') IS NULL
     ALTER TABLE dbo.Roles ADD RestaurantId INT NULL;
@@ -831,7 +841,7 @@ INSERT @Required(TableName,ColumnName,ExpectedType) VALUES
 (N'Roles',N'RoleId',N'int'),(N'Roles',N'RoleName',N'nvarchar'),(N'Roles',N'RestaurantId',N'int'),
 (N'Permissions',N'PermissionId',N'int'),(N'Permissions',N'PermissionCode',N'nvarchar'),
 (N'RolePermissions',N'RolePermissionId',N'int'),(N'RolePermissions',N'RoleId',N'int'),(N'RolePermissions',N'PermissionId',N'int'),
-(N'Restaurants',N'RestaurantId',N'int'),(N'Restaurants',N'RestaurantName',N'nvarchar'),(N'Restaurants',N'IsDeleted',N'bit'),
+(N'Restaurants',N'RestaurantId',N'int'),(N'Restaurants',N'RestaurantName',N'nvarchar'),(N'Restaurants',N'IsDeleted',N'bit'),(N'Restaurants',N'OpeningTime',N'time'),(N'Restaurants',N'ClosingTime',N'time'),(N'Restaurants',N'OperatingDaysJson',N'nvarchar'),
 (N'UserRestaurants',N'UserRestaurantId',N'int'),(N'UserRestaurants',N'UserId',N'int'),(N'UserRestaurants',N'RestaurantId',N'int'),(N'UserRestaurants',N'RoleId',N'int'),
 (N'SubscriptionPlans',N'SubscriptionPlanId',N'int'),(N'SubscriptionPlans',N'PlanCode',N'nvarchar'),(N'SubscriptionPlans',N'TrialDays',N'int'),
 (N'Subscriptions',N'SubscriptionId',N'int'),(N'Subscriptions',N'RestaurantId',N'int'),(N'Subscriptions',N'SubscriptionPlanId',N'int'),
@@ -2378,6 +2388,219 @@ BEGIN
       AND O.CreatedDate>=@FromUtc AND O.CreatedDate<@ToUtcExclusive
     GROUP BY U.UserId,U.FullName
     ORDER BY SUM(CASE WHEN O.OrderStatus=N'Completed' THEN O.TotalAmount ELSE 0 END) DESC,U.FullName;
+END;
+GO
+
+
+/* ============================================================================
+   RESTAURANT ACCOUNT / MULTI-RESTAURANT PROCEDURES
+============================================================================ */
+CREATE OR ALTER PROCEDURE dbo.usp_UserRestaurants_List
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT
+        ur.UserRestaurantId,
+        r.RestaurantId,
+        r.RestaurantName,
+        ur.RoleId,
+        ro.RoleName AS Role,
+        ur.IsDefaultRestaurant,
+        s.SubscriptionId,
+        s.Status AS SubscriptionStatus,
+        s.EndDate AS SubscriptionEndDate,
+        sp.PlanCode,
+        sp.PlanName
+    FROM dbo.UserRestaurants ur
+    INNER JOIN dbo.Restaurants r ON r.RestaurantId=ur.RestaurantId AND r.IsDeleted=0 AND r.IsActive=1
+    INNER JOIN dbo.Roles ro ON ro.RoleId=ur.RoleId AND ro.IsDeleted=0
+    OUTER APPLY
+    (
+        SELECT TOP(1) SubscriptionId,SubscriptionPlanId,Status,EndDate
+        FROM dbo.Subscriptions
+        WHERE RestaurantId=r.RestaurantId AND IsDeleted=0
+        ORDER BY CreatedDate DESC,SubscriptionId DESC
+    ) s
+    LEFT JOIN dbo.SubscriptionPlans sp ON sp.SubscriptionPlanId=s.SubscriptionPlanId
+    WHERE ur.UserId=@UserId AND ur.IsDeleted=0
+    ORDER BY ur.IsDefaultRestaurant DESC,r.RestaurantName,r.RestaurantId;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Restaurant_CreateForOwner
+    @UserId INT,
+    @Name NVARCHAR(160),
+    @MobileNumber NVARCHAR(25),
+    @Address NVARCHAR(500),
+    @OpeningTime TIME(0),
+    @ClosingTime TIME(0),
+    @OperatingDays NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @OwnerRoleId INT,@FreePlanId INT,@TrialDays INT,@RestaurantId INT,@SubscriptionId INT,@Now DATETIME2(0)=SYSUTCDATETIME();
+
+    IF NOT EXISTS(SELECT 1 FROM dbo.Users WHERE UserId=@UserId AND IsActive=1 AND IsDeleted=0)
+        THROW 51041,'Active owner account was not found.',1;
+
+    IF NOT EXISTS
+    (
+        SELECT 1 FROM dbo.UserRestaurants ur
+        INNER JOIN dbo.Roles ro ON ro.RoleId=ur.RoleId
+        WHERE ur.UserId=@UserId AND ur.IsDeleted=0 AND ro.RoleName=N'Owner' AND ro.IsDeleted=0
+    )
+        THROW 51042,'Only an owner can create another restaurant.',1;
+
+    SELECT @OwnerRoleId=RoleId
+    FROM dbo.Roles
+    WHERE RoleName=N'Owner' AND IsSystemRole=1 AND RestaurantId IS NULL AND IsDeleted=0;
+
+    SELECT @FreePlanId=SubscriptionPlanId,@TrialDays=TrialDays
+    FROM dbo.SubscriptionPlans
+    WHERE PlanCode=N'FREE' AND IsActive=1 AND IsDeleted=0;
+
+    IF @OwnerRoleId IS NULL OR @FreePlanId IS NULL OR @TrialDays IS NULL
+        THROW 51043,'System Owner role or FREE plan is missing.',1;
+
+    IF EXISTS(SELECT 1 FROM dbo.Restaurants WHERE IsDeleted=0 AND LOWER(LTRIM(RTRIM(RestaurantName)))=LOWER(LTRIM(RTRIM(@Name))))
+        THROW 51044,'Restaurant name is already registered.',1;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        INSERT dbo.Restaurants
+        (
+            RestaurantName,PhoneNumber,AddressLine1,AddressLine2,
+            OpeningTime,ClosingTime,OperatingDaysJson,IsActive,
+            CreatedBy,CreatedDate,IsDeleted
+        )
+        VALUES
+        (
+            LTRIM(RTRIM(@Name)),LTRIM(RTRIM(@MobileNumber)),
+            LEFT(LTRIM(RTRIM(@Address)),250),
+            NULLIF(SUBSTRING(LTRIM(RTRIM(@Address)),251,250),N''),
+            @OpeningTime,@ClosingTime,@OperatingDays,1,@UserId,@Now,0
+        );
+        SET @RestaurantId=CONVERT(INT,SCOPE_IDENTITY());
+
+        INSERT dbo.UserRestaurants
+        (
+            UserId,RestaurantId,RoleId,IsDefaultRestaurant,JoinedDate,
+            CreatedBy,CreatedDate,IsDeleted
+        )
+        VALUES(@UserId,@RestaurantId,@OwnerRoleId,0,@Now,@UserId,@Now,0);
+
+        INSERT dbo.Subscriptions
+        (
+            RestaurantId,SubscriptionPlanId,StartsDate,EndDate,Status,
+            BillingCycle,Amount,AutoRenew,CreatedBy,CreatedDate,IsDeleted
+        )
+        VALUES
+        (
+            @RestaurantId,@FreePlanId,@Now,DATEADD(DAY,@TrialDays,@Now),
+            N'Trial',N'Trial',0,0,@UserId,@Now,0
+        );
+        SET @SubscriptionId=CONVERT(INT,SCOPE_IDENTITY());
+
+        INSERT dbo.SubscriptionAudit
+        (
+            SubscriptionId,RestaurantId,ActionType,OldValuesJson,NewValuesJson,
+            ActionDate,CreatedBy,CreatedDate,IsDeleted
+        )
+        VALUES
+        (
+            @SubscriptionId,@RestaurantId,N'Created',NULL,
+            (SELECT @SubscriptionId AS subscriptionId,@RestaurantId AS restaurantId,
+                    @FreePlanId AS subscriptionPlanId,N'FREE' AS planCode,
+                    @TrialDays AS trialDays,@Now AS startsDate,
+                    DATEADD(DAY,@TrialDays,@Now) AS endDate,N'Trial' AS status
+             FOR JSON PATH,WITHOUT_ARRAY_WRAPPER),
+            @Now,@UserId,@Now,0
+        );
+
+        COMMIT TRANSACTION;
+        SELECT @RestaurantId AS RestaurantId,@Name AS RestaurantName,@SubscriptionId AS SubscriptionId;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Restaurant_Rename
+    @UserId INT,
+    @RestaurantId INT,
+    @Name NVARCHAR(160)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    IF NOT EXISTS
+    (
+        SELECT 1 FROM dbo.UserRestaurants ur
+        INNER JOIN dbo.Roles ro ON ro.RoleId=ur.RoleId
+        WHERE ur.UserId=@UserId AND ur.RestaurantId=@RestaurantId
+          AND ur.IsDeleted=0 AND ro.RoleName=N'Owner' AND ro.IsDeleted=0
+    )
+    BEGIN
+        SELECT 0 AS RowsAffected;
+        RETURN;
+    END;
+    IF EXISTS
+    (
+        SELECT 1 FROM dbo.Restaurants
+        WHERE RestaurantId<>@RestaurantId AND IsDeleted=0
+          AND LOWER(LTRIM(RTRIM(RestaurantName)))=LOWER(LTRIM(RTRIM(@Name)))
+    )
+    BEGIN
+        SELECT 0 AS RowsAffected;
+        RETURN;
+    END;
+    UPDATE dbo.Restaurants
+    SET RestaurantName=LTRIM(RTRIM(@Name)),UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+    WHERE RestaurantId=@RestaurantId AND IsDeleted=0;
+    SELECT @@ROWCOUNT AS RowsAffected;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Restaurant_SelectForUser
+    @UserId INT,
+    @RestaurantId INT,
+    @TokenHash CHAR(64),
+    @ExpiresAt DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @Role NVARCHAR(60),@Name NVARCHAR(180);
+    SELECT TOP(1) @Role=ro.RoleName,@Name=r.RestaurantName
+    FROM dbo.UserRestaurants ur
+    INNER JOIN dbo.Restaurants r ON r.RestaurantId=ur.RestaurantId AND r.IsDeleted=0 AND r.IsActive=1
+    INNER JOIN dbo.Roles ro ON ro.RoleId=ur.RoleId AND ro.IsDeleted=0
+    INNER JOIN dbo.Users u ON u.UserId=ur.UserId AND u.IsActive=1 AND u.IsDeleted=0
+    WHERE ur.UserId=@UserId AND ur.RestaurantId=@RestaurantId AND ur.IsDeleted=0;
+    IF @Role IS NULL
+        THROW 51002,'Restaurant is not assigned to this account or is inactive.',1;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        UPDATE dbo.UserRestaurants
+        SET IsDefaultRestaurant=0,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+        WHERE UserId=@UserId AND IsDeleted=0 AND IsDefaultRestaurant=1;
+        UPDATE dbo.UserRestaurants
+        SET IsDefaultRestaurant=1,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+        WHERE UserId=@UserId AND RestaurantId=@RestaurantId AND IsDeleted=0;
+        INSERT dbo.RefreshTokens(UserId,TokenHash,ExpiresDate,CreatedBy,CreatedDate,IsDeleted)
+        VALUES(@UserId,@TokenHash,@ExpiresAt,@UserId,SYSUTCDATETIME(),0);
+        COMMIT TRANSACTION;
+        SELECT u.UserId,u.FullName,u.Email,@Role AS Role,@Name AS Name
+        FROM dbo.Users u WHERE u.UserId=@UserId AND u.IsActive=1 AND u.IsDeleted=0;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
 END;
 GO
 
