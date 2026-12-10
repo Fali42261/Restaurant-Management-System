@@ -705,11 +705,11 @@ public partial class DashboardPage : ContentPage
                 new { Status = nextStatus });
 
             await LoadTableDashboardDataAsync(vm, showErrors: false);
-            UiLog.Information("Table status updated successfully for table {TableId} to {Status}", table.Id, nextStatus);
+            UiLog.Information("DashboardPage", "Table status updated successfully for table {TableId} to {Status}", table.Id, nextStatus);
         }
         catch (Exception ex)
         {
-            UiLog.Error(ex, "Failed to update table status for table {TableId}", table.Id);
+            UiLog.Error("DashboardPage", ex, "Failed to update table status for table {TableId}", table.Id);
             await DisplayAlertAsync("Table status not updated", ex.Message, "OK");
         }
     }
