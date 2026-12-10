@@ -717,7 +717,7 @@ public partial class DashboardPage : ContentPage
             var service = new OrdersPosApiService();
             await service.SendMenuRequestAsync<object>(
                 HttpMethod.Put,
-                $"api/v1/tables/{table.Id}/status",
+                $"api/v1/restaurant/tables/{table.Id}/status",
                 new { Status = nextStatus });
 
             await LoadTableDashboardDataAsync(vm, showErrors: false);
