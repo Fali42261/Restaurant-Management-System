@@ -881,34 +881,287 @@ GO
    Added after all tables exist (including Users) to avoid creation-order issues.
 ============================================================================ */
 
-DECLARE @AuditTables TABLE(TableName SYSNAME PRIMARY KEY);
-INSERT @AuditTables(TableName) VALUES
-(N'Users'),(N'Roles'),(N'Permissions'),(N'RolePermissions'),(N'Restaurants'),
-(N'UserRestaurants'),(N'SubscriptionPlans'),(N'Subscriptions'),(N'SubscriptionAudit'),
-(N'RestaurantSettings'),(N'Categories'),(N'Products'),(N'Floors'),(N'RestaurantTables'),
-(N'Orders'),(N'OrderItems'),(N'Bills'),(N'Payments'),(N'KitchenTickets'),(N'Reservations'),
-(N'InventoryCategories'),(N'InventoryItems'),(N'StockMovements'),(N'Suppliers'),
-(N'PurchaseOrders'),(N'PurchaseOrderItems'),(N'SupportTickets'),(N'SupportTicketMessages'),
-(N'AuditLogs'),(N'RefreshTokens'),(N'PasswordResetCodes');
+/* Add standard audit-user foreign keys with explicit, repeatable DDL. */
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Users') AND name=N'FK_Users_CreatedBy')
+    ALTER TABLE dbo.Users WITH CHECK ADD CONSTRAINT FK_Users_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Users') AND name=N'FK_Users_UpdatedBy')
+    ALTER TABLE dbo.Users WITH CHECK ADD CONSTRAINT FK_Users_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Users') AND name=N'FK_Users_DeletedBy')
+    ALTER TABLE dbo.Users WITH CHECK ADD CONSTRAINT FK_Users_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Roles') AND name=N'FK_Roles_CreatedBy')
+    ALTER TABLE dbo.Roles WITH CHECK ADD CONSTRAINT FK_Roles_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Roles') AND name=N'FK_Roles_UpdatedBy')
+    ALTER TABLE dbo.Roles WITH CHECK ADD CONSTRAINT FK_Roles_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Roles') AND name=N'FK_Roles_DeletedBy')
+    ALTER TABLE dbo.Roles WITH CHECK ADD CONSTRAINT FK_Roles_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Permissions') AND name=N'FK_Permissions_CreatedBy')
+    ALTER TABLE dbo.Permissions WITH CHECK ADD CONSTRAINT FK_Permissions_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Permissions') AND name=N'FK_Permissions_UpdatedBy')
+    ALTER TABLE dbo.Permissions WITH CHECK ADD CONSTRAINT FK_Permissions_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Permissions') AND name=N'FK_Permissions_DeletedBy')
+    ALTER TABLE dbo.Permissions WITH CHECK ADD CONSTRAINT FK_Permissions_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'FK_RolePermissions_CreatedBy')
+    ALTER TABLE dbo.RolePermissions WITH CHECK ADD CONSTRAINT FK_RolePermissions_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'FK_RolePermissions_UpdatedBy')
+    ALTER TABLE dbo.RolePermissions WITH CHECK ADD CONSTRAINT FK_RolePermissions_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'FK_RolePermissions_DeletedBy')
+    ALTER TABLE dbo.RolePermissions WITH CHECK ADD CONSTRAINT FK_RolePermissions_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Restaurants') AND name=N'FK_Restaurants_CreatedBy')
+    ALTER TABLE dbo.Restaurants WITH CHECK ADD CONSTRAINT FK_Restaurants_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Restaurants') AND name=N'FK_Restaurants_UpdatedBy')
+    ALTER TABLE dbo.Restaurants WITH CHECK ADD CONSTRAINT FK_Restaurants_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Restaurants') AND name=N'FK_Restaurants_DeletedBy')
+    ALTER TABLE dbo.Restaurants WITH CHECK ADD CONSTRAINT FK_Restaurants_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'FK_UserRestaurants_CreatedBy')
+    ALTER TABLE dbo.UserRestaurants WITH CHECK ADD CONSTRAINT FK_UserRestaurants_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'FK_UserRestaurants_UpdatedBy')
+    ALTER TABLE dbo.UserRestaurants WITH CHECK ADD CONSTRAINT FK_UserRestaurants_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'FK_UserRestaurants_DeletedBy')
+    ALTER TABLE dbo.UserRestaurants WITH CHECK ADD CONSTRAINT FK_UserRestaurants_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.SubscriptionPlans') AND name=N'FK_SubscriptionPlans_CreatedBy')
+    ALTER TABLE dbo.SubscriptionPlans WITH CHECK ADD CONSTRAINT FK_SubscriptionPlans_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.SubscriptionPlans') AND name=N'FK_SubscriptionPlans_UpdatedBy')
+    ALTER TABLE dbo.SubscriptionPlans WITH CHECK ADD CONSTRAINT FK_SubscriptionPlans_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.SubscriptionPlans') AND name=N'FK_SubscriptionPlans_DeletedBy')
+    ALTER TABLE dbo.SubscriptionPlans WITH CHECK ADD CONSTRAINT FK_SubscriptionPlans_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'FK_Subscriptions_CreatedBy')
+    ALTER TABLE dbo.Subscriptions WITH CHECK ADD CONSTRAINT FK_Subscriptions_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'FK_Subscriptions_UpdatedBy')
+    ALTER TABLE dbo.Subscriptions WITH CHECK ADD CONSTRAINT FK_Subscriptions_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'FK_Subscriptions_DeletedBy')
+    ALTER TABLE dbo.Subscriptions WITH CHECK ADD CONSTRAINT FK_Subscriptions_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.SubscriptionAudit') AND name=N'FK_SubscriptionAudit_CreatedBy')
+    ALTER TABLE dbo.SubscriptionAudit WITH CHECK ADD CONSTRAINT FK_SubscriptionAudit_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.SubscriptionAudit') AND name=N'FK_SubscriptionAudit_UpdatedBy')
+    ALTER TABLE dbo.SubscriptionAudit WITH CHECK ADD CONSTRAINT FK_SubscriptionAudit_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.SubscriptionAudit') AND name=N'FK_SubscriptionAudit_DeletedBy')
+    ALTER TABLE dbo.SubscriptionAudit WITH CHECK ADD CONSTRAINT FK_SubscriptionAudit_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.RestaurantSettings') AND name=N'FK_RestaurantSettings_CreatedBy')
+    ALTER TABLE dbo.RestaurantSettings WITH CHECK ADD CONSTRAINT FK_RestaurantSettings_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.RestaurantSettings') AND name=N'FK_RestaurantSettings_UpdatedBy')
+    ALTER TABLE dbo.RestaurantSettings WITH CHECK ADD CONSTRAINT FK_RestaurantSettings_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.RestaurantSettings') AND name=N'FK_RestaurantSettings_DeletedBy')
+    ALTER TABLE dbo.RestaurantSettings WITH CHECK ADD CONSTRAINT FK_RestaurantSettings_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Categories') AND name=N'FK_Categories_CreatedBy')
+    ALTER TABLE dbo.Categories WITH CHECK ADD CONSTRAINT FK_Categories_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Categories') AND name=N'FK_Categories_UpdatedBy')
+    ALTER TABLE dbo.Categories WITH CHECK ADD CONSTRAINT FK_Categories_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Categories') AND name=N'FK_Categories_DeletedBy')
+    ALTER TABLE dbo.Categories WITH CHECK ADD CONSTRAINT FK_Categories_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Products') AND name=N'FK_Products_CreatedBy')
+    ALTER TABLE dbo.Products WITH CHECK ADD CONSTRAINT FK_Products_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Products') AND name=N'FK_Products_UpdatedBy')
+    ALTER TABLE dbo.Products WITH CHECK ADD CONSTRAINT FK_Products_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Products') AND name=N'FK_Products_DeletedBy')
+    ALTER TABLE dbo.Products WITH CHECK ADD CONSTRAINT FK_Products_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Floors') AND name=N'FK_Floors_CreatedBy')
+    ALTER TABLE dbo.Floors WITH CHECK ADD CONSTRAINT FK_Floors_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Floors') AND name=N'FK_Floors_UpdatedBy')
+    ALTER TABLE dbo.Floors WITH CHECK ADD CONSTRAINT FK_Floors_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Floors') AND name=N'FK_Floors_DeletedBy')
+    ALTER TABLE dbo.Floors WITH CHECK ADD CONSTRAINT FK_Floors_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.RestaurantTables') AND name=N'FK_RestaurantTables_CreatedBy')
+    ALTER TABLE dbo.RestaurantTables WITH CHECK ADD CONSTRAINT FK_RestaurantTables_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.RestaurantTables') AND name=N'FK_RestaurantTables_UpdatedBy')
+    ALTER TABLE dbo.RestaurantTables WITH CHECK ADD CONSTRAINT FK_RestaurantTables_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.RestaurantTables') AND name=N'FK_RestaurantTables_DeletedBy')
+    ALTER TABLE dbo.RestaurantTables WITH CHECK ADD CONSTRAINT FK_RestaurantTables_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Orders') AND name=N'FK_Orders_CreatedBy')
+    ALTER TABLE dbo.Orders WITH CHECK ADD CONSTRAINT FK_Orders_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Orders') AND name=N'FK_Orders_UpdatedBy')
+    ALTER TABLE dbo.Orders WITH CHECK ADD CONSTRAINT FK_Orders_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Orders') AND name=N'FK_Orders_DeletedBy')
+    ALTER TABLE dbo.Orders WITH CHECK ADD CONSTRAINT FK_Orders_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.OrderItems') AND name=N'FK_OrderItems_CreatedBy')
+    ALTER TABLE dbo.OrderItems WITH CHECK ADD CONSTRAINT FK_OrderItems_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.OrderItems') AND name=N'FK_OrderItems_UpdatedBy')
+    ALTER TABLE dbo.OrderItems WITH CHECK ADD CONSTRAINT FK_OrderItems_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.OrderItems') AND name=N'FK_OrderItems_DeletedBy')
+    ALTER TABLE dbo.OrderItems WITH CHECK ADD CONSTRAINT FK_OrderItems_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Bills') AND name=N'FK_Bills_CreatedBy')
+    ALTER TABLE dbo.Bills WITH CHECK ADD CONSTRAINT FK_Bills_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Bills') AND name=N'FK_Bills_UpdatedBy')
+    ALTER TABLE dbo.Bills WITH CHECK ADD CONSTRAINT FK_Bills_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Bills') AND name=N'FK_Bills_DeletedBy')
+    ALTER TABLE dbo.Bills WITH CHECK ADD CONSTRAINT FK_Bills_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Payments') AND name=N'FK_Payments_CreatedBy')
+    ALTER TABLE dbo.Payments WITH CHECK ADD CONSTRAINT FK_Payments_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Payments') AND name=N'FK_Payments_UpdatedBy')
+    ALTER TABLE dbo.Payments WITH CHECK ADD CONSTRAINT FK_Payments_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Payments') AND name=N'FK_Payments_DeletedBy')
+    ALTER TABLE dbo.Payments WITH CHECK ADD CONSTRAINT FK_Payments_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.KitchenTickets') AND name=N'FK_KitchenTickets_CreatedBy')
+    ALTER TABLE dbo.KitchenTickets WITH CHECK ADD CONSTRAINT FK_KitchenTickets_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.KitchenTickets') AND name=N'FK_KitchenTickets_UpdatedBy')
+    ALTER TABLE dbo.KitchenTickets WITH CHECK ADD CONSTRAINT FK_KitchenTickets_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.KitchenTickets') AND name=N'FK_KitchenTickets_DeletedBy')
+    ALTER TABLE dbo.KitchenTickets WITH CHECK ADD CONSTRAINT FK_KitchenTickets_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Reservations') AND name=N'FK_Reservations_CreatedBy')
+    ALTER TABLE dbo.Reservations WITH CHECK ADD CONSTRAINT FK_Reservations_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Reservations') AND name=N'FK_Reservations_UpdatedBy')
+    ALTER TABLE dbo.Reservations WITH CHECK ADD CONSTRAINT FK_Reservations_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Reservations') AND name=N'FK_Reservations_DeletedBy')
+    ALTER TABLE dbo.Reservations WITH CHECK ADD CONSTRAINT FK_Reservations_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.InventoryCategories') AND name=N'FK_InventoryCategories_CreatedBy')
+    ALTER TABLE dbo.InventoryCategories WITH CHECK ADD CONSTRAINT FK_InventoryCategories_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.InventoryCategories') AND name=N'FK_InventoryCategories_UpdatedBy')
+    ALTER TABLE dbo.InventoryCategories WITH CHECK ADD CONSTRAINT FK_InventoryCategories_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.InventoryCategories') AND name=N'FK_InventoryCategories_DeletedBy')
+    ALTER TABLE dbo.InventoryCategories WITH CHECK ADD CONSTRAINT FK_InventoryCategories_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.InventoryItems') AND name=N'FK_InventoryItems_CreatedBy')
+    ALTER TABLE dbo.InventoryItems WITH CHECK ADD CONSTRAINT FK_InventoryItems_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.InventoryItems') AND name=N'FK_InventoryItems_UpdatedBy')
+    ALTER TABLE dbo.InventoryItems WITH CHECK ADD CONSTRAINT FK_InventoryItems_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.InventoryItems') AND name=N'FK_InventoryItems_DeletedBy')
+    ALTER TABLE dbo.InventoryItems WITH CHECK ADD CONSTRAINT FK_InventoryItems_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.StockMovements') AND name=N'FK_StockMovements_CreatedBy')
+    ALTER TABLE dbo.StockMovements WITH CHECK ADD CONSTRAINT FK_StockMovements_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.StockMovements') AND name=N'FK_StockMovements_UpdatedBy')
+    ALTER TABLE dbo.StockMovements WITH CHECK ADD CONSTRAINT FK_StockMovements_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.StockMovements') AND name=N'FK_StockMovements_DeletedBy')
+    ALTER TABLE dbo.StockMovements WITH CHECK ADD CONSTRAINT FK_StockMovements_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Suppliers') AND name=N'FK_Suppliers_CreatedBy')
+    ALTER TABLE dbo.Suppliers WITH CHECK ADD CONSTRAINT FK_Suppliers_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Suppliers') AND name=N'FK_Suppliers_UpdatedBy')
+    ALTER TABLE dbo.Suppliers WITH CHECK ADD CONSTRAINT FK_Suppliers_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Suppliers') AND name=N'FK_Suppliers_DeletedBy')
+    ALTER TABLE dbo.Suppliers WITH CHECK ADD CONSTRAINT FK_Suppliers_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.PurchaseOrders') AND name=N'FK_PurchaseOrders_CreatedBy')
+    ALTER TABLE dbo.PurchaseOrders WITH CHECK ADD CONSTRAINT FK_PurchaseOrders_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.PurchaseOrders') AND name=N'FK_PurchaseOrders_UpdatedBy')
+    ALTER TABLE dbo.PurchaseOrders WITH CHECK ADD CONSTRAINT FK_PurchaseOrders_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.PurchaseOrders') AND name=N'FK_PurchaseOrders_DeletedBy')
+    ALTER TABLE dbo.PurchaseOrders WITH CHECK ADD CONSTRAINT FK_PurchaseOrders_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.PurchaseOrderItems') AND name=N'FK_PurchaseOrderItems_CreatedBy')
+    ALTER TABLE dbo.PurchaseOrderItems WITH CHECK ADD CONSTRAINT FK_PurchaseOrderItems_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.PurchaseOrderItems') AND name=N'FK_PurchaseOrderItems_UpdatedBy')
+    ALTER TABLE dbo.PurchaseOrderItems WITH CHECK ADD CONSTRAINT FK_PurchaseOrderItems_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.PurchaseOrderItems') AND name=N'FK_PurchaseOrderItems_DeletedBy')
+    ALTER TABLE dbo.PurchaseOrderItems WITH CHECK ADD CONSTRAINT FK_PurchaseOrderItems_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.SupportTickets') AND name=N'FK_SupportTickets_CreatedBy')
+    ALTER TABLE dbo.SupportTickets WITH CHECK ADD CONSTRAINT FK_SupportTickets_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.SupportTickets') AND name=N'FK_SupportTickets_UpdatedBy')
+    ALTER TABLE dbo.SupportTickets WITH CHECK ADD CONSTRAINT FK_SupportTickets_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.SupportTickets') AND name=N'FK_SupportTickets_DeletedBy')
+    ALTER TABLE dbo.SupportTickets WITH CHECK ADD CONSTRAINT FK_SupportTickets_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.SupportTicketMessages') AND name=N'FK_SupportTicketMessages_CreatedBy')
+    ALTER TABLE dbo.SupportTicketMessages WITH CHECK ADD CONSTRAINT FK_SupportTicketMessages_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.SupportTicketMessages') AND name=N'FK_SupportTicketMessages_UpdatedBy')
+    ALTER TABLE dbo.SupportTicketMessages WITH CHECK ADD CONSTRAINT FK_SupportTicketMessages_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.SupportTicketMessages') AND name=N'FK_SupportTicketMessages_DeletedBy')
+    ALTER TABLE dbo.SupportTicketMessages WITH CHECK ADD CONSTRAINT FK_SupportTicketMessages_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.AuditLogs') AND name=N'FK_AuditLogs_CreatedBy')
+    ALTER TABLE dbo.AuditLogs WITH CHECK ADD CONSTRAINT FK_AuditLogs_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.AuditLogs') AND name=N'FK_AuditLogs_UpdatedBy')
+    ALTER TABLE dbo.AuditLogs WITH CHECK ADD CONSTRAINT FK_AuditLogs_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.AuditLogs') AND name=N'FK_AuditLogs_DeletedBy')
+    ALTER TABLE dbo.AuditLogs WITH CHECK ADD CONSTRAINT FK_AuditLogs_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.RefreshTokens') AND name=N'FK_RefreshTokens_CreatedBy')
+    ALTER TABLE dbo.RefreshTokens WITH CHECK ADD CONSTRAINT FK_RefreshTokens_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.RefreshTokens') AND name=N'FK_RefreshTokens_UpdatedBy')
+    ALTER TABLE dbo.RefreshTokens WITH CHECK ADD CONSTRAINT FK_RefreshTokens_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.RefreshTokens') AND name=N'FK_RefreshTokens_DeletedBy')
+    ALTER TABLE dbo.RefreshTokens WITH CHECK ADD CONSTRAINT FK_RefreshTokens_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.PasswordResetCodes') AND name=N'FK_PasswordResetCodes_CreatedBy')
+    ALTER TABLE dbo.PasswordResetCodes WITH CHECK ADD CONSTRAINT FK_PasswordResetCodes_CreatedBy FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.PasswordResetCodes') AND name=N'FK_PasswordResetCodes_UpdatedBy')
+    ALTER TABLE dbo.PasswordResetCodes WITH CHECK ADD CONSTRAINT FK_PasswordResetCodes_UpdatedBy FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.PasswordResetCodes') AND name=N'FK_PasswordResetCodes_DeletedBy')
+    ALTER TABLE dbo.PasswordResetCodes WITH CHECK ADD CONSTRAINT FK_PasswordResetCodes_DeletedBy FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);
+GO
 
-DECLARE @TableName SYSNAME, @Sql NVARCHAR(MAX);
-DECLARE AuditCursor CURSOR LOCAL FAST_FORWARD FOR SELECT TableName FROM @AuditTables;
-OPEN AuditCursor;
-FETCH NEXT FROM AuditCursor INTO @TableName;
-WHILE @@FETCH_STATUS = 0
-BEGIN
-    SET @Sql = N'
-      IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N''dbo.' + @TableName + N'') AND name=N''FK_' + @TableName + N'_CreatedBy'')
-        ALTER TABLE dbo.' + QUOTENAME(@TableName) + N' WITH CHECK ADD CONSTRAINT ' + QUOTENAME(N'FK_' + @TableName + N'_CreatedBy') + N' FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
-      IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N''dbo.' + @TableName + N'') AND name=N''FK_' + @TableName + N'_UpdatedBy'')
-        ALTER TABLE dbo.' + QUOTENAME(@TableName) + N' WITH CHECK ADD CONSTRAINT ' + QUOTENAME(N'FK_' + @TableName + N'_UpdatedBy') + N' FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
-      IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N''dbo.' + @TableName + N'') AND name=N''FK_' + @TableName + N'_DeletedBy'')
-        ALTER TABLE dbo.' + QUOTENAME(@TableName) + N' WITH CHECK ADD CONSTRAINT ' + QUOTENAME(N'FK_' + @TableName + N'_DeletedBy') + N' FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);';
-    EXEC sys.sp_executesql @Sql;
-    FETCH NEXT FROM AuditCursor INTO @TableName;
-END
-CLOSE AuditCursor;
-DEALLOCATE AuditCursor;
 GO
 
 
