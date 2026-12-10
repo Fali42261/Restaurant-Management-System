@@ -39,6 +39,14 @@ Do not execute these old setup/integration files as part of the current installa
 - `Scripts/04_Store_Godown_Inventory_Integration.txt`
 - `Scripts/04_Table_Order_KOT_Billing_Workflow.sql`
 - `FreshSetup/04_Menu_Management_Catalog_Validation.sql`
+- `Scripts/02_Subscription_Activation.sql`
+- `Scripts/03_Subscription_History_Read_Model.sql`
+- `Scripts/04_Auth_Unique_Email_Mobile_Indexes.sql`
+- `Scripts/05_RestaurantName_Unique_Index.sql`
+- `Scripts/05_KOT_Dynamic_Integration.sql`
+- `Scripts/06_Staff_Management.sql`
+- `Scripts/07_Settings_Roles_Support_Integration.sql`
+- `Scripts/08_Inventory_Int_Schema_Alignment.sql`
 
 Those files are retained for historical reference and are not the approved execution path. The approved consolidated script contains the current compatible procedure definitions and INT schema alignment.
 
