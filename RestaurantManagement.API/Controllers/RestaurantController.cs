@@ -453,6 +453,8 @@ ORDER BY oi.OrderItemId", P("@Id", id));
         if (outcome == "NotFound") return NotFound();
         if (outcome == "InvalidTransition")
             return Conflict(new { success = false, message = "Kitchen ticket status transition is not allowed." });
+        if (outcome == "PaymentExists")
+            return Conflict(new { success = false, message = "A ticket cannot be cancelled after payment has been received. Process a refund first." });
         if (outcome != "Updated")
             return Conflict(new { success = false, message = "Kitchen ticket was changed by another request. Refresh and try again." });
 
