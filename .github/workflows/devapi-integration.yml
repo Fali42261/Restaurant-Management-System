@@ -146,8 +146,35 @@ jobs:
           INITIAL_LIST="$LOGIN"
           echo "$INITIAL_LIST" | jq -e --arg id "$RESTAURANT_ID" '.success == true and (.data.restaurants | length == 1) and (((.data.restaurants[0].restaurantId // .data.restaurants[0].RestaurantId) | tostring) == $id)' >/dev/null
 
-          SCOPED_TOKEN="$ACCESS_TOKEN"
-          RESTAURANT_REFRESH="$REFRESH_TOKEN"
+          # Exercise secondary restaurant creation, list, rename and tenant selection.
+          SECONDARY=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/restaurants \
+            -H "Authorization: Bearer $ACCESS_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"name":"CI Secondary Restaurant","mobileNumber":"9876543211","address":"22 CI Test Road, Test City","openingTime":"09:00:00","closingTime":"22:00:00","operatingDays":["Monday","Tuesday","Wednesday"]}')
+          SECONDARY_ID=$(echo "$SECONDARY" | jq -r '.data.restaurantId // .data.RestaurantId')
+          test -n "$SECONDARY_ID" && test "$SECONDARY_ID" != "null"
+
+          RESTAURANT_LIST=$(curl -fsS http://127.0.0.1:5080/api/v1/restaurants \
+            -H "Authorization: Bearer $ACCESS_TOKEN")
+          echo "$RESTAURANT_LIST" | jq -e --arg id "$SECONDARY_ID" '.success == true and any(.data[]; ((.restaurantId // .RestaurantId) | tostring) == $id)' >/dev/null
+
+          SECONDARY_SELECTED=$(curl -fsS -X POST "http://127.0.0.1:5080/api/v1/restaurants/$SECONDARY_ID/select" \
+            -H "Authorization: Bearer $ACCESS_TOKEN")
+          SECONDARY_TOKEN=$(echo "$SECONDARY_SELECTED" | jq -r '.data.accessToken')
+          test -n "$SECONDARY_TOKEN" && test "$SECONDARY_TOKEN" != "null"
+          curl -fsS http://127.0.0.1:5080/api/v1/reports/dashboard \
+            -H "Authorization: Bearer $SECONDARY_TOKEN" | jq -e '.success == true' >/dev/null
+
+          curl -fsS -X PUT "http://127.0.0.1:5080/api/v1/restaurants/$SECONDARY_ID" \
+            -H "Authorization: Bearer $SECONDARY_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"name":"CI Secondary Restaurant Renamed"}' | jq -e '.success == true' >/dev/null
+
+          RETURN_TO_PRIMARY=$(curl -fsS -X POST "http://127.0.0.1:5080/api/v1/restaurants/$RESTAURANT_ID/select" \
+            -H "Authorization: Bearer $SECONDARY_TOKEN")
+          SCOPED_TOKEN=$(echo "$RETURN_TO_PRIMARY" | jq -r '.data.accessToken')
+          RESTAURANT_REFRESH=$(echo "$RETURN_TO_PRIMARY" | jq -r '.data.refreshToken')
+          test -n "$SCOPED_TOKEN" && test "$SCOPED_TOKEN" != "null"
+          test -n "$RESTAURANT_REFRESH" && test "$RESTAURANT_REFRESH" != "null"
+
 
           # Subscription plans, trial lookup, paid-plan selection and audit history.
           PLANS=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/plans)
