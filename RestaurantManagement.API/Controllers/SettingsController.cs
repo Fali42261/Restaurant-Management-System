@@ -7,30 +7,87 @@ namespace RestaurantManagement.API.Controllers;
 [Authorize(Roles = "Owner,Manager"), Route("api/v1")]
 public sealed class SettingsController(SqlDataAccess db) : ApiControllerBase(db)
 {
+
+    [HttpGet("settings/account")]
+    public async Task<IActionResult> GetAccountSettings()
+    {
+        if(CurrentRestaurantId<=0)return BadRequest(new {success=false,message="Select a restaurant first."});
+        var restaurant=await Db.QueryAsync("""
+            SELECT RestaurantId,RestaurantName,Email,PhoneNumber,AddressLine1,City,State,PostalCode,Country,TimeZoneId
+            FROM dbo.Restaurants WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+            """,P("@RestaurantId",CurrentRestaurantId));
+        if(restaurant.Count==0)return NotFound();
+        var preferences=await Db.QueryAsync("""
+            SELECT SettingKey,SettingValue FROM dbo.RestaurantSettings
+            WHERE RestaurantId=@RestaurantId AND IsDeleted=0 ORDER BY SettingKey
+            """,P("@RestaurantId",CurrentRestaurantId));
+        return Success(new {restaurant=restaurant[0],preferences});
+    }
+
+    [HttpPut("settings/account/restaurant"),Authorize(Roles="Owner")]
+    public async Task<IActionResult> UpdateAccountRestaurant([FromBody]UpdateRestaurantAccountRequest r)
+    {
+        if(CurrentRestaurantId<=0)return BadRequest(new {success=false,message="Select a restaurant first."});
+        if(string.IsNullOrWhiteSpace(r.RestaurantName)||r.RestaurantName.Trim().Length>180||
+           (r.Email?.Length>256)||(r.PhoneNumber?.Length>25)||(r.AddressLine1?.Length>250)||
+           (r.City?.Length>100)||(r.State?.Length>100)||(r.PostalCode?.Length>20)||(r.Country?.Length>100)||
+           (r.TimeZoneId?.Length>100)||(!string.IsNullOrWhiteSpace(r.Email)&&!System.Net.Mail.MailAddress.TryCreate(r.Email,out _)))
+            return BadRequest(new {success=false,message="Please check the restaurant details."});
+        var count=await Db.ExecuteAsync("""
+            UPDATE dbo.Restaurants SET RestaurantName=@Name,Email=@Email,PhoneNumber=@Phone,AddressLine1=@Address,
+              City=@City,State=@State,PostalCode=@Postal,Country=@Country,TimeZoneId=@Zone,
+              UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+            WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+            """,P("@Name",r.RestaurantName.Trim()),P("@Email",r.Email?.Trim()),P("@Phone",r.PhoneNumber?.Trim()),
+            P("@Address",r.AddressLine1?.Trim()),P("@City",r.City?.Trim()),P("@State",r.State?.Trim()),
+            P("@Postal",r.PostalCode?.Trim()),P("@Country",r.Country?.Trim()),P("@Zone",r.TimeZoneId?.Trim()),
+            P("@UserId",CurrentUserId),P("@RestaurantId",CurrentRestaurantId));
+        return count==0?NotFound():Success(null,"Restaurant profile saved.");
+    }
+
+    [HttpPut("settings/account/preferences")]
+    public async Task<IActionResult> SaveAccountPreferences([FromBody]AccountPreferencesRequest r)
+    {
+        if(CurrentRestaurantId<=0)return BadRequest(new {success=false,message="Select a restaurant first."});
+        var currency=r.Currency?.Trim().ToUpperInvariant();var zone=r.TimeZoneId?.Trim();
+        if(string.IsNullOrWhiteSpace(currency)||currency.Length!=3||string.IsNullOrWhiteSpace(zone)||zone.Length>100)
+            return BadRequest(new {success=false,message="Enter a valid currency code and time zone."});
+        var json=System.Text.Json.JsonSerializer.Serialize(new {currency,timeZoneId=zone,emailNotifications=r.EmailNotifications,orderAlerts=r.OrderAlerts});
+        await Db.ExecuteAsync("""
+            IF EXISTS(SELECT 1 FROM dbo.RestaurantSettings WHERE RestaurantId=@RestaurantId AND SettingKey=N'AccountPreferences' AND IsDeleted=0)
+              UPDATE dbo.RestaurantSettings SET SettingValue=@Value,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+              WHERE RestaurantId=@RestaurantId AND SettingKey=N'AccountPreferences' AND IsDeleted=0;
+            ELSE INSERT dbo.RestaurantSettings(RestaurantId,SettingKey,SettingValue,CreatedBy,CreatedDate,IsDeleted)
+              VALUES(@RestaurantId,N'AccountPreferences',@Value,@UserId,SYSUTCDATETIME(),0);
+            """,P("@RestaurantId",CurrentRestaurantId),P("@Value",json),P("@UserId",CurrentUserId));
+        return Success(null,"Business preferences saved.");
+    }
+
     [HttpGet("settings")]
     public async Task<IActionResult> GetSettings() =>
-        Success(await Db.QueryAsync("SELECT SettingKey,SettingValue,UpdatedAt FROM dbo.RestaurantSettings ORDER BY SettingKey"));
+        Success(await Db.QueryAsync("SELECT SettingKey,SettingValue,UpdatedDate FROM dbo.RestaurantSettings WHERE RestaurantId=@RestaurantId AND IsDeleted=0 ORDER BY SettingKey",P("@RestaurantId",CurrentRestaurantId)));
 
     [HttpGet("settings/{key}")]
     public async Task<IActionResult> GetSetting(string key)
     {
         var rows = await Db.QueryAsync(
-            "SELECT SettingKey,SettingValue,UpdatedAt FROM dbo.RestaurantSettings WHERE SettingKey=@Key",
-            P("@Key", key));
+            "SELECT SettingKey,SettingValue,UpdatedDate FROM dbo.RestaurantSettings WHERE RestaurantId=@RestaurantId AND SettingKey=@Key AND IsDeleted=0",
+            P("@RestaurantId",CurrentRestaurantId),P("@Key",key));
         return rows.Count == 0 ? NotFound() : Success(rows[0]);
     }
 
     [HttpPut("settings/{key}")]
     public async Task<IActionResult> SetSetting(string key, [FromBody] SettingValue request)
     {
-        if (string.IsNullOrWhiteSpace(key) || key.Length > 100 || request.Value is null || request.Value.Length > 4000)
+        if(CurrentRestaurantId<=0)return BadRequest(new {success=false,message="Select a restaurant first."});
+        if (string.IsNullOrWhiteSpace(key) || key.Length > 120 || request.Value is null || request.Value.Length > 4000)
             return BadRequest(new { success = false, message = "Setting key and value are required; key max 100 and value max 4000 characters." });
 
         await Db.ExecuteAsync(
-            "IF EXISTS(SELECT 1 FROM dbo.RestaurantSettings WHERE SettingKey=@Key) " +
-            "UPDATE dbo.RestaurantSettings SET SettingValue=@Value,UpdatedAt=SYSUTCDATETIME() WHERE SettingKey=@Key " +
-            "ELSE INSERT dbo.RestaurantSettings(SettingKey,SettingValue,UpdatedAt) VALUES(@Key,@Value,SYSUTCDATETIME())",
-            P("@Key", key.Trim()), P("@Value", request.Value));
+            "IF EXISTS(SELECT 1 FROM dbo.RestaurantSettings WHERE RestaurantId=@RestaurantId AND SettingKey=@Key AND IsDeleted=0) " +
+            "UPDATE dbo.RestaurantSettings SET SettingValue=@Value,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME() WHERE RestaurantId=@RestaurantId AND SettingKey=@Key AND IsDeleted=0 " +
+            "ELSE INSERT dbo.RestaurantSettings(RestaurantId,SettingKey,SettingValue,CreatedBy,CreatedDate,IsDeleted) VALUES(@RestaurantId,@Key,@Value,@UserId,SYSUTCDATETIME(),0)",
+            P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),P("@Key",key.Trim()),P("@Value",request.Value));
         return Success(null, "Setting saved.");
     }
 
