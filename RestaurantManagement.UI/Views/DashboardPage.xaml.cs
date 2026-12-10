@@ -43,6 +43,9 @@ public partial class DashboardPage : ContentPage
         InitializeComponent();
         var vm = new DashboardViewModel();
         BindingContext = vm;
+        vm.TableActionRequested = ExecuteTableActionAsync;
+        vm.AddReservationRequested = OpenReservationPopupAsync;
+        vm.NotificationRequested = ToggleNotificationPopupAsync;
         AttachViewModel(vm);
         _kotTimer = Dispatcher.CreateTimer();
         _kotTimer.Interval = TimeSpan.FromSeconds(15);
@@ -691,9 +694,22 @@ public partial class DashboardPage : ContentPage
 
     private async void TableActionClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: TableRecord table } ||
-            BindingContext is not DashboardViewModel vm)
+        if (sender is Button { BindingContext: TableRecord table })
+            await ExecuteTableActionAsync(table.Id.ToString());
+    }
+
+    private async Task ExecuteTableActionAsync(string tableId)
+    {
+        if (BindingContext is not DashboardViewModel vm ||
+            !int.TryParse(tableId, out var id))
             return;
+
+        var table = vm.Tables.FirstOrDefault(item => item.Id == id);
+        if (table is null)
+        {
+            await DisplayAlertAsync("Table not found", "Refresh the table dashboard and try again.", "OK");
+            return;
+        }
 
         var nextStatus = vm.GetNextTableStatus(table);
         try
@@ -907,6 +923,9 @@ public partial class DashboardPage : ContentPage
     }
 
     private async void ToggleNotificationPopup(object? sender, EventArgs e)
+        => await ToggleNotificationPopupAsync();
+
+    private async Task ToggleNotificationPopupAsync()
     {
         var popup = (Border)FindByName("NotificationPopup");
         popup.IsVisible = !popup.IsVisible;
@@ -1917,6 +1936,9 @@ public partial class DashboardPage : ContentPage
     }
 
     private async void OpenReservationPopup(object? sender, EventArgs e)
+        => await OpenReservationPopupAsync();
+
+    private async Task OpenReservationPopupAsync()
     {
         try
         {
