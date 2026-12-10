@@ -2378,12 +2378,16 @@ public partial class DashboardPage : ContentPage
         }
     }
 
-    private void PosTotalsChanged(object sender, TextChangedEventArgs e)
+    private void PosTotalsChanged(object sender, TextChangedEventArgs e) => UpdatePosTotals();
+
+    private void PosPaymentMethodChanged(object sender, EventArgs e) => UpdatePosTotals();
+
+    private void UpdatePosTotals()
     {
         if (BindingContext is not DashboardViewModel vm) return;
         decimal.TryParse(((Entry)FindByName("PosDiscountEntry")).Text, out var discount);
         decimal.TryParse(((Entry)FindByName("PosTaxEntry")).Text, out var tax);
-        decimal.TryParse(((Entry)FindByName("PosCashReceivedEntry")).Text, out var tendered);
+        decimal.TryParse(((Entry)FindByName("PosCashReceivedEntry")).Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var tendered);
         vm.PosDiscountPercent = Math.Clamp(discount, 0m, 100m);
         vm.PosTaxPercent = Math.Clamp(tax, 0m, 100m);
         ((Label)FindByName("PosDiscountAmountLabel")).Text = vm.PosDiscountAmountText;
@@ -2399,7 +2403,6 @@ public partial class DashboardPage : ContentPage
             ? $"Change: ₹{change:N2}"
             : balance > 0 ? $"Balance due: ₹{balance:N2}" : "No balance due";
     }
-
     private void PosPaymentMethodChanged(object sender, EventArgs e)
     {
         PosTotalsChanged(sender, new TextChangedEventArgs(string.Empty, string.Empty));
