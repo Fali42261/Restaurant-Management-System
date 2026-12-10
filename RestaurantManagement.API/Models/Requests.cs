@@ -21,6 +21,10 @@ public sealed record UpdateRestaurantAccountRequest(string RestaurantName,string
 public sealed record AccountPreferencesRequest(string Currency,string TimeZoneId,bool EmailNotifications,bool OrderAlerts);
 public sealed record CreateRoleRequest(string RoleName,string? Description);
 public sealed record UpdateRolePermissionsRequest(List<int> PermissionIds);
+public sealed record UpdateRestaurantAccountRequest(string RestaurantName,string? Email,string? PhoneNumber,string? AddressLine1,string? City,string? State,string? PostalCode,string? Country,string? TimeZoneId);
+public sealed record AccountPreferencesRequest(string Currency,string TimeZoneId,bool EmailNotifications,bool OrderAlerts);
+public sealed record CreateRoleRequest(string RoleName,string? Description);
+public sealed record UpdateRolePermissionsRequest(List<int> PermissionIds);
 public sealed record CreateInventoryItemRequest(string Name, string Unit, decimal OpeningStock, decimal ReorderLevel, decimal CostPrice);
 public sealed record StockMovementRequest(int ItemId, string MovementType, decimal Quantity, string? Reference, string? Notes);
 public sealed record CreateSupportTicketRequest(string Subject, string Message, string Priority);
