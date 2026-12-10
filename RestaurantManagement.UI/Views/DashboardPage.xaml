@@ -273,9 +273,10 @@
                                 </VerticalStackLayout>
                             </Border>
                         </Grid>
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                             <Label Text="Menu Items" FontSize="18" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" VerticalOptions="Center"/>
                             <Label Grid.Column="1" Text="{Binding FilteredPosProducts.Count, StringFormat='{0} items'}" FontSize="11" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" VerticalOptions="Center"/>
+                            <Button Grid.Column="2" Text="↻ Refresh" Clicked="RefreshPosMenuClicked" BackgroundColor="#EAF0FF" TextColor="#2563EB" FontSize="11" Padding="10,5"/>
                         </Grid>
                         <Entry Placeholder="Search menu items..." Text="{Binding PosSearchText}" ClearButtonVisibility="WhileEditing"/>
                         <CollectionView ItemsSource="{Binding FilteredPosProducts}" SelectionMode="None" EmptyView="No menu data found.">
@@ -287,7 +288,7 @@
                                             <HorizontalStackLayout Spacing="5" VerticalOptions="Center"><Label Text="●" FontSize="11" TextColor="{Binding FoodTypeDotColor}" VerticalOptions="Center"/><Label Text="{Binding Category}" FontSize="10" TextColor="#1D4ED8" VerticalOptions="Center"/></HorizontalStackLayout>
                                             <Label Text="{Binding Name}" FontSize="14" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
                                             <Label Text="{Binding PriceText}" FontSize="14" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}"/>
-                                            <Button Text="Add to Bill +" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AddPosToCartCommand}" CommandParameter="{Binding Name}" BackgroundColor="#2563EB" TextColor="White" FontSize="11" Padding="9,5"/>
+                                            <Button Text="Add to Bill +" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AddPosToCartCommand}" CommandParameter="{Binding .}" BackgroundColor="#2563EB" TextColor="White" FontSize="11" Padding="9,5"/>
                                         </VerticalStackLayout>
                                     </Border>
                                 </DataTemplate>
@@ -347,10 +348,11 @@
                                 <Label Text="Checkout Details" FontSize="16" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}"/>
                                 <Entry x:Name="PosCustomerEntry" Placeholder="Customer name" Text=""/>
                                 <Entry x:Name="PosTableEntry" Placeholder="Table / order type" Text=""/>
-                                <Picker x:Name="PosPaymentPicker" Title="Payment method" SelectedIndex="0">
-                                    <Picker.Items><x:String>Cash</x:String><x:String>UPI</x:String><x:String>Card</x:String><x:String>Other</x:String></Picker.Items>
+                                <Picker x:Name="PosPaymentPicker" Title="Payment method" SelectedIndex="0" SelectedIndexChanged="PosPaymentMethodChanged">
+                                    <Picker.Items><x:String>Cash</x:String><x:String>UPI</x:String><x:String>Card</x:String><x:String>Other</x:String><x:String>Unpaid</x:String></Picker.Items>
                                 </Picker>
-                                <Entry x:Name="PosCashReceivedEntry" Placeholder="Cash received (₹)" Keyboard="Numeric" TextChanged="PosTotalsChanged"/>
+                                <Entry x:Name="PosCashReceivedEntry" Placeholder="Cash received / amount paid (₹)" Keyboard="Numeric" TextChanged="PosTotalsChanged"/>
+                                <Label x:Name="PosChangeBalanceLabel" Text="No balance due" FontSize="11" TextColor="{AppThemeBinding Light=#1D4ED8, Dark=#93C5FD}"/>
                                 <Button Text="Complete Payment &amp; Create Invoice" Clicked="PosCheckoutClicked" BackgroundColor="#2563EB" TextColor="White" FontAttributes="Bold" HeightRequest="48"/>
                                 <Label Text="Orders and invoices are saved through the restaurant API. Online payment gateway integration is not enabled." FontSize="10" TextColor="{AppThemeBinding Light=#8A5A12, Dark=#F5C46B}"/>
                             </VerticalStackLayout>
@@ -458,10 +460,11 @@
                             <Label Text="Ticket status changes are saved to the restaurant database." FontSize="10" TextColor="{AppThemeBinding Light=#8A5A12, Dark=#F5C46B}" />
                             <Button Text="Refresh kitchen tickets" Command="{Binding RefreshKitchenCommand}" HorizontalOptions="Start" BackgroundColor="#EAF0FF" TextColor="#2563EB" FontSize="12" Padding="12,6" />
                         </VerticalStackLayout>
-                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
                             <Border BackgroundColor="{AppThemeBinding Light=#FFF5E5, Dark=#3A3020}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10"><VerticalStackLayout><Label Text="NEW" FontSize="10" TextColor="#A56A12"/><Label Text="{Binding NewKotCount}" FontSize="22" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#8A5A12, Dark=#F5C46B}"/></VerticalStackLayout></Border>
                             <Border Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#EAF2FC, Dark=#202F43}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10"><VerticalStackLayout><Label Text="PREPARING" FontSize="10" TextColor="#2563A6"/><Label Text="{Binding PreparingKotCount}" FontSize="22" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#2563A6, Dark=#8AB8F0}"/></VerticalStackLayout></Border>
                             <Border Grid.Column="2" BackgroundColor="{AppThemeBinding Light=#E8F5EC, Dark=#20382A}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10"><VerticalStackLayout><Label Text="READY" FontSize="10" TextColor="#17804A"/><Label Text="{Binding ReadyKotCount}" FontSize="22" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#17804A, Dark=#8AD5A7}"/></VerticalStackLayout></Border>
+                            <Border Grid.Column="3" BackgroundColor="{AppThemeBinding Light=#E8EEFF, Dark=#1A2B4A}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10"><VerticalStackLayout><Label Text="SERVED" FontSize="10" TextColor="#1D4ED8"/><Label Text="{Binding ServedKotCount}" FontSize="22" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#1D4ED8, Dark=#93C5FD}"/></VerticalStackLayout></Border>
                         </Grid>
                         <CollectionView ItemsSource="{Binding KitchenTickets}" SelectionMode="None" EmptyView="No kitchen tickets found." >
                             <CollectionView.ItemTemplate>
@@ -477,7 +480,10 @@
                                                 <Label Grid.Column="1" Text="{Binding AgeText}" FontSize="11" TextColor="{AppThemeBinding Light=#718078, Dark=#A9B9D5}" />
                                             </Grid>
                                             <Label Text="{Binding Items}" FontSize="13" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#B9C5BF}" />
-                                            <Button Text="{Binding ActionText}" IsEnabled="{Binding CanAdvance}" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AdvanceKotCommand}" CommandParameter="{Binding .}" BackgroundColor="#2563EB" TextColor="White" FontSize="12" />
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <Button Text="{Binding ActionText}" IsEnabled="{Binding CanAdvance}" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AdvanceKotCommand}" CommandParameter="{Binding .}" BackgroundColor="#2563EB" TextColor="White" FontSize="12" />
+                                                <Button Grid.Column="1" Text="Cancel" IsVisible="{Binding CanCancel}" Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.CancelKotCommand}" CommandParameter="{Binding .}" BackgroundColor="#FEE2E2" TextColor="#B91C1C" FontSize="12" />
+                                            </Grid>
                                         </VerticalStackLayout>
                                     </Border>
                                 </DataTemplate>
