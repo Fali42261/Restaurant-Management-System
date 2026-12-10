@@ -540,21 +540,146 @@ ORDER BY b.CreatedDate DESC OFFSET @Offset ROWS FETCH NEXT @Take ROWS ONLY",
     [HttpPost("bills")]
     public async Task<IActionResult> AddBill(CreateBillRequest r)
     {
-        if(string.IsNullOrWhiteSpace(r.CustomerName)||r.CustomerName.Trim().Length>150||r.OrderType?.Length>30||r.PaymentMethod?.Length>30||r.Subtotal<0||r.Discount<0||r.Tax<0||r.Total<=0||r.AmountPaid<0||r.AmountPaid>r.Total||r.Discount>r.Subtotal||r.Total!=r.Subtotal-r.Discount+r.Tax||
-           !new[]{"DineIn","Dine-In","Dine In","Takeaway","Take Away","Delivery"}.Contains(r.OrderType,StringComparer.OrdinalIgnoreCase)||
-           !new[]{"Cash","UPI","Card","Online","Unpaid"}.Contains(r.PaymentMethod,StringComparer.OrdinalIgnoreCase))
-            return BadRequest(new {success=false,message="Invalid bill details or totals. Total must equal subtotal minus discount plus tax."});
-        if(r.OrderId.HasValue)
-        {
-            var order=await Db.QueryAsync("SELECT Subtotal,Discount,Tax,Total FROM dbo.Orders WHERE OrderId=@Id AND IsDeleted=0",P("@Id",r.OrderId.Value));
-            if(order.Count==0) return BadRequest(new {success=false,message="Linked order does not exist in this restaurant."});
-            if(Convert.ToDecimal(order[0]["Subtotal"])!=r.Subtotal||Convert.ToDecimal(order[0]["Discount"])!=r.Discount||Convert.ToDecimal(order[0]["Tax"])!=r.Tax||Convert.ToDecimal(order[0]["Total"])!=r.Total)
-                return BadRequest(new {success=false,message="Bill amounts must match the linked order."});
-        }
-        var id=Guid.NewGuid(); var invoice="INV-"+id.ToString("N").ToUpperInvariant();
-        await Db.ExecuteAsync("INSERT dbo.Bills(BillId,InvoiceNumber,OrderId,CustomerName,OrderType,Subtotal,Discount,Tax,Total,PaymentMethod,AmountPaid,Status,CreatedAt) VALUES(@Id,@Invoice,@Order,@Customer,@Type,@Sub,@Discount,@Tax,@Total,@Method,@Paid,@Status,SYSUTCDATETIME())",
-            P("@Id",id),P("@Invoice",invoice),P("@Order",r.OrderId),P("@Customer",r.CustomerName.Trim()),P("@Type",r.OrderType),P("@Sub",r.Subtotal),P("@Discount",r.Discount),P("@Tax",r.Tax),P("@Total",r.Total),P("@Method",r.PaymentMethod),P("@Paid",r.AmountPaid),P("@Status",r.AmountPaid>=r.Total?"Paid":"Unpaid"));
-        return CreatedResult(new {billId=id,invoiceNumber=invoice});
+        if (string.IsNullOrWhiteSpace(r.CustomerName) || r.CustomerName.Trim().Length > 150 ||
+            r.OrderType?.Length > 30 || r.PaymentMethod?.Length > 30 ||
+            r.Subtotal < 0 || r.Discount < 0 || r.Tax < 0 || r.Total <= 0 ||
+            r.AmountPaid < 0 || r.AmountPaid > r.Total || r.Discount > r.Subtotal ||
+            r.Total != r.Subtotal - r.Discount + r.Tax ||
+            !new[] { "DineIn", "Dine-In", "Dine In", "Takeaway", "Take Away", "Delivery" }.Contains(r.OrderType, StringComparer.OrdinalIgnoreCase) ||
+            !new[] { "Cash", "UPI", "Card", "Online", "Unpaid" }.Contains(r.PaymentMethod, StringComparer.OrdinalIgnoreCase) ||
+            (r.PaymentMethod.Equals("Unpaid", StringComparison.OrdinalIgnoreCase) && r.AmountPaid > 0))
+            return BadRequest(new { success = false, message = "Invalid bill details or totals. Total must equal subtotal minus discount plus tax." });
+
+        if (!r.OrderId.HasValue || r.OrderId.Value <= 0)
+            return BadRequest(new { success = false, message = "A saved restaurant order is required before generating an invoice." });
+
+        var order = await Db.QueryAsync(
+            @"SELECT OrderId,CustomerName,OrderType,Subtotal,DiscountAmount,TaxAmount,TotalAmount
+              FROM dbo.Orders
+              WHERE OrderId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",
+            P("@Id", r.OrderId.Value), P("@RestaurantId", CurrentRestaurantId));
+        if (order.Count == 0)
+            return BadRequest(new { success = false, message = "Linked order does not exist in this restaurant." });
+
+        var savedOrder = order[0];
+        if (Convert.ToDecimal(savedOrder["Subtotal"]) != r.Subtotal ||
+            Convert.ToDecimal(savedOrder["DiscountAmount"]) != r.Discount ||
+            Convert.ToDecimal(savedOrder["TaxAmount"]) != r.Tax ||
+            Convert.ToDecimal(savedOrder["TotalAmount"]) != r.Total)
+            return BadRequest(new { success = false, message = "Bill amounts must match the linked order." });
+
+        var existing = await Db.QueryAsync(
+            "SELECT BillId FROM dbo.Bills WHERE OrderId=@OrderId AND RestaurantId=@RestaurantId AND IsDeleted=0",
+            P("@OrderId", r.OrderId.Value), P("@RestaurantId", CurrentRestaurantId));
+        if (existing.Count > 0)
+            return Conflict(new { success = false, message = "An invoice already exists for this order.", billId = existing[0]["BillId"] });
+
+        var invoice = "INV-" + Guid.NewGuid().ToString("N").ToUpperInvariant();
+        var status = r.AmountPaid >= r.Total ? "Paid" : r.AmountPaid > 0 ? "PartiallyPaid" : "Unpaid";
+        var rows = await Db.QueryAsync(
+            @"SET XACT_ABORT ON;
+              BEGIN TRY
+                  BEGIN TRANSACTION;
+                  DECLARE @NewBill TABLE(BillId INT NOT NULL);
+                  INSERT dbo.Bills
+                  (
+                      RestaurantId,OrderId,InvoiceNumber,Subtotal,DiscountAmount,TaxAmount,
+                      TotalAmount,AmountPaid,BillStatus,CreatedBy,CreatedDate,IsDeleted
+                  )
+                  OUTPUT inserted.BillId INTO @NewBill(BillId)
+                  VALUES
+                  (
+                      @RestaurantId,@OrderId,@Invoice,@Subtotal,@Discount,@Tax,
+                      @Total,@AmountPaid,@Status,@UserId,SYSUTCDATETIME(),0
+                  );
+
+                  IF @AmountPaid > 0
+                      INSERT dbo.Payments
+                      (
+                          RestaurantId,OrderId,BillId,PaymentMethod,Amount,PaymentStatus,
+                          PaidDate,CreatedBy,CreatedDate,IsDeleted
+                      )
+                      SELECT @RestaurantId,@OrderId,BillId,@PaymentMethod,@AmountPaid,
+                             N'Completed',SYSUTCDATETIME(),@UserId,SYSUTCDATETIME(),0
+                      FROM @NewBill;
+
+                  UPDATE dbo.Orders
+                  SET PaymentStatus=CASE WHEN @Status=N'Paid' THEN N'Paid'
+                                         WHEN @Status=N'PartiallyPaid' THEN N'PartiallyPaid'
+                                         ELSE N'Pending' END,
+                      UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+                  WHERE OrderId=@OrderId AND RestaurantId=@RestaurantId AND IsDeleted=0;
+
+                  COMMIT TRANSACTION;
+                  SELECT BillId,@Invoice AS InvoiceNumber,@Status AS Status FROM @NewBill;
+              END TRY
+              BEGIN CATCH
+                  IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+                  THROW;
+              END CATCH;",
+            P("@RestaurantId", CurrentRestaurantId), P("@OrderId", r.OrderId.Value),
+            P("@Invoice", invoice), P("@Subtotal", r.Subtotal), P("@Discount", r.Discount),
+            P("@Tax", r.Tax), P("@Total", r.Total), P("@AmountPaid", r.AmountPaid),
+            P("@Status", status), P("@PaymentMethod", r.PaymentMethod), P("@UserId", CurrentUserId));
+        if (rows.Count == 0) return StatusCode(500, new { success = false, message = "Invoice could not be generated." });
+        return CreatedResult(new { billId = rows[0]["BillId"], invoiceNumber = invoice, status },
+            "Invoice generated successfully.");
     }
-    [HttpPut("bills/{id:guid}/pay")] public async Task<IActionResult> MarkBillPaid(Guid id) { var n=await Db.ExecuteAsync("UPDATE dbo.Bills SET AmountPaid=Total,Status='Paid' WHERE BillId=@Id",P("@Id",id)); return n==0?NotFound():Success(null,"Bill marked paid."); }
+
+    [HttpPut("bills/{id:int}/pay")]
+    public async Task<IActionResult> MarkBillPaid(int id)
+    {
+        var rows = await Db.QueryAsync(
+            @"SELECT BillId,OrderId,TotalAmount,AmountPaid,BillStatus
+              FROM dbo.Bills
+              WHERE BillId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",
+            P("@Id", id), P("@RestaurantId", CurrentRestaurantId));
+        if (rows.Count == 0) return NotFound();
+        if (rows[0]["BillStatus"]?.ToString() == "Paid")
+            return Success(null, "Bill is already paid.");
+
+        var balance = Convert.ToDecimal(rows[0]["TotalAmount"]) - Convert.ToDecimal(rows[0]["AmountPaid"]);
+        var orderId = rows[0]["OrderId"] is null ? (int?)null : Convert.ToInt32(rows[0]["OrderId"]);
+        await Db.ExecuteAsync(
+            @"SET XACT_ABORT ON;
+              BEGIN TRY
+                  BEGIN TRANSACTION;
+                  UPDATE dbo.Bills
+                  SET AmountPaid=TotalAmount,BillStatus=N'Paid',
+                      UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+                  WHERE BillId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0;
+
+                  IF @Balance > 0
+                      INSERT dbo.Payments
+                      (
+                          RestaurantId,OrderId,BillId,PaymentMethod,Amount,PaymentStatus,
+                          PaidDate,CreatedBy,CreatedDate,IsDeleted
+                      )
+                      VALUES(@RestaurantId,@OrderId,@Id,N'Cash',@Balance,N'Completed',
+                             SYSUTCDATETIME(),@UserId,SYSUTCDATETIME(),0);
+
+                  IF @OrderId IS NOT NULL
+                      UPDATE dbo.Orders
+                      SET PaymentStatus=N'Paid',
+                          OrderStatus=CASE WHEN OrderStatus=N'Served' THEN N'Completed' ELSE OrderStatus END,
+                          UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+                      WHERE OrderId=@OrderId AND RestaurantId=@RestaurantId AND IsDeleted=0;
+
+                  UPDATE t
+                  SET TableStatus=N'Available',UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+                  FROM dbo.RestaurantTables t
+                  INNER JOIN dbo.Orders o ON o.RestaurantTableId=t.RestaurantTableId AND o.RestaurantId=t.RestaurantId
+                  WHERE o.OrderId=@OrderId AND o.RestaurantId=@RestaurantId
+                    AND o.OrderStatus=N'Completed' AND t.IsDeleted=0;
+
+                  COMMIT TRANSACTION;
+              END TRY
+              BEGIN CATCH
+                  IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+                  THROW;
+              END CATCH;",
+            P("@Id", id), P("@RestaurantId", CurrentRestaurantId), P("@UserId", CurrentUserId),
+            P("@OrderId", orderId), P("@Balance", balance));
+        return Success(null, "Bill marked as paid.");
+    }
 }
