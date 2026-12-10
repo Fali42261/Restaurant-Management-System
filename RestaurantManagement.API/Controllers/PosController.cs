@@ -28,7 +28,7 @@ public sealed class PosController(SqlDataAccess db) : ApiControllerBase(db)
         var rows = await Db.QueryAsync(@"
 ;WITH LatestPayment AS
 (
-    SELECT BillId, PaymentMethod,
+    SELECT BillId, PaymentMethod, CashReceived, ChangeAmount,
            ROW_NUMBER() OVER(PARTITION BY BillId ORDER BY PaidDate DESC, PaymentId DESC) AS RowNumber
     FROM dbo.Payments
     WHERE RestaurantId = @RestaurantId AND IsDeleted = 0
@@ -51,6 +51,8 @@ SELECT b.BillId,
        b.TaxAmount AS Tax,
        b.TotalAmount AS Total,
        COALESCE(lp.PaymentMethod, CASE WHEN b.AmountPaid > 0 THEN N'Unspecified' ELSE N'Unpaid' END) AS PaymentMethod,
+       COALESCE(lp.CashReceived,0) AS CashReceived,
+       COALESCE(lp.ChangeAmount,0) AS ChangeAmount,
        b.AmountPaid,
        b.BillStatus AS Status,
        COALESCE(items.ItemSummary, N'') AS ItemSummary,
@@ -100,8 +102,8 @@ FROM dbo.RestaurantTables t
 INNER JOIN dbo.Orders o ON o.RestaurantTableId=t.RestaurantTableId AND o.RestaurantId=t.RestaurantId
 INNER JOIN dbo.Bills b ON b.OrderId=o.OrderId AND b.RestaurantId=o.RestaurantId
 WHERE b.BillId=@Id AND o.OrderStatus='Completed' AND t.IsDeleted=0;
-INSERT dbo.Payments(RestaurantId,OrderId,BillId,PaymentMethod,Amount,PaymentStatus,PaidDate,CreatedBy,CreatedDate,IsDeleted)
-SELECT @RestaurantId,OrderId,BillId,'Cash',@Balance,'Completed',SYSUTCDATETIME(),@UserId,SYSUTCDATETIME(),0
+INSERT dbo.Payments(RestaurantId,OrderId,BillId,PaymentMethod,Amount,PaymentStatus,PaidDate,CashReceived,ChangeAmount,CreatedBy,CreatedDate,IsDeleted)
+SELECT @RestaurantId,OrderId,BillId,'Cash',@Balance,'Completed',SYSUTCDATETIME(),@Balance,0,@UserId,SYSUTCDATETIME(),0
 FROM dbo.Bills WHERE BillId=@Id AND @Balance>0;
 COMMIT TRANSACTION;",
             P("@Id",id),P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),P("@Balance",balance));
