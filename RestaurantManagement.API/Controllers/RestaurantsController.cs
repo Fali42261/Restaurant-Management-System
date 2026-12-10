@@ -49,7 +49,7 @@ public sealed class RestaurantsController(SqlDataAccess db, IOptions<AppSettings
 
         var daysJson = System.Text.Json.JsonSerializer.Serialize(request.OperatingDays.Select(day => day.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
         var rows = await Db.QueryProcedureAsync("dbo.usp_Restaurant_CreateForOwner",
-            P("@UserId", CurrentUserId), P("@Name", request.Name.Trim()), P("@MobileNumber", request.MobileNumber.Trim()),
+            P("@UserId", CurrentUserId), P("@Name", request.Name.Trim()), P("@MobileNumber", normalizedMobile),
             P("@Address", request.Address.Trim()), P("@OpeningTime", request.OpeningTime), P("@ClosingTime", request.ClosingTime),
             P("@OperatingDays", daysJson));
         if (rows.Count == 0) return StatusCode(500, new { success=false, message="Restaurant could not be created." });
