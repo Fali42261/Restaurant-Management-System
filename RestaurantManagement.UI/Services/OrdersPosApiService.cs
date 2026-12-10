@@ -82,7 +82,7 @@ public sealed class OrdersPosApiService
         SendAsync<CheckoutResult>(HttpMethod.Post, AppConfig.Routes.PosCheckout, request, ct);
 
     public Task<CheckoutResult?> CreateTableOrderAsync(int tableId, List<PosCheckoutItem> items, CancellationToken ct = default) =>
-        CheckoutAsync(new PosCheckoutRequest("Walk-in Guest", "DineIn", tableId, 0m, 0m, "Unpaid", 0m, items), ct);
+        CheckoutAsync(new PosCheckoutRequest("Walk-in Guest", "DineIn", tableId, 0m, 0m, "Unpaid", 0m, items, 0m, false), ct);
 
     public Task<GeneratedInvoiceDto?> CreateInvoiceForOrderAsync(int orderId, CancellationToken ct = default) =>
         SendAsync<GeneratedInvoiceDto>(HttpMethod.Post, $"api/v1/orders/{orderId}/bill", null, ct);
