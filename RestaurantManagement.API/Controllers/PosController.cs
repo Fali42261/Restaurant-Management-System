@@ -101,10 +101,10 @@ INNER JOIN dbo.Orders o ON o.RestaurantTableId=t.RestaurantTableId AND o.Restaur
 INNER JOIN dbo.Bills b ON b.OrderId=o.OrderId AND b.RestaurantId=o.RestaurantId
 WHERE b.BillId=@Id AND o.OrderStatus='Completed' AND t.IsDeleted=0;
 INSERT dbo.Payments(RestaurantId,OrderId,BillId,PaymentMethod,Amount,PaymentStatus,PaidDate,CreatedBy,CreatedDate,IsDeleted)
-SELECT @RestaurantId,OrderId,BillId,'Cash',@Total,'Completed',SYSUTCDATETIME(),@UserId,SYSUTCDATETIME(),0
-FROM dbo.Bills WHERE BillId=@Id AND NOT EXISTS(SELECT 1 FROM dbo.Payments WHERE BillId=@Id AND IsDeleted=0);
+SELECT @RestaurantId,OrderId,BillId,'Cash',@Balance,'Completed',SYSUTCDATETIME(),@UserId,SYSUTCDATETIME(),0
+FROM dbo.Bills WHERE BillId=@Id AND @Balance>0;
 COMMIT TRANSACTION;",
-            P("@Id",id),P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),P("@Total",total),P("@Balance",balance));
+            P("@Id",id),P("@RestaurantId",CurrentRestaurantId),P("@UserId",CurrentUserId),P("@Balance",balance));
         return Success(null,"Bill marked as paid.");
     }
 
