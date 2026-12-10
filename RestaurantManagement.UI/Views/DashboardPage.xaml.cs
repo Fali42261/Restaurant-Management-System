@@ -367,23 +367,23 @@ public partial class DashboardPage : ContentPage
         {
             vm.ApplyReportData(null, [], [], []);
             vm.SetReportLoadStatus("No report data available. Check API connection and SQL script.");
-            if (showErrors) await DisplayAlert("Reports unavailable", ex.Message, "OK");
+            if (showErrors) await DisplayAlertAsync("Reports unavailable", ex.Message, "OK");
         }
     }
 
-    private async void RefreshReportsClicked(object sender, EventArgs e)
+    private async void RefreshReportsClicked(object? sender, EventArgs e)
     {
         if (BindingContext is DashboardViewModel vm)
             await LoadReportsAsync(vm, showErrors: true);
     }
 
     // Export handlers generate the selected live report and open the platform share sheet.
-    private async void ExportReportsPdfClicked(object sender, EventArgs e)
+    private async void ExportReportsPdfClicked(object? sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
         if (!IsReportDataReady(vm))
         {
-            await DisplayAlert("Reports not ready", "Refresh reports and wait for live data before exporting.", "OK");
+            await DisplayAlertAsync("Reports not ready", "Refresh reports and wait for live data before exporting.", "OK");
             return;
         }
         try
@@ -392,16 +392,16 @@ public partial class DashboardPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("PDF export failed", ex.Message, "OK");
+            await DisplayAlertAsync("PDF export failed", ex.Message, "OK");
         }
     }
 
-    private async void ExportReportsExcelClicked(object sender, EventArgs e)
+    private async void ExportReportsExcelClicked(object? sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
         if (!IsReportDataReady(vm))
         {
-            await DisplayAlert("Reports not ready", "Refresh reports and wait for live data before exporting.", "OK");
+            await DisplayAlertAsync("Reports not ready", "Refresh reports and wait for live data before exporting.", "OK");
             return;
         }
         try
@@ -410,7 +410,7 @@ public partial class DashboardPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Excel export failed", ex.Message, "OK");
+            await DisplayAlertAsync("Excel export failed", ex.Message, "OK");
         }
     }
 
@@ -494,7 +494,7 @@ public partial class DashboardPage : ContentPage
         _changingRestaurant = false;
     }
 
-    private async void RestaurantPickerChanged(object sender, EventArgs e)
+    private async void RestaurantPickerChanged(object? sender, EventArgs e)
     {
         if (_changingRestaurant || RestaurantPicker.SelectedItem is not RestaurantInfo selected ||
             selected.RestaurantId == RestaurantSession.SelectedRestaurant?.RestaurantId)
@@ -522,7 +522,7 @@ public partial class DashboardPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Restaurant switch failed", ex.Message, "OK");
+            await DisplayAlertAsync("Restaurant switch failed", ex.Message, "OK");
             _changingRestaurant = true;
             RestaurantPicker.SelectedItem = RestaurantSession.SelectedRestaurant;
             _changingRestaurant = false;
@@ -533,12 +533,12 @@ public partial class DashboardPage : ContentPage
         }
     }
 
-    private async void TableCardTapped(object sender, TappedEventArgs e)
+    private async void TableCardTapped(object? sender, TappedEventArgs e)
     {
         if (sender is not Border { BindingContext: TableRecord table } || BindingContext is not DashboardViewModel vm) return;
         if (vm.SelectedTable is not null && vm.SelectedTable.Id != table.Id && vm.TableOrderCart.Count > 0)
         {
-            var discard = await DisplayAlert("Change table?", "The current table has unsent items. Clear them and switch to this table?", "Switch table", "Stay");
+            var discard = await DisplayAlertAsync("Change table?", "The current table has unsent items. Clear them and switch to this table?", "Switch table", "Stay");
             if (!discard) return;
             vm.ClearTableOrderCart();
         }
@@ -547,10 +547,10 @@ public partial class DashboardPage : ContentPage
         ConfigureTableOrderWorkspaceLayout(Width);
         await LoadProductsAsync(vm);
         if (vm.SelfServiceProducts.Count == 0)
-            await DisplayAlert("Menu unavailable", "Menu items could not be loaded. Please check the menu API and try again.", "OK");
+            await DisplayAlertAsync("Menu unavailable", "Menu items could not be loaded. Please check the menu API and try again.", "OK");
     }
 
-    private void CloseTableOrderPanelClicked(object sender, EventArgs e)
+    private void CloseTableOrderPanelClicked(object? sender, EventArgs e)
     {
         if (BindingContext is DashboardViewModel vm)
         {
@@ -561,47 +561,47 @@ public partial class DashboardPage : ContentPage
         ConfigureTableOrderWorkspaceLayout(Width);
     }
 
-    private void TableOrderSearchChanged(object sender, TextChangedEventArgs e)
+    private void TableOrderSearchChanged(object? sender, TextChangedEventArgs e)
     {
         if (BindingContext is DashboardViewModel vm)
             vm.TableOrderSearchText = e.NewTextValue ?? "";
     }
 
-    private void AddTableOrderItemClicked(object sender, EventArgs e)
+    private void AddTableOrderItemClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: MenuProduct product } && BindingContext is DashboardViewModel vm)
             vm.AddTableOrderItem(product);
     }
 
-    private void IncreaseTableOrderQuantityClicked(object sender, EventArgs e)
+    private void IncreaseTableOrderQuantityClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: CartLine line } && BindingContext is DashboardViewModel vm)
             vm.ChangeTableOrderQuantity(line, 1);
     }
 
-    private void DecreaseTableOrderQuantityClicked(object sender, EventArgs e)
+    private void DecreaseTableOrderQuantityClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: CartLine line } && BindingContext is DashboardViewModel vm)
             vm.ChangeTableOrderQuantity(line, -1);
     }
 
-    private void RemoveTableOrderItemClicked(object sender, EventArgs e)
+    private void RemoveTableOrderItemClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: CartLine line } && BindingContext is DashboardViewModel vm)
             vm.RemoveTableOrderItem(line);
     }
 
-    private void ClearTableOrderClicked(object sender, EventArgs e)
+    private void ClearTableOrderClicked(object? sender, EventArgs e)
     {
         if (BindingContext is DashboardViewModel vm) vm.ClearTableOrderCart();
     }
 
-    private async void SendTableOrderToKotClicked(object sender, EventArgs e)
+    private async void SendTableOrderToKotClicked(object? sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm || vm.SelectedTable is null) return;
         if (vm.TableOrderCart.Count == 0)
         {
-            await DisplayAlert("Empty order", "Please add at least one menu item before sending to KOT.", "OK");
+            await DisplayAlertAsync("Empty order", "Please add at least one menu item before sending to KOT.", "OK");
             return;
         }
         try
@@ -622,7 +622,7 @@ public partial class DashboardPage : ContentPage
             }
             if (table is null)
             {
-                await DisplayAlert("Table not linked", $"'{selectedName}' is not available in the restaurant's live table list. Refresh Floor & Tables and try again.", "OK");
+                await DisplayAlertAsync("Table not linked", $"'{selectedName}' is not available in the restaurant's live table list. Refresh Floor & Tables and try again.", "OK");
                 return;
             }
             var items = vm.TableOrderCart
@@ -630,7 +630,7 @@ public partial class DashboardPage : ContentPage
                 .Select(line => new PosCheckoutItem(_productIds[line.ProductName], line.Quantity, null)).ToList();
             if (items.Count == 0 || items.Count != vm.TableOrderCart.Count)
             {
-                await DisplayAlert("Menu item unavailable", "One or more selected menu items are no longer available. Refresh the menu and try again.", "OK");
+                await DisplayAlertAsync("Menu item unavailable", "One or more selected menu items are no longer available. Refresh the menu and try again.", "OK");
                 return;
             }
             var result = await service.CreateTableOrderAsync(table.TableId, items);
@@ -638,15 +638,15 @@ public partial class DashboardPage : ContentPage
             vm.ClearTableOrderCart();
             vm.TableOrderSearchText = "";
             await LoadOrdersAsync(vm);
-            await DisplayAlert("Order sent to kitchen", $"Order {result?.OrderNumber} was saved successfully and sent to the KOT queue for {selectedName}. Payment remains unpaid; invoice can be generated separately using Billing.", "OK");
+            await DisplayAlertAsync("Order sent to kitchen", $"Order {result?.OrderNumber} was saved successfully and sent to the KOT queue for {selectedName}. Payment remains unpaid; invoice can be generated separately using Billing.", "OK");
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Order not sent", ex.Message, "OK");
+            await DisplayAlertAsync("Order not sent", ex.Message, "OK");
         }
     }
 
-    private async void GenerateTableBillClicked(object sender, EventArgs e)
+    private async void GenerateTableBillClicked(object? sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm || vm.SelectedTable is null) return;
         try
@@ -656,7 +656,7 @@ public partial class DashboardPage : ContentPage
             var table = tableRows?.FirstOrDefault(t => string.Equals(t.Name?.Trim(), vm.SelectedTable.Name.Trim(), StringComparison.OrdinalIgnoreCase));
             if (table is null)
             {
-                await DisplayAlert("Table not found", "The selected table is not available in the live table list.", "OK");
+                await DisplayAlertAsync("Table not found", "The selected table is not available in the live table list.", "OK");
                 return;
             }
 
@@ -668,7 +668,7 @@ public partial class DashboardPage : ContentPage
                 .FirstOrDefault();
             if (order is null)
             {
-                await DisplayAlert("No KOT order", "Send this table's order to KOT before generating its invoice.", "OK");
+                await DisplayAlertAsync("No KOT order", "Send this table's order to KOT before generating its invoice.", "OK");
                 return;
             }
 
@@ -676,20 +676,20 @@ public partial class DashboardPage : ContentPage
             var existing = existingBills?.Items.FirstOrDefault(b => b.OrderId == order.OrderId && !string.Equals(b.Status, "Cancelled", StringComparison.OrdinalIgnoreCase));
             if (existing is not null)
             {
-                await DisplayAlert("Invoice already generated", $"Invoice: {existing.InvoiceNumber}\nAmount: ₹{existing.Total:N2}\nStatus: {existing.Status}", "OK");
+                await DisplayAlertAsync("Invoice already generated", $"Invoice: {existing.InvoiceNumber}\nAmount: ₹{existing.Total:N2}\nStatus: {existing.Status}", "OK");
                 return;
             }
 
             var invoice = await service.CreateInvoiceForOrderAsync(order.OrderId);
-            await DisplayAlert("Invoice generated", $"Invoice: {invoice?.InvoiceNumber}\nAmount: ₹{invoice?.Total:N2}\nStatus: Unpaid\n\nGive this invoice to the customer. Cashier can collect payment and close the table later.", "OK");
+            await DisplayAlertAsync("Invoice generated", $"Invoice: {invoice?.InvoiceNumber}\nAmount: ₹{invoice?.Total:N2}\nStatus: Unpaid\n\nGive this invoice to the customer. Cashier can collect payment and close the table later.", "OK");
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Billing failed", ex.Message, "OK");
+            await DisplayAlertAsync("Billing failed", ex.Message, "OK");
         }
     }
 
-    private void TableActionClicked(object sender, EventArgs e)
+    private void TableActionClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: TableRecord table } ||
             BindingContext is not DashboardViewModel vm)
@@ -699,17 +699,17 @@ public partial class DashboardPage : ContentPage
         vm.SetTableStatus(table, nextStatus);
     }
 
-    private async void RefreshSelfServiceClicked(object sender, EventArgs e)
+    private async void RefreshSelfServiceClicked(object? sender, EventArgs e)
     {
         if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
     }
 
-    private async void SelfServicePlaceOrderClicked(object sender, EventArgs e)
+    private async void SelfServicePlaceOrderClicked(object? sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
         if (vm.SelfServiceCart.Count == 0)
         {
-            await DisplayAlert("Empty order", "Add at least one menu item before placing the order.", "OK");
+            await DisplayAlertAsync("Empty order", "Add at least one menu item before placing the order.", "OK");
             return;
         }
 
@@ -730,7 +730,7 @@ public partial class DashboardPage : ContentPage
             }
             if (table is null)
             {
-                await DisplayAlert("Select a valid table", "For Dine In, enter an existing table name from Floor & Tables (for example, Table 04).", "OK");
+                await DisplayAlertAsync("Select a valid table", "For Dine In, enter an existing table name from Floor & Tables (for example, Table 04).", "OK");
                 return;
             }
             tableId = table.TableId;
@@ -741,7 +741,7 @@ public partial class DashboardPage : ContentPage
             .Select(line => new PosCheckoutItem(_productIds[line.ProductName], line.Quantity, null)).ToList();
         if (items.Count == 0 || items.Count != vm.SelfServiceCart.Count)
         {
-            await DisplayAlert("Menu item unavailable", "Refresh the menu. One or more cart items are no longer available.", "OK");
+            await DisplayAlertAsync("Menu item unavailable", "Refresh the menu. One or more cart items are no longer available.", "OK");
             return;
         }
 
@@ -759,32 +759,32 @@ public partial class DashboardPage : ContentPage
             vm.RefreshPosTotals();
             await LoadOrdersAsync(vm);
             await LoadTableDashboardDataAsync(vm, showErrors: false);
-            await DisplayAlert("Order sent to KOT",
+            await DisplayAlertAsync("Order sent to KOT",
                 $"Order: {result.OrderNumber}\\nItems subtotal: ₹{subtotal:N2}\\nTax: ₹{tax:N2}\\nTotal: ₹{result.Total:N2}\\nStatus: {result.KotStatus}\\nSaved to restaurant database.",
                 "OK");
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Order not placed", ex.Message, "OK");
+            await DisplayAlertAsync("Order not placed", ex.Message, "OK");
         }
     }
 
-    private async void AddOrderClicked(object sender, EventArgs e)
+    private async void AddOrderClicked(object? sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
         await LoadProductsAsync(vm);
         if (vm.SelfServiceProducts.Count == 0)
         {
-            await DisplayAlert("Menu unavailable", "Products could not be loaded from the restaurant API.", "OK");
+            await DisplayAlertAsync("Menu unavailable", "Products could not be loaded from the restaurant API.", "OK");
             return;
         }
         var names = vm.SelfServiceProducts.Select(x => x.Name).ToArray();
-        var selected = await DisplayActionSheet("Select order item", "Cancel", null, names);
+        var selected = await DisplayActionSheetAsync("Select order item", "Cancel", null, names);
         if (string.IsNullOrWhiteSpace(selected) || selected == "Cancel") return;
         var quantityText = await DisplayPromptAsync("Add order", "Quantity:", "Continue", "Cancel", "1", keyboard: Keyboard.Numeric);
         if (!int.TryParse(quantityText, out var quantity) || quantity < 1 || !_productIds.TryGetValue(selected, out var productId))
         {
-            await DisplayAlert("Invalid order", "Select a valid product and quantity.", "OK");
+            await DisplayAlertAsync("Invalid order", "Select a valid product and quantity.", "OK");
             return;
         }
         var service = new OrdersPosApiService();
@@ -794,26 +794,26 @@ public partial class DashboardPage : ContentPage
                 "Walk-in Guest", "Takeaway", null, 0m, 0m, "Unpaid", 0m,
                 [new PosCheckoutItem(productId, quantity, null)]));
             await LoadOrdersAsync(vm);
-            await DisplayAlert("Order saved", $"Order {result?.OrderNumber} was saved and sent to KOT.", "OK");
+            await DisplayAlertAsync("Order saved", $"Order {result?.OrderNumber} was saved and sent to KOT.", "OK");
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Order not saved", ex.Message, "OK");
+            await DisplayAlertAsync("Order not saved", ex.Message, "OK");
         }
     }
 
-    private async void ViewOrderClicked(object sender, EventArgs e)
+    private async void ViewOrderClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: OrderRecord order }) return;
-        await DisplayAlert(order.OrderNumber, $"Items: {order.ItemSummary}\nTable: {order.TableName}\nQuantity: {order.Quantity}\nStatus: {order.Status}\nCreated: {order.CreatedText}", "Close");
+        await DisplayAlertAsync(order.OrderNumber, $"Items: {order.ItemSummary}\nTable: {order.TableName}\nQuantity: {order.Quantity}\nStatus: {order.Status}\nCreated: {order.CreatedText}", "Close");
     }
 
-    private async void EditOrderClicked(object sender, EventArgs e)
+    private async void EditOrderClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: OrderRecord order } || BindingContext is not DashboardViewModel vm) return;
         if (!_orderIds.TryGetValue(order.OrderNumber, out var orderId))
         {
-            await DisplayAlert("Order unavailable", "Refresh the Orders list and try again.", "OK");
+            await DisplayAlertAsync("Order unavailable", "Refresh the Orders list and try again.", "OK");
             return;
         }
         await LoadProductsAsync(vm);
@@ -822,42 +822,42 @@ public partial class DashboardPage : ContentPage
         var qtyText = await DisplayPromptAsync("Edit order", "Total quantity:", "Save", "Cancel", initialValue: Math.Max(1, order.Quantity).ToString(), keyboard: Keyboard.Numeric);
         if (!int.TryParse(qtyText, out var quantity) || quantity < 1)
         {
-            await DisplayAlert("Invalid quantity", "Please enter a quantity greater than zero.", "OK");
+            await DisplayAlertAsync("Invalid quantity", "Please enter a quantity greater than zero.", "OK");
             return;
         }
         var selectedProducts = item.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (selectedProducts.Length == 0 || selectedProducts.Any(x => !_productIds.ContainsKey(x)))
         {
-            await DisplayAlert("Product not found", "Use product names from the restaurant menu, separated by commas.", "OK");
+            await DisplayAlertAsync("Product not found", "Use product names from the restaurant menu, separated by commas.", "OK");
             return;
         }
         var lines = selectedProducts.Select((name, index) => new ReplaceOrderItem(
             _productIds[name], index == 0 ? quantity - selectedProducts.Length + 1 : 1, null)).ToList();
         if (lines.Any(x => x.Quantity < 1))
         {
-            await DisplayAlert("Invalid quantity", "Total quantity must be at least the number of selected products.", "OK");
+            await DisplayAlertAsync("Invalid quantity", "Total quantity must be at least the number of selected products.", "OK");
             return;
         }
         try
         {
             await new OrdersPosApiService().ReplaceOrderItemsAsync(orderId, lines);
             await LoadOrdersAsync(vm);
-            await DisplayAlert("Order updated", "Order items and unpaid invoice totals were updated.", "OK");
+            await DisplayAlertAsync("Order updated", "Order items and unpaid invoice totals were updated.", "OK");
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Order not updated", ex.Message, "OK");
+            await DisplayAlertAsync("Order not updated", ex.Message, "OK");
         }
     }
 
-    private async void DeleteOrderClicked(object sender, EventArgs e)
+    private async void DeleteOrderClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: OrderRecord order } || BindingContext is not DashboardViewModel vm) return;
-        var confirm = await DisplayAlert("Delete order", $"Delete {order.OrderNumber}?", "Delete", "Cancel");
+        var confirm = await DisplayAlertAsync("Delete order", $"Delete {order.OrderNumber}?", "Delete", "Cancel");
         if (!confirm) return;
         if (!_orderIds.TryGetValue(order.OrderNumber, out var orderId))
         {
-            await DisplayAlert("Order unavailable", "Refresh the Orders list and try again.", "OK");
+            await DisplayAlertAsync("Order unavailable", "Refresh the Orders list and try again.", "OK");
             return;
         }
         try
@@ -865,33 +865,33 @@ public partial class DashboardPage : ContentPage
             await new OrdersPosApiService().DeleteOrderAsync(orderId);
             await LoadOrdersAsync(vm);
         }
-        catch (Exception ex) { await DisplayAlert("Order not deleted", ex.Message, "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Order not deleted", ex.Message, "OK"); }
     }
 
     private FloorRecord? _editingFloor;
     private TableRecord? _editingTable;
     private bool _editingFloorMode;
 
-    private void DarkThemeClicked(object sender, EventArgs e)
+    private void DarkThemeClicked(object? sender, EventArgs e)
     {
         ThemeService.SetTheme(AppTheme.Dark);
         ((Border)FindByName("UserMenu")).IsVisible = false;
     }
 
-    private void SystemThemeClicked(object sender, EventArgs e)
+    private void SystemThemeClicked(object? sender, EventArgs e)
     {
         ThemeService.SetTheme(AppTheme.Unspecified);
         ((Border)FindByName("UserMenu")).IsVisible = false;
     }
 
-    private void ToggleUserMenu(object sender, TappedEventArgs e)
+    private void ToggleUserMenu(object? sender, TappedEventArgs e)
     {
         var menu = (Border)FindByName("UserMenu");
         menu.IsVisible = !menu.IsVisible;
         ((Border)FindByName("NotificationPopup")).IsVisible = false;
     }
 
-    private async void ToggleNotificationPopup(object sender, EventArgs e)
+    private async void ToggleNotificationPopup(object? sender, EventArgs e)
     {
         var popup = (Border)FindByName("NotificationPopup");
         popup.IsVisible = !popup.IsVisible;
@@ -899,7 +899,7 @@ public partial class DashboardPage : ContentPage
         if (popup.IsVisible) await RefreshNotificationsAsync(showErrors: true);
     }
 
-    private void CloseNotificationPopup(object sender, EventArgs e) => ((Border)FindByName("NotificationPopup")).IsVisible = false;
+    private void CloseNotificationPopup(object? sender, EventArgs e) => ((Border)FindByName("NotificationPopup")).IsVisible = false;
 
     private async Task RefreshNotificationsAsync(bool showErrors)
     {
@@ -921,7 +921,7 @@ public partial class DashboardPage : ContentPage
         }
     }
 
-    private async void MarkAllNotificationsReadClicked(object sender, EventArgs e)
+    private async void MarkAllNotificationsReadClicked(object? sender, EventArgs e)
     {
         try
         {
@@ -930,11 +930,11 @@ public partial class DashboardPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Notifications", ex.Message, "OK");
+            await DisplayAlertAsync("Notifications", ex.Message, "OK");
         }
     }
 
-    private async void OpenNotificationClicked(object sender, EventArgs e)
+    private async void OpenNotificationClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: NotificationItem item }) return;
         try
@@ -957,12 +957,12 @@ public partial class DashboardPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Notifications", ex.Message, "OK");
+            await DisplayAlertAsync("Notifications", ex.Message, "OK");
         }
     }
-    private void MenuManagementMenuClicked(object sender, EventArgs e) { ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Menu Management"); ((Border)FindByName("UserMenu")).IsVisible = false; }
-    private void MenuManagementMenuTapped(object sender, TappedEventArgs e) => MenuManagementMenuClicked(sender, EventArgs.Empty);
-    private void SettingsMenuClicked(object sender, EventArgs e)
+    private void MenuManagementMenuClicked(object? sender, EventArgs e) { ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Menu Management"); ((Border)FindByName("UserMenu")).IsVisible = false; }
+    private void MenuManagementMenuTapped(object? sender, TappedEventArgs e) => MenuManagementMenuClicked(sender, EventArgs.Empty);
+    private void SettingsMenuClicked(object? sender, EventArgs e)
     {
         if (BindingContext is DashboardViewModel vm)
             vm.NavigateCommand.Execute("Settings");
@@ -970,16 +970,16 @@ public partial class DashboardPage : ContentPage
         _ = LoadStaffAsync();
         ((Border)FindByName("UserMenu")).IsVisible = false;
     }
-    private void SubscriptionMenuClicked(object sender, EventArgs e) { ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Subscription"); ((Border)FindByName("UserMenu")).IsVisible = false; }
-    private void SettingsMenuTapped(object sender, TappedEventArgs e) => SettingsMenuClicked(sender, EventArgs.Empty);
+    private void SubscriptionMenuClicked(object? sender, EventArgs e) { ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Subscription"); ((Border)FindByName("UserMenu")).IsVisible = false; }
+    private void SettingsMenuTapped(object? sender, TappedEventArgs e) => SettingsMenuClicked(sender, EventArgs.Empty);
 
-    private void SettingsStaffTabClicked(object sender, EventArgs e)
+    private void SettingsStaffTabClicked(object? sender, EventArgs e)
     {
         SelectSettingsTab("Staff");
         _ = LoadStaffAsync();
     }
-    private void SettingsRolesTabClicked(object sender, EventArgs e) { SelectSettingsTab("Roles"); _ = LoadRolesAsync(); }
-    private void SettingsAccountTabClicked(object sender, EventArgs e) { SelectSettingsTab("Account"); _ = LoadAccountSettingsAsync(); }
+    private void SettingsRolesTabClicked(object? sender, EventArgs e) { SelectSettingsTab("Roles"); _ = LoadRolesAsync(); }
+    private void SettingsAccountTabClicked(object? sender, EventArgs e) { SelectSettingsTab("Account"); _ = LoadAccountSettingsAsync(); }
 
     private void SelectSettingsTab(string selected)
     {
@@ -1017,9 +1017,9 @@ public partial class DashboardPage : ContentPage
         }
     }
 
-    private void RefreshStaffClicked(object sender, EventArgs e) => _ = LoadStaffAsync();
+    private void RefreshStaffClicked(object? sender, EventArgs e) => _ = LoadStaffAsync();
 
-    private void AddStaffClicked(object sender, EventArgs e)
+    private void AddStaffClicked(object? sender, EventArgs e)
     {
         _editingStaff = null;
         StaffEditorTitle.Text = "Add Staff";
@@ -1033,7 +1033,7 @@ public partial class DashboardPage : ContentPage
         StaffEditorPanel.IsVisible = true;
     }
 
-    private void EditStaffClicked(object sender, EventArgs e)
+    private void EditStaffClicked(object? sender, EventArgs e)
     {
         if (sender is not Button button || button.CommandParameter is not StaffRecord staff) return;
         _editingStaff = staff;
@@ -1048,9 +1048,9 @@ public partial class DashboardPage : ContentPage
         StaffEditorPanel.IsVisible = true;
     }
 
-    private void CancelStaffClicked(object sender, EventArgs e) => StaffEditorPanel.IsVisible = false;
+    private void CancelStaffClicked(object? sender, EventArgs e) => StaffEditorPanel.IsVisible = false;
 
-    private async void SaveStaffClicked(object sender, EventArgs e)
+    private async void SaveStaffClicked(object? sender, EventArgs e)
     {
         var fullName = StaffNameEntry.Text?.Trim() ?? string.Empty;
         var email = StaffEmailEntry.Text?.Trim() ?? string.Empty;
@@ -1058,7 +1058,7 @@ public partial class DashboardPage : ContentPage
         var role = StaffRolePicker.SelectedItem?.ToString() ?? "Staff";
         if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(mobile))
         {
-            await DisplayAlert("Validation", "Full name, email and mobile number are required.", "OK");
+            await DisplayAlertAsync("Validation", "Full name, email and mobile number are required.", "OK");
             return;
         }
 
@@ -1069,7 +1069,7 @@ public partial class DashboardPage : ContentPage
                 var password = StaffPasswordEntry.Text ?? string.Empty;
                 if (!IsStrongStaffPassword(password))
                 {
-                    await DisplayAlert("Validation", "Password must contain at least 8 characters with uppercase, lowercase, number and symbol.", "OK");
+                    await DisplayAlertAsync("Validation", "Password must contain at least 8 characters with uppercase, lowercase, number and symbol.", "OK");
                     return;
                 }
                 await _staffApi.CreateStaffAsync(new StaffCreateRequest(fullName, email, mobile, password, role));
@@ -1082,40 +1082,40 @@ public partial class DashboardPage : ContentPage
 
             StaffEditorPanel.IsVisible = false;
             await LoadStaffAsync();
-            await DisplayAlert("Success", _editingStaff is null ? "Staff member added." : "Staff member updated.", "OK");
+            await DisplayAlertAsync("Success", _editingStaff is null ? "Staff member added." : "Staff member updated.", "OK");
             _editingStaff = null;
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Staff Management", ex.Message, "OK");
+            await DisplayAlertAsync("Staff Management", ex.Message, "OK");
         }
     }
 
-    private async void ToggleStaffStatusClicked(object sender, EventArgs e)
+    private async void ToggleStaffStatusClicked(object? sender, EventArgs e)
     {
         if (sender is not Button button || button.CommandParameter is not StaffRecord staff) return;
         var newStatus = !staff.IsActive;
         var action = newStatus ? "activate" : "deactivate";
-        if (!await DisplayAlert("Confirm status", $"Do you want to {action} {staff.FullName}?", "Yes", "Cancel")) return;
+        if (!await DisplayAlertAsync("Confirm status", $"Do you want to {action} {staff.FullName}?", "Yes", "Cancel")) return;
         try
         {
             await _staffApi.UpdateStaffAsync(staff.UserId,
                 new StaffUpdateRequest(staff.FullName, staff.Email, staff.MobileNumber, staff.Role, newStatus));
             await LoadStaffAsync();
         }
-        catch (Exception ex) { await DisplayAlert("Staff Management", ex.Message, "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Staff Management", ex.Message, "OK"); }
     }
 
-    private async void DeleteStaffClicked(object sender, EventArgs e)
+    private async void DeleteStaffClicked(object? sender, EventArgs e)
     {
         if (sender is not Button button || button.CommandParameter is not StaffRecord staff) return;
-        if (!await DisplayAlert("Remove staff", $"Remove {staff.FullName} from this restaurant?", "Remove", "Cancel")) return;
+        if (!await DisplayAlertAsync("Remove staff", $"Remove {staff.FullName} from this restaurant?", "Remove", "Cancel")) return;
         try
         {
             await _staffApi.DeleteStaffAsync(staff.UserId);
             await LoadStaffAsync();
         }
-        catch (Exception ex) { await DisplayAlert("Staff Management", ex.Message, "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Staff Management", ex.Message, "OK"); }
     }
 
     private static bool IsStrongStaffPassword(string value) =>
@@ -1142,21 +1142,21 @@ public partial class DashboardPage : ContentPage
             AccountSettingsStatus.Text="Account settings loaded.";
         } catch(Exception ex){AccountSettingsStatus.Text=ex.Message;}
     }
-    private void RefreshAccountSettingsClicked(object sender,EventArgs e)=>_ = LoadAccountSettingsAsync();
-    private async void SaveRestaurantProfileClicked(object sender,EventArgs e)
+    private void RefreshAccountSettingsClicked(object? sender,EventArgs e)=>_ = LoadAccountSettingsAsync();
+    private async void SaveRestaurantProfileClicked(object? sender,EventArgs e)
     {
         try {
-            if(string.IsNullOrWhiteSpace(AccountRestaurantNameEntry.Text)){await DisplayAlert("Account Settings","Restaurant name is required.","OK");return;}
+            if(string.IsNullOrWhiteSpace(AccountRestaurantNameEntry.Text)){await DisplayAlertAsync("Account Settings","Restaurant name is required.","OK");return;}
             await _apiClient.PutAsync<JsonElement>(AppConfig.Routes.AccountRestaurant,new {RestaurantName=AccountRestaurantNameEntry.Text.Trim(),Email=AccountEmailEntry.Text?.Trim(),PhoneNumber=AccountPhoneEntry.Text?.Trim(),AddressLine1=AccountAddressEntry.Text?.Trim(),City=AccountCityEntry.Text?.Trim(),State=AccountStateEntry.Text?.Trim(),PostalCode=AccountPostalEntry.Text?.Trim(),Country=AccountCountryEntry.Text?.Trim(),TimeZoneId=AccountTimeZoneEntry.Text?.Trim()},authorized:true);
-            AccountSettingsStatus.Text="Restaurant profile saved."; ConfigureRestaurantHeader(); await DisplayAlert("Success","Restaurant profile updated.","OK");
-        } catch(Exception ex){await DisplayAlert("Account Settings",ex.Message,"OK");}
+            AccountSettingsStatus.Text="Restaurant profile saved."; ConfigureRestaurantHeader(); await DisplayAlertAsync("Success","Restaurant profile updated.","OK");
+        } catch(Exception ex){await DisplayAlertAsync("Account Settings",ex.Message,"OK");}
     }
-    private async void SaveAccountPreferencesClicked(object sender,EventArgs e)
+    private async void SaveAccountPreferencesClicked(object? sender,EventArgs e)
     {
         try {
             await _apiClient.PutAsync<JsonElement>(AppConfig.Routes.AccountPreferences,new {Currency=AccountCurrencyEntry.Text?.Trim(),TimeZoneId=AccountPreferenceTimeZoneEntry.Text?.Trim(),EmailNotifications=AccountEmailNotificationsSwitch.IsToggled,OrderAlerts=AccountOrderAlertsSwitch.IsToggled},authorized:true);
-            AccountSettingsStatus.Text="Business preferences saved."; await DisplayAlert("Success","Business preferences saved.","OK");
-        } catch(Exception ex){await DisplayAlert("Account Settings",ex.Message,"OK");}
+            AccountSettingsStatus.Text="Business preferences saved."; await DisplayAlertAsync("Success","Business preferences saved.","OK");
+        } catch(Exception ex){await DisplayAlertAsync("Account Settings",ex.Message,"OK");}
     }
     private async Task LoadSupportTicketsAsync()
     {
@@ -1164,22 +1164,22 @@ public partial class DashboardPage : ContentPage
         try {var page=await _apiClient.GetAsync<SupportTicketPage>(AppConfig.Routes.SupportTickets+"?pageNumber=1&pageSize=50",authorized:true);_supportTickets.Clear();foreach(var t in page?.Items??[])_supportTickets.Add(t);SupportTicketStatusLabel.Text=_supportTickets.Count==0?"No support tickets found.":$"Showing {_supportTickets.Count} ticket(s).";}
         catch(Exception ex){SupportTicketStatusLabel.Text=ex.Message;}
     }
-    private void RefreshSupportTicketsClicked(object sender,EventArgs e)=>_ = LoadSupportTicketsAsync();
-    private async void SubmitSupportTicketClicked(object sender,EventArgs e)
+    private void RefreshSupportTicketsClicked(object? sender,EventArgs e)=>_ = LoadSupportTicketsAsync();
+    private async void SubmitSupportTicketClicked(object? sender,EventArgs e)
     {
         try {
-            if(string.IsNullOrWhiteSpace(SupportSubjectEntry.Text)||string.IsNullOrWhiteSpace(SupportMessageEditor.Text)){await DisplayAlert("Help & Support","Enter a subject and describe your issue.","OK");return;}
+            if(string.IsNullOrWhiteSpace(SupportSubjectEntry.Text)||string.IsNullOrWhiteSpace(SupportMessageEditor.Text)){await DisplayAlertAsync("Help & Support","Enter a subject and describe your issue.","OK");return;}
             await _apiClient.PostAsync<JsonElement>(AppConfig.Routes.SupportTickets,new {Subject=SupportSubjectEntry.Text.Trim(),Message=SupportMessageEditor.Text.Trim(),Priority=SupportPriorityPicker.SelectedItem?.ToString()??"Normal"},authorized:true);
-            SupportSubjectEntry.Text="";SupportMessageEditor.Text="";SupportPriorityPicker.SelectedItem="Normal";await LoadSupportTicketsAsync();await DisplayAlert("Success","Support ticket submitted.","OK");
-        } catch(Exception ex){await DisplayAlert("Help & Support",ex.Message,"OK");}
+            SupportSubjectEntry.Text="";SupportMessageEditor.Text="";SupportPriorityPicker.SelectedItem="Normal";await LoadSupportTicketsAsync();await DisplayAlertAsync("Success","Support ticket submitted.","OK");
+        } catch(Exception ex){await DisplayAlertAsync("Help & Support",ex.Message,"OK");}
     }
-    private async void UpdateSupportTicketStatusClicked(object sender,EventArgs e)
+    private async void UpdateSupportTicketStatusClicked(object? sender,EventArgs e)
     {
         if(sender is not Button b||b.CommandParameter is not SupportTicketRecord t)return;
         var next=t.Status.Equals("Closed",StringComparison.OrdinalIgnoreCase)?"Open":"Closed";
-        if(!await DisplayAlert("Support Ticket",$"Change ticket #{t.SupportTicketId} to {next}?","Confirm","Cancel"))return;
+        if(!await DisplayAlertAsync("Support Ticket",$"Change ticket #{t.SupportTicketId} to {next}?","Confirm","Cancel"))return;
         try{await _apiClient.PutAsync<JsonElement>(string.Format(AppConfig.Routes.SupportTicketStatus,t.SupportTicketId),new {Status=next},authorized:true);await LoadSupportTicketsAsync();}
-        catch(Exception ex){await DisplayAlert("Help & Support",ex.Message,"OK");}
+        catch(Exception ex){await DisplayAlertAsync("Help & Support",ex.Message,"OK");}
     }
     private async Task LoadRolesAsync()
     {
@@ -1187,8 +1187,8 @@ public partial class DashboardPage : ContentPage
         try{_roles=await _apiClient.GetAsync<List<RoleRecord>>(AppConfig.Routes.Roles,authorized:true)??[];SettingsRolePicker.ItemsSource=_roles.Select(r=>r.RoleName).ToList();if(_roles.Count>0){var i=_selectedRole==null?0:_roles.FindIndex(r=>r.RoleId==_selectedRole.RoleId);SettingsRolePicker.SelectedIndex=i>=0?i:0;}else{_rolePermissions.Clear();RolePermissionStatus.Text="No roles available.";}}
         catch(Exception ex){RolePermissionStatus.Text=ex.Message;}
     }
-    private void RefreshRolesClicked(object sender,EventArgs e)=>_ = LoadRolesAsync();
-    private async void SettingsRoleChanged(object sender,EventArgs e)
+    private void RefreshRolesClicked(object? sender,EventArgs e)=>_ = LoadRolesAsync();
+    private async void SettingsRoleChanged(object? sender,EventArgs e)
     {
         if(SettingsRolePicker.SelectedIndex<0||SettingsRolePicker.SelectedIndex>=_roles.Count)return;
         _selectedRole=_roles[SettingsRolePicker.SelectedIndex];RoleDescriptionLabel.Text=_selectedRole.Description??(_selectedRole.IsSystemRole?"Built-in system role":"Custom restaurant role");
@@ -1196,19 +1196,19 @@ public partial class DashboardPage : ContentPage
         try{var rows=await _apiClient.GetAsync<List<RolePermissionRecord>>(string.Format(AppConfig.Routes.RolePermissions,_selectedRole.RoleId),authorized:true);_rolePermissions.Clear();foreach(var row in rows??[])_rolePermissions.Add(row);RolePermissionStatus.Text=_selectedRole.IsSystemRole?"Built-in role permissions are read-only.":"Select permissions and save.";}
         catch(Exception ex){RolePermissionStatus.Text=ex.Message;}
     }
-    private async void CreateCustomRoleClicked(object sender,EventArgs e)
+    private async void CreateCustomRoleClicked(object? sender,EventArgs e)
     {
-        try{if(string.IsNullOrWhiteSpace(CustomRoleNameEntry.Text)){await DisplayAlert("Roles & Permissions","Enter a role name.","OK");return;}await _apiClient.PostAsync<JsonElement>(AppConfig.Routes.Roles,new {RoleName=CustomRoleNameEntry.Text.Trim(),Description=CustomRoleDescriptionEntry.Text?.Trim()},authorized:true);CustomRoleNameEntry.Text="";CustomRoleDescriptionEntry.Text="";await LoadRolesAsync();await DisplayAlert("Success","Custom role created.","OK");}
-        catch(Exception ex){await DisplayAlert("Roles & Permissions",ex.Message,"OK");}
+        try{if(string.IsNullOrWhiteSpace(CustomRoleNameEntry.Text)){await DisplayAlertAsync("Roles & Permissions","Enter a role name.","OK");return;}await _apiClient.PostAsync<JsonElement>(AppConfig.Routes.Roles,new {RoleName=CustomRoleNameEntry.Text.Trim(),Description=CustomRoleDescriptionEntry.Text?.Trim()},authorized:true);CustomRoleNameEntry.Text="";CustomRoleDescriptionEntry.Text="";await LoadRolesAsync();await DisplayAlertAsync("Success","Custom role created.","OK");}
+        catch(Exception ex){await DisplayAlertAsync("Roles & Permissions",ex.Message,"OK");}
     }
-    private async void SaveRolePermissionsClicked(object sender,EventArgs e)
+    private async void SaveRolePermissionsClicked(object? sender,EventArgs e)
     {
         if(_selectedRole==null||_selectedRole.IsSystemRole)return;
-        try{var ids=_rolePermissions.Where(p=>p.IsGranted).Select(p=>p.PermissionId).ToArray();await _apiClient.PutAsync<JsonElement>(string.Format(AppConfig.Routes.RolePermissions,_selectedRole.RoleId),new {PermissionIds=ids},authorized:true);RolePermissionStatus.Text="Permissions saved.";await DisplayAlert("Success","Role permissions saved.","OK");}
-        catch(Exception ex){await DisplayAlert("Roles & Permissions",ex.Message,"OK");}
+        try{var ids=_rolePermissions.Where(p=>p.IsGranted).Select(p=>p.PermissionId).ToArray();await _apiClient.PutAsync<JsonElement>(string.Format(AppConfig.Routes.RolePermissions,_selectedRole.RoleId),new {PermissionIds=ids},authorized:true);RolePermissionStatus.Text="Permissions saved.";await DisplayAlertAsync("Success","Role permissions saved.","OK");}
+        catch(Exception ex){await DisplayAlertAsync("Roles & Permissions",ex.Message,"OK");}
     }
 
-    private async void ChangePasswordMenuClicked(object sender, EventArgs e)
+    private async void ChangePasswordMenuClicked(object? sender, EventArgs e)
     {
         try
         {
@@ -1219,8 +1219,8 @@ public partial class DashboardPage : ContentPage
             ToastService.Error($"Unable to open change password: {ex.Message}");
         }
     }
-    private void SubscriptionMenuTapped(object sender, TappedEventArgs e) => SubscriptionMenuClicked(sender, EventArgs.Empty);
-    private void LogoutMenuTapped(object sender, TappedEventArgs e) => LogoutMenuClicked(sender, EventArgs.Empty);
+    private void SubscriptionMenuTapped(object? sender, TappedEventArgs e) => SubscriptionMenuClicked(sender, EventArgs.Empty);
+    private void LogoutMenuTapped(object? sender, TappedEventArgs e) => LogoutMenuClicked(sender, EventArgs.Empty);
     private async void SubscriptionPlanClicked(object? sender, EventArgs e)
     {
         if (sender is not Button button || button.CommandParameter is not string planCode)
@@ -1229,7 +1229,7 @@ public partial class DashboardPage : ContentPage
         if (string.Equals(planCode, _currentSubscriptionPlanCode, StringComparison.OrdinalIgnoreCase))
             return;
 
-        var confirmed = await DisplayAlert(
+        var confirmed = await DisplayAlertAsync(
             "Confirm subscription",
             $"Activate {button.Text.Replace("Choose ", string.Empty)} using the {_selectedBillingCycle} billing cycle? No online payment will be collected in this phase.",
             "Confirm", "Cancel");
@@ -1241,17 +1241,17 @@ public partial class DashboardPage : ContentPage
                 AppConfig.Routes.SelectSubscription,
                 new { planCode, billingCycle = _selectedBillingCycle },
                 authorized: true);
-            await DisplayAlert("Subscription updated",
+            await DisplayAlertAsync("Subscription updated",
                 response.Message ?? "Your subscription has been saved successfully.", "OK");
             await LoadSubscriptionDataAsync();
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Subscription not saved", ex.Message, "OK");
+            await DisplayAlertAsync("Subscription not saved", ex.Message, "OK");
         }
     }
 
-    private async void RefreshSubscriptionClicked(object sender, EventArgs e)
+    private async void RefreshSubscriptionClicked(object? sender, EventArgs e)
     {
         if (RefreshSubscriptionButton is null || !RefreshSubscriptionButton.IsEnabled)
             return;
@@ -1269,7 +1269,7 @@ public partial class DashboardPage : ContentPage
         }
     }
 
-    private void BillingCycleChanged(object sender, EventArgs e)
+    private void BillingCycleChanged(object? sender, EventArgs e)
     {
         if (BillingCyclePicker.SelectedItem is string cycle)
         {
@@ -1669,13 +1669,13 @@ public partial class DashboardPage : ContentPage
         public DateTime CreatedDate { get; set; }
     }
 
-    private void HelpMenuClicked(object sender, EventArgs e)
+    private void HelpMenuClicked(object? sender, EventArgs e)
     {
         ((DashboardViewModel)BindingContext).NavigateCommand.Execute("Help Support");
         ((Border)FindByName("UserMenu")).IsVisible = false;
         _ = LoadSupportTicketsAsync();
     }
-    private async void LogoutMenuClicked(object sender, EventArgs e)
+    private async void LogoutMenuClicked(object? sender, EventArgs e)
     {
         try { await new AuthService().SignOutAsync(); }
         catch { RestaurantSession.Clear(); }
@@ -1683,7 +1683,7 @@ public partial class DashboardPage : ContentPage
         ((Border)FindByName("UserMenu")).IsVisible = false;
     }
 
-    private async void RefreshFloorTablesClicked(object sender, EventArgs e)
+    private async void RefreshFloorTablesClicked(object? sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
 
@@ -1699,14 +1699,14 @@ public partial class DashboardPage : ContentPage
         }
     }
 
-    private void AddFloorClicked(object sender, EventArgs e)
+    private void AddFloorClicked(object? sender, EventArgs e)
     {
         _editingFloor = null; _editingTable = null; _editingFloorMode = true;
         ManagementPopupTitle.Text = "Add Floor"; FloorFields.IsVisible = true; TableFields.IsVisible = false;
         FloorNameEntry.Text = ""; ManagementSaveButton.Text = "Add Floor"; ManagementPopup.IsVisible = true;
     }
 
-    private void EditFloorClicked(object sender, EventArgs e)
+    private void EditFloorClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: FloorRecord floor }) return;
         _editingFloor = floor; _editingTable = null; _editingFloorMode = true;
@@ -1714,15 +1714,15 @@ public partial class DashboardPage : ContentPage
         FloorNameEntry.Text = floor.Name; ManagementSaveButton.Text = "Save Changes"; ManagementPopup.IsVisible = true;
     }
 
-    private async void DeleteFloorClicked(object sender, EventArgs e)
+    private async void DeleteFloorClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: FloorRecord floor }) return;
-        if (!await DisplayAlert("Delete floor", $"Delete {floor.Name}?", "Delete", "Cancel")) return;
+        if (!await DisplayAlertAsync("Delete floor", $"Delete {floor.Name}?", "Delete", "Cancel")) return;
 
         var vm = (DashboardViewModel)BindingContext;
         if (vm.Floors.Count <= 1 || vm.Tables.Any(t => t.FloorName == floor.Name))
         {
-            await DisplayAlert("Cannot delete floor", "Keep at least one floor. Move or delete its tables first.", "OK");
+            await DisplayAlertAsync("Cannot delete floor", "Keep at least one floor. Move or delete its tables first.", "OK");
             return;
         }
 
@@ -1732,15 +1732,15 @@ public partial class DashboardPage : ContentPage
             await service.SendMenuRequestAsync<object>(HttpMethod.Delete, $"api/v1/floors/{floor.Id}");
             await LoadTableDashboardDataAsync(vm);
         }
-        catch (Exception ex) { await DisplayAlert("Unable to delete floor", ex.Message, "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Unable to delete floor", ex.Message, "OK"); }
     }
 
-    private void AddTableClicked(object sender, EventArgs e)
+    private void AddTableClicked(object? sender, EventArgs e)
     {
         var vm = (DashboardViewModel)BindingContext;
         if (vm.Floors.Count == 0)
         {
-            _ = DisplayAlert("Add a floor first", "Create a floor before adding a table.", "OK");
+            _ = DisplayAlertAsync("Add a floor first", "Create a floor before adding a table.", "OK");
             return;
         }
 
@@ -1751,7 +1751,7 @@ public partial class DashboardPage : ContentPage
         TableFloorPicker.SelectedIndex = 0; ManagementSaveButton.Text = "Add Table"; ManagementPopup.IsVisible = true;
     }
 
-    private void EditTableClicked(object sender, EventArgs e)
+    private void EditTableClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: TableRecord table }) return;
         var vm = (DashboardViewModel)BindingContext;
@@ -1762,10 +1762,10 @@ public partial class DashboardPage : ContentPage
         TableFloorPicker.SelectedItem = table.FloorName; ManagementSaveButton.Text = "Save Changes"; ManagementPopup.IsVisible = true;
     }
 
-    private async void DeleteTableClicked(object sender, EventArgs e)
+    private async void DeleteTableClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: TableRecord table }) return;
-        if (!await DisplayAlert("Delete table", $"Delete {table.Name}?", "Delete", "Cancel")) return;
+        if (!await DisplayAlertAsync("Delete table", $"Delete {table.Name}?", "Delete", "Cancel")) return;
 
         try
         {
@@ -1773,12 +1773,12 @@ public partial class DashboardPage : ContentPage
             await service.SendMenuRequestAsync<object>(HttpMethod.Delete, $"api/v1/tables/{table.Id}");
             if (BindingContext is DashboardViewModel vm) await LoadTableDashboardDataAsync(vm);
         }
-        catch (Exception ex) { await DisplayAlert("Unable to delete table", ex.Message, "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Unable to delete table", ex.Message, "OK"); }
     }
 
-    private void CancelManagementPopup(object sender, EventArgs e) => ManagementPopup.IsVisible = false;
+    private void CancelManagementPopup(object? sender, EventArgs e) => ManagementPopup.IsVisible = false;
 
-    private async void SaveManagementPopup(object sender, EventArgs e)
+    private async void SaveManagementPopup(object? sender, EventArgs e)
     {
         var vm = (DashboardViewModel)BindingContext;
 
@@ -1787,14 +1787,14 @@ public partial class DashboardPage : ContentPage
             var name = FloorNameEntry.Text?.Trim();
             if (string.IsNullOrWhiteSpace(name))
             {
-                await DisplayAlert("Required", "Enter a floor name.", "OK");
+                await DisplayAlertAsync("Required", "Enter a floor name.", "OK");
                 return;
             }
 
             if (vm.Floors.Any(f => !ReferenceEquals(f, _editingFloor) &&
                 f.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
             {
-                await DisplayAlert("Floor not saved", "A floor with this name already exists.", "OK");
+                await DisplayAlertAsync("Floor not saved", "A floor with this name already exists.", "OK");
                 return;
             }
 
@@ -1807,7 +1807,7 @@ public partial class DashboardPage : ContentPage
                     await service.SendMenuRequestAsync<object>(HttpMethod.Put, $"api/v1/floors/{_editingFloor.Id}", new { Name = name });
                 await LoadTableDashboardDataAsync(vm);
             }
-            catch (Exception ex) { await DisplayAlert("Floor not saved", ex.Message, "OK"); return; }
+            catch (Exception ex) { await DisplayAlertAsync("Floor not saved", ex.Message, "OK"); return; }
         }
         else
         {
@@ -1815,21 +1815,21 @@ public partial class DashboardPage : ContentPage
             if (string.IsNullOrWhiteSpace(name) || !int.TryParse(TableSeatsEntry.Text, out var seats) ||
                 seats < 1 || seats > 100 || TableFloorPicker.SelectedItem is not string floorName)
             {
-                await DisplayAlert("Check details", "Enter a table name, seats between 1 and 100, and select a floor.", "OK");
+                await DisplayAlertAsync("Check details", "Enter a table name, seats between 1 and 100, and select a floor.", "OK");
                 return;
             }
 
             var floor = vm.Floors.FirstOrDefault(f => f.Name.Equals(floorName, StringComparison.OrdinalIgnoreCase));
             if (floor is null)
             {
-                await DisplayAlert("Floor required", "Select an active floor from the list.", "OK");
+                await DisplayAlertAsync("Floor required", "Select an active floor from the list.", "OK");
                 return;
             }
 
             if (vm.Tables.Any(t => !ReferenceEquals(t, _editingTable) &&
                 t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
             {
-                await DisplayAlert("Table not saved", "A table with this name already exists.", "OK");
+                await DisplayAlertAsync("Table not saved", "A table with this name already exists.", "OK");
                 return;
             }
 
@@ -1843,7 +1843,7 @@ public partial class DashboardPage : ContentPage
                     await service.SendMenuRequestAsync<object>(HttpMethod.Put, $"api/v1/tables/{_editingTable.Id}", payload);
                 await LoadTableDashboardDataAsync(vm);
             }
-            catch (Exception ex) { await DisplayAlert("Table not saved", ex.Message, "OK"); return; }
+            catch (Exception ex) { await DisplayAlertAsync("Table not saved", ex.Message, "OK"); return; }
         }
 
         ManagementPopup.IsVisible = false;
@@ -1876,17 +1876,17 @@ public partial class DashboardPage : ContentPage
         }
         catch (Exception ex)
         {
-            if (showErrors) await DisplayAlert("Unable to load reservations", ex.Message, "OK");
+            if (showErrors) await DisplayAlertAsync("Unable to load reservations", ex.Message, "OK");
         }
     }
 
-    private async void RefreshReservationsClicked(object sender, EventArgs e)
+    private async void RefreshReservationsClicked(object? sender, EventArgs e)
     {
         if (BindingContext is DashboardViewModel vm)
             await LoadReservationsAsync(vm);
     }
 
-    private async void ReservationFilterChanged(object sender, EventArgs e)
+    private async void ReservationFilterChanged(object? sender, EventArgs e)
     {
         if (BindingContext is DashboardViewModel vm)
             await LoadReservationsAsync(vm, showErrors: false);
@@ -1901,7 +1901,7 @@ public partial class DashboardPage : ContentPage
         if (tables is not null) _tables.AddRange(tables);
     }
 
-    private async void OpenReservationPopup(object sender, EventArgs e)
+    private async void OpenReservationPopup(object? sender, EventArgs e)
     {
         try
         {
@@ -1910,7 +1910,7 @@ public partial class DashboardPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Unable to load tables", ex.Message, "OK");
+            await DisplayAlertAsync("Unable to load tables", ex.Message, "OK");
             return;
         }
 
@@ -1927,7 +1927,7 @@ public partial class DashboardPage : ContentPage
         ReservationPopup.IsVisible = true;
     }
 
-    private async void EditReservationClicked(object sender, EventArgs e)
+    private async void EditReservationClicked(object? sender, EventArgs e)
     {
         if (sender is not Button button || button.BindingContext is not ReservationRecord reservation) return;
         try
@@ -1937,7 +1937,7 @@ public partial class DashboardPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Unable to load tables", ex.Message, "OK");
+            await DisplayAlertAsync("Unable to load tables", ex.Message, "OK");
             return;
         }
 
@@ -1954,7 +1954,7 @@ public partial class DashboardPage : ContentPage
         ReservationPopup.IsVisible = true;
     }
 
-    private async void SaveReservationPopup(object sender, EventArgs e)
+    private async void SaveReservationPopup(object? sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
         var guest = ReservationGuestEntry.Text?.Trim() ?? "";
@@ -1968,7 +1968,7 @@ public partial class DashboardPage : ContentPage
             reservationDate < DateTime.Today ||
             reservationDate > DateTime.Today.AddYears(1))
         {
-            await DisplayAlert("Check booking details",
+            await DisplayAlertAsync("Check booking details",
                 "Enter a guest name, valid mobile number, guest count and a booking date from today up to one year ahead.",
                 "OK");
             return;
@@ -2001,11 +2001,11 @@ public partial class DashboardPage : ContentPage
             ReservationPopup.IsVisible = false;
             _editingReservation = null;
             await LoadReservationsAsync(vm);
-            await DisplayAlert("Reservation saved", "Booking details have been saved to the restaurant database.", "OK");
+            await DisplayAlertAsync("Reservation saved", "Booking details have been saved to the restaurant database.", "OK");
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Reservation not saved", ex.Message, "OK");
+            await DisplayAlertAsync("Reservation not saved", ex.Message, "OK");
         }
         finally
         {
@@ -2032,44 +2032,44 @@ public partial class DashboardPage : ContentPage
                 await LoadReservationsAsync(vm, showErrors: false);
             }
         }
-        catch (Exception ex) { await DisplayAlert("Unable to update reservation", ex.Message, "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Unable to update reservation", ex.Message, "OK"); }
     }
 
-    private async void ConfirmReservationClicked(object sender, EventArgs e)
+    private async void ConfirmReservationClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: ReservationRecord reservation })
             await ChangeReservationStatusAsync(reservation, "Confirmed");
     }
 
-    private async void SeatReservationClicked(object sender, EventArgs e)
+    private async void SeatReservationClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: ReservationRecord reservation })
             await ChangeReservationStatusAsync(reservation, "Seated");
     }
 
-    private async void CompleteReservationClicked(object sender, EventArgs e)
+    private async void CompleteReservationClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: ReservationRecord reservation })
             await ChangeReservationStatusAsync(reservation, "Completed");
     }
 
-    private async void CancelReservationClicked(object sender, EventArgs e)
+    private async void CancelReservationClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: ReservationRecord reservation })
             await ChangeReservationStatusAsync(reservation, "Cancelled");
     }
 
-    private async void NoShowReservationClicked(object sender, EventArgs e)
+    private async void NoShowReservationClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: ReservationRecord reservation })
             await ChangeReservationStatusAsync(reservation, "NoShow");
     }
 
-    private async void DeleteReservationClicked(object sender, EventArgs e)
+    private async void DeleteReservationClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: ReservationRecord reservation } ||
             reservation.ApiId <= 0) return;
-        var confirm = await DisplayAlert("Delete reservation",
+        var confirm = await DisplayAlertAsync("Delete reservation",
             $"Delete the reservation for {reservation.GuestName}?", "Delete", "Keep");
         if (!confirm) return;
         try
@@ -2079,10 +2079,10 @@ public partial class DashboardPage : ContentPage
             if (BindingContext is DashboardViewModel vm)
                 await LoadReservationsAsync(vm, showErrors: false);
         }
-        catch (Exception ex) { await DisplayAlert("Unable to delete reservation", ex.Message, "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Unable to delete reservation", ex.Message, "OK"); }
     }
 
-    private void CancelReservationPopup(object sender, EventArgs e)
+    private void CancelReservationPopup(object? sender, EventArgs e)
     {
         ReservationPopup.IsVisible = false;
         _editingReservation = null;
@@ -2137,7 +2137,7 @@ public partial class DashboardPage : ContentPage
         catch (Exception ex) { vm.SetMenuLoadStatus($"Unable to load menu data: {ex.Message}"); }
     }
 
-    private async void AddMenuCategoryClicked(object sender, EventArgs e)
+    private async void AddMenuCategoryClicked(object? sender, EventArgs e)
     {
         var name = await DisplayPromptAsync("Add New Category", "Enter category name", "Submit", "Cancel", "e.g. Desserts", 120);
         if (string.IsNullOrWhiteSpace(name)) return;
@@ -2147,10 +2147,10 @@ public partial class DashboardPage : ContentPage
             await service.SendMenuRequestAsync<object>(HttpMethod.Post, "api/v1/categories", new { Name = name.Trim(), SortOrder = 0, IsActive = true });
             if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
         }
-        catch (Exception ex) { await DisplayAlert("Unable to add category", ex.Message, "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Unable to add category", ex.Message, "OK"); }
     }
 
-    private async void EditMenuCategoryClicked(object sender, EventArgs e)
+    private async void EditMenuCategoryClicked(object? sender, EventArgs e)
     {
         var name = (sender as Button)?.CommandParameter?.ToString();
         if (string.IsNullOrWhiteSpace(name) || !_menuCategoryIds.TryGetValue(name, out var id)) return;
@@ -2162,14 +2162,14 @@ public partial class DashboardPage : ContentPage
             await service.SendMenuRequestAsync<object>(HttpMethod.Put, $"api/v1/categories/{id}", new { Name = updated.Trim(), SortOrder = 0, IsActive = true });
             if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
         }
-        catch (Exception ex) { await DisplayAlert("Unable to update category", ex.Message, "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Unable to update category", ex.Message, "OK"); }
     }
 
-    private async void DeleteMenuCategoryClicked(object sender, EventArgs e)
+    private async void DeleteMenuCategoryClicked(object? sender, EventArgs e)
     {
         var name = (sender as Button)?.CommandParameter?.ToString();
         if (string.IsNullOrWhiteSpace(name) || !_menuCategoryIds.TryGetValue(name, out var id)) return;
-        var submit = await DisplayAlert("Confirm Delete", $"Are you sure you want to delete the category '{name}'?", "Submit", "Cancel");
+        var submit = await DisplayAlertAsync("Confirm Delete", $"Are you sure you want to delete the category '{name}'?", "Submit", "Cancel");
         if (!submit) return;
         try
         {
@@ -2177,10 +2177,10 @@ public partial class DashboardPage : ContentPage
             await service.SendMenuRequestAsync<object>(HttpMethod.Delete, $"api/v1/categories/{id}");
             if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
         }
-        catch (Exception ex) { await DisplayAlert("Unable to delete category", ex.Message, "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Unable to delete category", ex.Message, "OK"); }
     }
 
-    private void MenuCategorySelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void MenuCategorySelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
         var selected = e.CurrentSelection.FirstOrDefault()?.ToString() ?? "All categories";
@@ -2189,13 +2189,13 @@ public partial class DashboardPage : ContentPage
             title.Text = selected == "All categories" ? "All Dishes" : selected;
     }
 
-    private void MenuAvailabilityFilterChanged(object sender, EventArgs e)
+    private void MenuAvailabilityFilterChanged(object? sender, EventArgs e)
     {
         if (sender is Picker picker && BindingContext is DashboardViewModel vm && picker.SelectedItem is string filter)
             vm.MenuAvailabilityFilter = filter;
     }
 
-    private void AddMenuItemClicked(object sender, EventArgs e)
+    private void AddMenuItemClicked(object? sender, EventArgs e)
     {
         _editingMenuProductId = null;
         MenuItemPopupTitle.Text = "Add New Dish";
@@ -2210,7 +2210,7 @@ public partial class DashboardPage : ContentPage
         MenuItemPopup.IsVisible = true;
     }
 
-    private void EditMenuItemClicked(object sender, EventArgs e)
+    private void EditMenuItemClicked(object? sender, EventArgs e)
     {
         if ((sender as Button)?.CommandParameter is not MenuProduct product) return;
         _editingMenuProductId = product.ProductId;
@@ -2232,20 +2232,20 @@ public partial class DashboardPage : ContentPage
         if (FindByName("MenuItemImageCountLabel") is Label countLabel) countLabel.Text = "No images selected";
     }
 
-    private void ClearMenuItemImagesClicked(object sender, EventArgs e) => ClearMenuItemImages();
+    private void ClearMenuItemImagesClicked(object? sender, EventArgs e) => ClearMenuItemImages();
 
-    private async void ChooseMenuItemImagesClicked(object sender, EventArgs e)
+    private async void ChooseMenuItemImagesClicked(object? sender, EventArgs e)
     {
-        await DisplayAlert("Image upload", "Use the Dish image URL field for now. File upload storage is not available in the existing API.", "OK");
+        await DisplayAlertAsync("Image upload", "Use the Dish image URL field for now. File upload storage is not available in the existing API.", "OK");
     }
 
-    private void CancelMenuItemPopup(object sender, EventArgs e)
+    private void CancelMenuItemPopup(object? sender, EventArgs e)
     {
         MenuItemPopup.IsVisible = false;
         ClearMenuItemImages();
     }
 
-    private async void SaveMenuItemPopup(object sender, EventArgs e)
+    private async void SaveMenuItemPopup(object? sender, EventArgs e)
     {
         var name = MenuItemNameEntry.Text?.Trim();
         var category = MenuItemCategoryEntry.Text?.Trim();
@@ -2254,12 +2254,12 @@ public partial class DashboardPage : ContentPage
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(category) ||
             !decimal.TryParse(MenuItemPriceEntry.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var price) || price <= 0)
         {
-            await DisplayAlert("Required fields", "Enter a dish name, category and a valid price greater than zero.", "OK");
+            await DisplayAlertAsync("Required fields", "Enter a dish name, category and a valid price greater than zero.", "OK");
             return;
         }
         if (!_menuCategoryIds.ContainsKey(category))
         {
-            await DisplayAlert("Select category", "Please enter an existing category name or create the category first.", "OK");
+            await DisplayAlertAsync("Select category", "Please enter an existing category name or create the category first.", "OK");
             return;
         }
         var available = MenuItemAvailabilityPicker.SelectedIndex != 1;
@@ -2287,13 +2287,13 @@ public partial class DashboardPage : ContentPage
             ClearMenuItemImages();
             if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
         }
-        catch (Exception ex) { await DisplayAlert("Unable to save dish", ex.Message, "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Unable to save dish", ex.Message, "OK"); }
     }
 
-    private async void DeleteMenuItemClicked(object sender, EventArgs e)
+    private async void DeleteMenuItemClicked(object? sender, EventArgs e)
     {
         if ((sender as Button)?.CommandParameter is not MenuProduct product || product.ProductId == 0) return;
-        var submit = await DisplayAlert("Confirm Delete", $"Are you sure you want to delete '{product.Name}'?", "Submit", "Cancel");
+        var submit = await DisplayAlertAsync("Confirm Delete", $"Are you sure you want to delete '{product.Name}'?", "Submit", "Cancel");
         if (!submit) return;
         try
         {
@@ -2301,20 +2301,20 @@ public partial class DashboardPage : ContentPage
             await service.SendMenuRequestAsync<object>(HttpMethod.Delete, $"api/v1/products/{product.ProductId}");
             if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
         }
-        catch (Exception ex) { await DisplayAlert("Unable to delete dish", ex.Message, "OK"); }
+        catch (Exception ex) { await DisplayAlertAsync("Unable to delete dish", ex.Message, "OK"); }
     }
 
-    private async void RefreshMenuClicked(object sender, EventArgs e)
+    private async void RefreshMenuClicked(object? sender, EventArgs e)
     {
         if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
     }
 
-    private void MenuSearchTextChanged(object sender, TextChangedEventArgs e)
+    private void MenuSearchTextChanged(object? sender, TextChangedEventArgs e)
     {
         if (BindingContext is DashboardViewModel vm) vm.MenuSearchText = e.NewTextValue ?? "";
     }
 
-    private void MenuCategoryChanged(object sender, EventArgs e)
+    private void MenuCategoryChanged(object? sender, EventArgs e)
     {
         if (sender is Picker picker && BindingContext is DashboardViewModel vm && picker.SelectedItem is string category)
             vm.SelectedMenuCategory = category;
@@ -2357,21 +2357,21 @@ public partial class DashboardPage : ContentPage
             vm.Floors.Clear();
             vm.Tables.Clear();
             if (showErrors)
-                await DisplayAlert("Table dashboard unavailable", ex.Message, "OK");
+                await DisplayAlertAsync("Table dashboard unavailable", ex.Message, "OK");
         }
     }
 
-    private async void RefreshBillsClicked(object sender, EventArgs e)
+    private async void RefreshBillsClicked(object? sender, EventArgs e)
     {
         if (BindingContext is DashboardViewModel vm) await LoadBillsAsync(vm);
     }
 
-    private async void MarkBillPaidClicked(object sender, EventArgs e)
+    private async void MarkBillPaidClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: BillRecord bill } || BindingContext is not DashboardViewModel vm)
             return;
         if (!bill.CanMarkPaid || bill.ApiId <= 0) return;
-        if (!await DisplayAlert("Confirm payment", $"Record payment as Cash and mark invoice {bill.InvoiceNumber} as Paid?", "Confirm", "Cancel"))
+        if (!await DisplayAlertAsync("Confirm payment", $"Record payment as Cash and mark invoice {bill.InvoiceNumber} as Paid?", "Confirm", "Cancel"))
             return;
 
         try
@@ -2380,11 +2380,11 @@ public partial class DashboardPage : ContentPage
             await LoadBillsAsync(vm);
             await LoadOrdersAsync(vm);
             await LoadTableDashboardDataAsync(vm, showErrors: false);
-            await DisplayAlert("Payment status updated", $"{bill.InvoiceNumber} is now marked Paid in the restaurant database.", "OK");
+            await DisplayAlertAsync("Payment status updated", $"{bill.InvoiceNumber} is now marked Paid in the restaurant database.", "OK");
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Unable to update bill", ex.Message, "OK");
+            await DisplayAlertAsync("Unable to update bill", ex.Message, "OK");
         }
     }
 
@@ -2417,7 +2417,7 @@ public partial class DashboardPage : ContentPage
         catch (Exception ex)
         {
             vm.Bills.Clear();
-            await DisplayAlert("Bills API unavailable", ex.Message, "OK");
+            await DisplayAlertAsync("Bills API unavailable", ex.Message, "OK");
         }
     }
 
@@ -2445,13 +2445,13 @@ public partial class DashboardPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("Orders API unavailable", ex.Message, "OK");
+            await DisplayAlertAsync("Orders API unavailable", ex.Message, "OK");
         }
     }
 
-    private void PosTotalsChanged(object sender, TextChangedEventArgs e) => UpdatePosTotals();
+    private void PosTotalsChanged(object? sender, TextChangedEventArgs e) => UpdatePosTotals();
 
-    private void PosPaymentMethodChanged(object sender, EventArgs e)
+    private void PosPaymentMethodChanged(object? sender, EventArgs e)
     {
         if (FindByName("PosCashReceivedEntry") is Entry)
             UpdatePosTotals();
@@ -2487,13 +2487,13 @@ public partial class DashboardPage : ContentPage
             ? $"Change: ₹{change:N2}"
             : balance > 0 ? $"Balance due: ₹{balance:N2}" : "No balance due";
     }
-    private async void RefreshPosMenuClicked(object sender, EventArgs e)
+    private async void RefreshPosMenuClicked(object? sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
         await LoadProductsAsync(vm);
     }
 
-    private async void PosCheckoutClicked(object sender, EventArgs e)
+    private async void PosCheckoutClicked(object? sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
         decimal.TryParse(((Entry)FindByName("PosCashReceivedEntry")).Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var tendered);
@@ -2501,14 +2501,14 @@ public partial class DashboardPage : ContentPage
         var method = selectedMethod.Equals("Other", StringComparison.OrdinalIgnoreCase) ? "Online" : selectedMethod;
         if (vm.PosCart.Count == 0)
         {
-            await DisplayAlert("Cannot checkout", "Add at least one product to the bill.", "OK");
+            await DisplayAlertAsync("Cannot checkout", "Add at least one product to the bill.", "OK");
             return;
         }
         var customer = ((Entry)FindByName("PosCustomerEntry")).Text?.Trim() ?? "";
         var orderTarget = ((Entry)FindByName("PosTableEntry")).Text?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(customer) || string.IsNullOrWhiteSpace(orderTarget))
         {
-            await DisplayAlert("Missing details", "Enter customer name and table / order type.", "OK");
+            await DisplayAlertAsync("Missing details", "Enter customer name and table / order type.", "OK");
             return;
         }
 
@@ -2527,7 +2527,7 @@ public partial class DashboardPage : ContentPage
             orderTarget.Equals("Takeaway", StringComparison.OrdinalIgnoreCase) || orderTarget.Equals("Take Away", StringComparison.OrdinalIgnoreCase) ? "Takeaway" : null;
         if (orderType is null)
         {
-            await DisplayAlert("Invalid table / order type", "Select an existing table name, Takeaway or Delivery.", "OK");
+            await DisplayAlertAsync("Invalid table / order type", "Select an existing table name, Takeaway or Delivery.", "OK");
             return;
         }
 
@@ -2535,7 +2535,7 @@ public partial class DashboardPage : ContentPage
             .Select(line => new PosCheckoutItem(line.ProductId, line.Quantity, null)).ToList();
         if (items.Count == 0 || items.Count != vm.PosCart.Count)
         {
-            await DisplayAlert("Menu item unavailable", "One or more cart items are no longer available. Refresh the menu and try again.", "OK");
+            await DisplayAlertAsync("Menu item unavailable", "One or more cart items are no longer available. Refresh the menu and try again.", "OK");
             return;
         }
 
@@ -2551,7 +2551,7 @@ public partial class DashboardPage : ContentPage
             {
                 if (tendered <= 0)
                 {
-                    await DisplayAlert("Cash required", "Enter the cash received. A smaller amount will be recorded as a partial payment.", "OK");
+                    await DisplayAlertAsync("Cash required", "Enter the cash received. A smaller amount will be recorded as a partial payment.", "OK");
                     return;
                 }
                 amountPaid = Math.Min(payable, tendered);
@@ -2564,7 +2564,7 @@ public partial class DashboardPage : ContentPage
         }
 
         if (amountPaid > 0 &&
-            !await DisplayAlert("Payment confirmation",
+            !await DisplayAlertAsync("Payment confirmation",
                 $"Record ₹{amountPaid:N2} by {method}?\nInvoice total: ₹{payable:N2}\nBalance: ₹{Math.Max(0m, payable - amountPaid):N2}\nNo external payment gateway will be charged.",
                 "Continue", "Cancel"))
             return;
@@ -2594,21 +2594,21 @@ public partial class DashboardPage : ContentPage
             await LoadOrdersAsync(vm);
             await LoadBillsAsync(vm);
             await LoadTableDashboardDataAsync(vm, showErrors: false);
-            await DisplayAlert("POS checkout saved",
+            await DisplayAlertAsync("POS checkout saved",
                 $"Order: {result.OrderNumber}\nKOT: {result.TicketId}\nInvoice: {result.InvoiceNumber}\nTotal: ₹{result.Total:N2}\nPaid: ₹{result.AmountPaid:N2}\nBalance: ₹{balanceDue:N2}\nChange: ₹{change:N2}\nStatus: {result.PaymentStatus}",
                 "OK");
         }
         catch (Exception ex)
         {
-            await DisplayAlert("POS checkout failed", ex.Message, "OK");
+            await DisplayAlertAsync("POS checkout failed", ex.Message, "OK");
         }
     }
 
-    private async void ViewInvoiceClicked(object sender, EventArgs e)
+    private async void ViewInvoiceClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: BillRecord bill }) return;
         var details = $"Invoice: {bill.InvoiceNumber}\nCustomer: {bill.Customer}\nTable / Type: {bill.Table}\nItems: {bill.Items}\nSubtotal: ₹{bill.Subtotal:N2}\nDiscount: ₹{bill.Discount:N2}\nTax: ₹{bill.Tax:N2}\nTotal: {bill.AmountText}\nPayment: {bill.PaymentMethod}\nPaid: ₹{bill.CashReceived:N2}\nChange: ₹{bill.Change:N2}\nStatus: {bill.Status}\nCreated: {bill.CreatedText}";
-        var action = await DisplayActionSheet(bill.InvoiceNumber, "Close", null, "Share / download invoice", "View details");
+        var action = await DisplayActionSheetAsync(bill.InvoiceNumber, "Close", null, "Share / download invoice", "View details");
         if (action == "Share / download invoice")
         {
             var path = Path.Combine(FileSystem.CacheDirectory, $"{bill.InvoiceNumber}.txt");
@@ -2620,7 +2620,7 @@ public partial class DashboardPage : ContentPage
             });
         }
         else if (action == "View details")
-            await DisplayAlert(bill.InvoiceNumber, details, "Close");
+            await DisplayAlertAsync(bill.InvoiceNumber, details, "Close");
     }
 
     private void UpdateNavigationSelection(string selected)
