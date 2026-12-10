@@ -54,13 +54,9 @@ jobs:
             sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -Q "SELECT 1" >/dev/null 2>&1 && break
             sleep 5
           done
-          # CI uses a disposable SQL Server container, so the current INT schema can be created from scratch here.
-          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/FreshSetup/02_Fresh_Database_Tables.txt
-          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/FreshSetup/03_Fresh_Database_Procedures.txt
-          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/Scripts/05_KOT_Dynamic_Integration.sql
-          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/Scripts/02_Subscription_Activation.sql
-          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/Scripts/04_Auth_Unique_Email_Mobile_Indexes.sql
-          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/Scripts/05_RestaurantName_Unique_Index.sql
+          # CI uses a disposable SQL Server container. Exercise the exact consolidated,
+          # non-destructive installer that is intended for the existing swapDigitDb.
+          sqlcmd -S localhost,1433 -U sa -P "$SA_PASSWORD" -C -b -i RestaurantManagement.API/Database/Scripts/00_Complete_INT_Database_Alignment.sql
 
       - name: Run API and test register, login, restaurant creation, selection and dashboard
         shell: bash
