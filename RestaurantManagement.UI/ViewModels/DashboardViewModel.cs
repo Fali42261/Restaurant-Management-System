@@ -104,6 +104,7 @@ public sealed class DashboardViewModel : BaseViewModel
         AdvanceKotCommand = new Command<KotTicket>(async ticket => await AdvanceKotAsync(ticket));
         CancelKotCommand = new Command<KotTicket>(async ticket => await CancelKotAsync(ticket));
         RefreshKitchenCommand = new Command(async () => await RefreshKitchenAsync());
+        LoadMoreKitchenTicketsCommand = new Command(async () => await LoadMoreKitchenTicketsAsync());
         NotifyOrderCounts();
         _ = LoadDashboardSummaryAsync();
         _ = LoadDashboardAnalyticsAsync();
@@ -142,6 +143,8 @@ public sealed class DashboardViewModel : BaseViewModel
     public string RevenueAxis50 { get => _revenueAxis50; private set => SetProperty(ref _revenueAxis50, value); }
     public string RevenueAxis25 { get => _revenueAxis25; private set => SetProperty(ref _revenueAxis25, value); }
     private string _kitchenDataStatus = "Kitchen tickets will load from the restaurant API.";
+    private int _kotPageNumber = 1;
+    private bool _hasMoreKitchenTickets;
     public string KitchenDataStatus { get => _kitchenDataStatus; private set => SetProperty(ref _kitchenDataStatus, value); }
 
     private async Task LoadDashboardAnalyticsAsync()
@@ -272,14 +275,59 @@ public sealed class DashboardViewModel : BaseViewModel
         }
     }
 
-    public async Task RefreshKitchenAsync()
+    public async Task RefreshKitchenAsync(bool preserveLoadedPages = false)
     {
+        var pagesToReload = preserveLoadedPages ? Math.Max(1, _kotPageNumber) : 1;
+        if (!preserveLoadedPages) _kotPageNumber = 1;
         KitchenTickets.Clear();
+        HasMoreKitchenTickets = false;
         NotifyKitchenCounts();
         try
         {
-            var result = await new OrdersPosApiService().GetKitchenTicketsAsync();
+            var service = new OrdersPosApiService();
+            for (var pageNumber = 1; pageNumber <= pagesToReload; pageNumber++)
+            {
+                var result = await service.GetKitchenTicketsAsync(pageNumber, 100);
+                foreach (var row in result?.Items ?? [])
+                {
+                    var orderType = string.IsNullOrWhiteSpace(row.OrderType) ? "Order" : row.OrderType;
+                    if (!string.IsNullOrWhiteSpace(row.Location) &&
+                        !row.Location.Equals(orderType, StringComparison.OrdinalIgnoreCase))
+                        orderType = $"{orderType} • {row.Location}";
 
+                    var ticketNumber = !string.IsNullOrWhiteSpace(row.TicketNumber)
+                        ? row.TicketNumber
+                        : $"KOT-{row.TicketId.ToString("0000")}";
+
+                    KitchenTickets.Add(new KotTicket(
+                        row.TicketId, ticketNumber, orderType, row.Items, row.Status, row.CreatedAt));
+                }
+
+                _kotPageNumber = pageNumber;
+                HasMoreKitchenTickets = result?.HasMore == true;
+                if (!HasMoreKitchenTickets) break;
+            }
+
+            foreach (var ticket in KitchenTickets)
+                ticket.RefreshAge();
+
+            KitchenDataStatus = $"Live kitchen board • {KitchenTickets.Count} ticket(s) synced from the database.";
+            NotifyKitchenCounts();
+        }
+        catch (Exception ex)
+        {
+            KitchenDataStatus = "Kitchen ticket refresh failed. " + ex.Message;
+            NotifyKitchenCounts();
+        }
+    }
+
+    private async Task LoadMoreKitchenTicketsAsync()
+    {
+        if (!HasMoreKitchenTickets) return;
+        var nextPage = _kotPageNumber + 1;
+        try
+        {
+            var result = await new OrdersPosApiService().GetKitchenTicketsAsync(nextPage, 100);
             foreach (var row in result?.Items ?? [])
             {
                 var orderType = string.IsNullOrWhiteSpace(row.OrderType) ? "Order" : row.OrderType;
@@ -295,17 +343,16 @@ public sealed class DashboardViewModel : BaseViewModel
                     row.TicketId, ticketNumber, orderType, row.Items, row.Status, row.CreatedAt));
             }
 
+            _kotPageNumber = nextPage;
+            HasMoreKitchenTickets = result?.HasMore == true;
             foreach (var ticket in KitchenTickets)
                 ticket.RefreshAge();
-
-            KitchenDataStatus = $"Live kitchen board • {KitchenTickets.Count} ticket(s) synced from the database.";
+            KitchenDataStatus = $"Live kitchen board • {KitchenTickets.Count} ticket(s) loaded.";
             NotifyKitchenCounts();
         }
         catch (Exception ex)
         {
-            KitchenTickets.Clear();
-            NotifyKitchenCounts();
-            KitchenDataStatus = "No kitchen ticket data available. " + ex.Message;
+            KitchenDataStatus = "Unable to load more kitchen tickets. " + ex.Message;
         }
     }
 
@@ -562,6 +609,7 @@ public sealed class DashboardViewModel : BaseViewModel
     public ICommand AdvanceKotCommand { get; }
     public ICommand CancelKotCommand { get; }
     public ICommand RefreshKitchenCommand { get; }
+    public ICommand LoadMoreKitchenTicketsCommand { get; }
     public ICommand ViewBillCommand { get; }
     public ObservableCollection<ReservationRecord> Reservations { get; }
     public ObservableCollection<BillRecord> Bills { get; }
@@ -801,6 +849,11 @@ public sealed class DashboardViewModel : BaseViewModel
     public int PreparingKotCount => KitchenTickets.Count(x => x.Status == "Preparing");
     public int ReadyKotCount => KitchenTickets.Count(x => x.Status == "Ready");
     public int ServedKotCount => KitchenTickets.Count(x => x.Status == "Served");
+    public bool HasMoreKitchenTickets
+    {
+        get => _hasMoreKitchenTickets;
+        private set => SetProperty(ref _hasMoreKitchenTickets, value);
+    }
 
 
     private void AddPosToCart(MenuProduct? product)
