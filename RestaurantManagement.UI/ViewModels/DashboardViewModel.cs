@@ -1120,7 +1120,7 @@ public sealed class KotTicket : BaseViewModel
     public string Items { get; }
     public DateTime CreatedAt => _createdAt;
     public string AgeText => string.Format("{0} min ago", Math.Max(0, (int)(DateTime.Now - _createdAt).TotalMinutes));
-    public string Status { get => _status; private set { if (SetProperty(ref _status, value)) { OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StatusColor)); OnPropertyChanged(nameof(CanAdvance)); } } }
+    public string Status { get => _status; private set { if (SetProperty(ref _status, value)) { OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StatusColor)); OnPropertyChanged(nameof(CanAdvance)); OnPropertyChanged(nameof(CanCancel)); } } }
     public string ActionText => Status switch { "New" => "Start Preparing", "Preparing" => "Mark Ready", "Ready" => "Mark Served", "Served" => "Served", "Cancelled" => "Cancelled", _ => "Completed" };
     public bool CanAdvance => Status is "New" or "Preparing" or "Ready";
     public bool CanCancel => Status is "New" or "Preparing" or "Ready";
