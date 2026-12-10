@@ -17,7 +17,7 @@ public static class ToastService
     {
         MainThread.BeginInvokeOnMainThread(async () =>
         {
-            var page = Shell.Current?.CurrentPage ?? Application.Current?.MainPage;
+            var page = Shell.Current?.CurrentPage ?? Application.Current?.Windows.FirstOrDefault()?.Page;
             if (page is null) return;
 
             Grid host;
