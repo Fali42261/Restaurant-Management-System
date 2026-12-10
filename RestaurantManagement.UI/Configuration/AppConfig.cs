@@ -75,6 +75,13 @@ public static class AppConfig
         public const string StaffCreate = "api/v1/users/staff";
         public const string StaffUpdate = "api/v1/users/{0}";
         public const string StaffDelete = "api/v1/users/{0}";
+        public const string AccountSettings = "api/v1/settings/account";
+        public const string AccountRestaurant = "api/v1/settings/account/restaurant";
+        public const string AccountPreferences = "api/v1/settings/account/preferences";
+        public const string SupportTickets = "api/v1/support/tickets";
+        public const string SupportTicketStatus = "api/v1/support/tickets/{0}/status";
+        public const string Roles = "api/v1/roles";
+        public const string RolePermissions = "api/v1/roles/{0}/permissions";
         public const string SubscriptionPlans = "api/v1/settings/subscriptions/plans";
         public const string CurrentSubscription = "api/v1/settings/subscriptions/current";
         public const string SubscriptionHistory = "api/v1/settings/subscriptions/history";
