@@ -31,6 +31,7 @@ public partial class DashboardPage : ContentPage
     private readonly Dictionary<string, int> _orderIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<TableDto> _tables = [];
     private readonly IDispatcherTimer _tableTimer;
+    private readonly IDispatcherTimer _kotTimer;
     private ReservationRecord? _editingReservation;
 
     public DashboardPage()
@@ -39,6 +40,14 @@ public partial class DashboardPage : ContentPage
         var vm = new DashboardViewModel();
         BindingContext = vm;
         AttachViewModel(vm);
+        _kotTimer = Dispatcher.CreateTimer();
+        _kotTimer.Interval = TimeSpan.FromSeconds(15);
+        _kotTimer.Tick += async (_, _) =>
+        {
+            if (BindingContext is DashboardViewModel current &&
+                current.SelectedSection.Equals("KOT", StringComparison.OrdinalIgnoreCase))
+                await current.RefreshKitchenAsync();
+        };
         StaffList.ItemsSource = _staffMembers;
         var isOwner = string.Equals(RestaurantSession.User?.Role, "Owner", StringComparison.OrdinalIgnoreCase);
         SettingsRolesTabButton.IsVisible = isOwner;
@@ -68,6 +77,8 @@ public partial class DashboardPage : ContentPage
             // Subscription endpoints are intentionally called only when the user
             // opens Subscription from the menu (or presses its refresh button).
             _tableTimer.Start();
+            if (vm.SelectedSection.Equals("KOT", StringComparison.OrdinalIgnoreCase))
+                _kotTimer.Start();
         };
         _tableTimer = Dispatcher.CreateTimer();
         _tableTimer.Interval = TimeSpan.FromSeconds(30);
@@ -80,7 +91,7 @@ public partial class DashboardPage : ContentPage
                 await LoadReservationsAsync(current, showErrors: false);
             }
         };
-        Unloaded += (_, _) => _tableTimer.Stop();
+        Unloaded += (_, _) => { _tableTimer.Stop(); _kotTimer.Stop(); };
     }
 
     protected override void OnSizeAllocated(double width, double height)
@@ -412,6 +423,13 @@ public partial class DashboardPage : ContentPage
             {
                 StoreGodownHost.IsVisible = vm.IsStoreGodownSection;
                 UpdateNavigationSelection(vm.SelectedSection);
+                if (vm.SelectedSection.Equals("KOT", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!_kotTimer.IsRunning) _kotTimer.Start();
+                }
+                else if (_kotTimer.IsRunning)
+                    _kotTimer.Stop();
+
                 if (vm.SelectedSection.Equals("Orders", StringComparison.OrdinalIgnoreCase))
                     _ = LoadOrdersAsync(vm);
                 else if (vm.SelectedSection.Equals("Self Service", StringComparison.OrdinalIgnoreCase))
@@ -419,6 +437,8 @@ public partial class DashboardPage : ContentPage
                     _ = LoadProductsAsync(vm);
                     _ = LoadTableDashboardDataAsync(vm, showErrors: false);
                 }
+                else if (vm.SelectedSection.Equals("POS Billing", StringComparison.OrdinalIgnoreCase))
+                    _ = LoadProductsAsync(vm);
                 else if (vm.SelectedSection.Equals("Sales / Bills", StringComparison.OrdinalIgnoreCase))
                     _ = LoadBillsAsync(vm);
                 else if (vm.SelectedSection.Equals("KOT", StringComparison.OrdinalIgnoreCase))
@@ -485,6 +505,9 @@ public partial class DashboardPage : ContentPage
             _orderIds.Clear();
             _tables.Clear();
             _ = LoadOrdersAsync(refreshed);
+            _ = LoadProductsAsync(refreshed);
+            _ = LoadBillsAsync(refreshed);
+            _ = LoadTableDashboardDataAsync(refreshed, showErrors: false);
             UpdateNavigationSelection(refreshed.SelectedSection);
         }
         catch (Exception ex)
@@ -2360,18 +2383,35 @@ public partial class DashboardPage : ContentPage
         if (BindingContext is not DashboardViewModel vm) return;
         decimal.TryParse(((Entry)FindByName("PosDiscountEntry")).Text, out var discount);
         decimal.TryParse(((Entry)FindByName("PosTaxEntry")).Text, out var tax);
+        decimal.TryParse(((Entry)FindByName("PosCashReceivedEntry")).Text, out var tendered);
         vm.PosDiscountPercent = Math.Clamp(discount, 0m, 100m);
         vm.PosTaxPercent = Math.Clamp(tax, 0m, 100m);
         ((Label)FindByName("PosDiscountAmountLabel")).Text = vm.PosDiscountAmountText;
         ((Label)FindByName("PosTaxAmountLabel")).Text = vm.PosTaxAmountText;
         ((Label)FindByName("PosGrandTotalLabel")).Text = vm.PosGrandTotalText;
+        var method = ((Picker)FindByName("PosPaymentPicker")).SelectedItem?.ToString() ?? "Cash";
+        var paid = method.Equals("Unpaid", StringComparison.OrdinalIgnoreCase) ? 0m :
+            method.Equals("Cash", StringComparison.OrdinalIgnoreCase) ? Math.Min(vm.PosGrandTotal, Math.Max(0m, tendered)) :
+            tendered > 0 ? Math.Min(vm.PosGrandTotal, tendered) : vm.PosGrandTotal;
+        var balance = Math.Max(0m, vm.PosGrandTotal - paid);
+        var change = method.Equals("Cash", StringComparison.OrdinalIgnoreCase) ? Math.Max(0m, tendered - paid) : 0m;
+        ((Label)FindByName("PosChangeBalanceLabel")).Text = change > 0
+            ? $"Change: ₹{change:N2}"
+            : balance > 0 ? $"Balance due: ₹{balance:N2}" : "No balance due";
+    }
+
+    private async void RefreshPosMenuClicked(object sender, EventArgs e)
+    {
+        if (BindingContext is not DashboardViewModel vm) return;
+        await LoadProductsAsync(vm);
     }
 
     private async void PosCheckoutClicked(object sender, EventArgs e)
     {
         if (BindingContext is not DashboardViewModel vm) return;
-        decimal.TryParse(((Entry)FindByName("PosCashReceivedEntry")).Text, out var cashReceived);
-        var paymentMethod = ((Picker)FindByName("PosPaymentPicker")).SelectedItem?.ToString() ?? "Cash";
+        decimal.TryParse(((Entry)FindByName("PosCashReceivedEntry")).Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var tendered);
+        var selectedMethod = ((Picker)FindByName("PosPaymentPicker")).SelectedItem?.ToString() ?? "Cash";
+        var method = selectedMethod.Equals("Other", StringComparison.OrdinalIgnoreCase) ? "Online" : selectedMethod;
         if (vm.PosCart.Count == 0)
         {
             await DisplayAlert("Cannot checkout", "Add at least one product to the bill.", "OK");
@@ -2404,34 +2444,55 @@ public partial class DashboardPage : ContentPage
             return;
         }
 
-        var items = vm.PosCart.Where(x => x.Quantity > 0 && _productIds.ContainsKey(x.ProductName))
-            .Select(x => new PosCheckoutItem(_productIds[x.ProductName], x.Quantity, null)).ToList();
+        var items = vm.PosCart.Where(line => line.Quantity > 0 && line.ProductId > 0)
+            .Select(line => new PosCheckoutItem(line.ProductId, line.Quantity, null)).ToList();
         if (items.Count == 0 || items.Count != vm.PosCart.Count)
         {
             await DisplayAlert("Menu item unavailable", "One or more cart items are no longer available. Refresh the menu and try again.", "OK");
             return;
         }
 
-        var method = paymentMethod.Equals("Other", StringComparison.OrdinalIgnoreCase) ? "Online" : paymentMethod;
         var discountAmount = Math.Round(vm.PosSubtotal * vm.PosDiscountPercent / 100m, 2);
         var taxAmount = Math.Round((vm.PosSubtotal - discountAmount) * vm.PosTaxPercent / 100m, 2);
         var payable = vm.PosGrandTotal;
-        if (method.Equals("Cash", StringComparison.OrdinalIgnoreCase) && cashReceived < payable)
+        decimal amountPaid = 0m;
+        decimal cashReceived = 0m;
+
+        if (!method.Equals("Unpaid", StringComparison.OrdinalIgnoreCase))
         {
-            await DisplayAlert("Insufficient cash", $"Cash received must be at least ₹{payable:N2}.", "OK");
-            return;
+            if (method.Equals("Cash", StringComparison.OrdinalIgnoreCase))
+            {
+                if (tendered <= 0)
+                {
+                    await DisplayAlert("Cash required", "Enter the cash received. A smaller amount will be recorded as a partial payment.", "OK");
+                    return;
+                }
+                amountPaid = Math.Min(payable, tendered);
+                cashReceived = tendered;
+            }
+            else
+            {
+                amountPaid = tendered > 0 ? Math.Min(payable, tendered) : payable;
+            }
         }
-        if (!method.Equals("Cash", StringComparison.OrdinalIgnoreCase) &&
-            !await DisplayAlert("Payment confirmation", $"Record {method} as the payment method for ₹{payable:N2}? No external payment gateway will be charged.", "Continue", "Cancel"))
+
+        if (amountPaid > 0 &&
+            !await DisplayAlert("Payment confirmation",
+                $"Record ₹{amountPaid:N2} by {method}?\nInvoice total: ₹{payable:N2}\nBalance: ₹{Math.Max(0m, payable - amountPaid):N2}\nNo external payment gateway will be charged.",
+                "Continue", "Cancel"))
             return;
 
         try
         {
             var service = new OrdersPosApiService();
             var result = await service.CheckoutAsync(new PosCheckoutRequest(
-                customer, orderType, tableId, discountAmount, taxAmount, method, cashReceived, items));
-            if (result is null || result.OrderId <= 0)
-                throw new InvalidOperationException("The POS API did not return a saved order.");
+                customer, orderType, tableId, discountAmount, taxAmount, method, cashReceived, items, amountPaid));
+            if (result is null || result.OrderId <= 0 || result.BillId is null || string.IsNullOrWhiteSpace(result.InvoiceNumber))
+                throw new InvalidOperationException("POS checkout did not return a saved order and invoice.");
+
+            var change = method.Equals("Cash", StringComparison.OrdinalIgnoreCase)
+                ? Math.Max(0m, cashReceived - amountPaid) : 0m;
+            var balanceDue = Math.Max(0m, result.Total - result.AmountPaid);
 
             vm.PosCart.Clear();
             ((Entry)FindByName("PosCashReceivedEntry")).Text = "";
@@ -2440,9 +2501,15 @@ public partial class DashboardPage : ContentPage
             ((Label)FindByName("PosDiscountAmountLabel")).Text = vm.PosDiscountAmountText;
             ((Label)FindByName("PosTaxAmountLabel")).Text = vm.PosTaxAmountText;
             ((Label)FindByName("PosGrandTotalLabel")).Text = vm.PosGrandTotalText;
+            ((Label)FindByName("PosChangeBalanceLabel")).Text = change > 0
+                ? $"Change: ₹{change:N2}"
+                : balanceDue > 0 ? $"Balance due: ₹{balanceDue:N2}" : "No balance due";
             await LoadOrdersAsync(vm);
+            await LoadBillsAsync(vm);
             await LoadTableDashboardDataAsync(vm, showErrors: false);
-            await DisplayAlert("POS checkout saved", $"Order: {result.OrderNumber}\nInvoice: {result.InvoiceNumber}\nAmount: ₹{result.Total:N2}\nPayment: {result.PaymentStatus}\nSaved to restaurant database.", "OK");
+            await DisplayAlert("POS checkout saved",
+                $"Order: {result.OrderNumber}\nKOT: {result.TicketId}\nInvoice: {result.InvoiceNumber}\nTotal: ₹{result.Total:N2}\nPaid: ₹{result.AmountPaid:N2}\nBalance: ₹{balanceDue:N2}\nChange: ₹{change:N2}\nStatus: {result.PaymentStatus}",
+                "OK");
         }
         catch (Exception ex)
         {
@@ -2453,9 +2520,12 @@ public partial class DashboardPage : ContentPage
     private async void ViewInvoiceClicked(object sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: BillRecord bill }) return;
-        await DisplayAlert(bill.InvoiceNumber,
-            $"Customer: {bill.Customer}\\nTable / Type: {bill.Table}\\nItems: {bill.Items}\\nSubtotal: ₹{bill.Subtotal:N2}\\nDiscount: ₹{bill.Discount:N2}\\nTax: ₹{bill.Tax:N2}\\nTotal: {bill.AmountText}\\nPayment: {bill.PaymentMethod}\\nCash received: ₹{bill.CashReceived:N2}\\nChange: ₹{bill.Change:N2}\\nStatus: {bill.Status}\\nCreated: {bill.CreatedText}",
-            "Close");
+        var details = $"Invoice: {bill.InvoiceNumber}\nCustomer: {bill.Customer}\nTable / Type: {bill.Table}\nItems: {bill.Items}\nSubtotal: ₹{bill.Subtotal:N2}\nDiscount: ₹{bill.Discount:N2}\nTax: ₹{bill.Tax:N2}\nTotal: {bill.AmountText}\nPayment: {bill.PaymentMethod}\nPaid: ₹{bill.CashReceived:N2}\nChange: ₹{bill.Change:N2}\nStatus: {bill.Status}\nCreated: {bill.CreatedText}";
+        var action = await DisplayActionSheet(bill.InvoiceNumber, "Close", null, "Share invoice", "View details");
+        if (action == "Share invoice")
+            await Share.Default.RequestAsync(new ShareTextRequest { Title = bill.InvoiceNumber, Text = details });
+        else if (action == "View details")
+            await DisplayAlert(bill.InvoiceNumber, details, "Close");
     }
 
     private void UpdateNavigationSelection(string selected)
