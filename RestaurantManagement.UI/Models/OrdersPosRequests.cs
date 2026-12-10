@@ -10,7 +10,8 @@ public sealed record PosCheckoutRequest(
     string PaymentMethod,
     decimal CashReceived,
     List<PosCheckoutItem> Items,
-    decimal AmountPaid = 0m);
+    decimal AmountPaid = 0m,
+    bool GenerateInvoice = true);
 
 public sealed record PosCheckoutItem(int ProductId, int Quantity, string? Notes);
 public sealed record ReplaceOrderItem(int ProductId, int Quantity, string? Notes = null);
