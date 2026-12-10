@@ -2390,22 +2390,31 @@ public partial class DashboardPage : ContentPage
 
     private void UpdatePosTotals()
     {
-        if (BindingContext is not DashboardViewModel vm) return;
-        decimal.TryParse(((Entry)FindByName("PosDiscountEntry")).Text, out var discount);
-        decimal.TryParse(((Entry)FindByName("PosTaxEntry")).Text, out var tax);
-        decimal.TryParse(((Entry)FindByName("PosCashReceivedEntry")).Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var tendered);
+        if (BindingContext is not DashboardViewModel vm ||
+            FindByName("PosDiscountEntry") is not Entry discountEntry ||
+            FindByName("PosTaxEntry") is not Entry taxEntry ||
+            FindByName("PosCashReceivedEntry") is not Entry cashEntry ||
+            FindByName("PosPaymentPicker") is not Picker paymentPicker ||
+            FindByName("PosDiscountAmountLabel") is not Label discountLabel ||
+            FindByName("PosTaxAmountLabel") is not Label taxLabel ||
+            FindByName("PosGrandTotalLabel") is not Label totalLabel ||
+            FindByName("PosChangeBalanceLabel") is not Label balanceLabel)
+            return;
+        decimal.TryParse(discountEntry.Text, out var discount);
+        decimal.TryParse(taxEntry.Text, out var tax);
+        decimal.TryParse(cashEntry.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var tendered);
         vm.PosDiscountPercent = Math.Clamp(discount, 0m, 100m);
         vm.PosTaxPercent = Math.Clamp(tax, 0m, 100m);
-        ((Label)FindByName("PosDiscountAmountLabel")).Text = vm.PosDiscountAmountText;
-        ((Label)FindByName("PosTaxAmountLabel")).Text = vm.PosTaxAmountText;
-        ((Label)FindByName("PosGrandTotalLabel")).Text = vm.PosGrandTotalText;
-        var method = ((Picker)FindByName("PosPaymentPicker")).SelectedItem?.ToString() ?? "Cash";
+        discountLabel.Text = vm.PosDiscountAmountText;
+        taxLabel.Text = vm.PosTaxAmountText;
+        totalLabel.Text = vm.PosGrandTotalText;
+        var method = paymentPicker.SelectedItem?.ToString() ?? "Cash";
         var paid = method.Equals("Unpaid", StringComparison.OrdinalIgnoreCase) ? 0m :
             method.Equals("Cash", StringComparison.OrdinalIgnoreCase) ? Math.Min(vm.PosGrandTotal, Math.Max(0m, tendered)) :
             tendered > 0 ? Math.Min(vm.PosGrandTotal, tendered) : vm.PosGrandTotal;
         var balance = Math.Max(0m, vm.PosGrandTotal - paid);
         var change = method.Equals("Cash", StringComparison.OrdinalIgnoreCase) ? Math.Max(0m, tendered - paid) : 0m;
-        ((Label)FindByName("PosChangeBalanceLabel")).Text = change > 0
+        balanceLabel.Text = change > 0
             ? $"Change: ₹{change:N2}"
             : balance > 0 ? $"Balance due: ₹{balance:N2}" : "No balance due";
     }
