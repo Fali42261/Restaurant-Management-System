@@ -85,9 +85,9 @@ public partial class StoreGodownView : ContentView
             .ToString("C0", CultureInfo.GetCultureInfo("en-IN"));
     }
 
-    private async void RefreshClicked(object sender, EventArgs e) => await LoadInventoryAsync();
+    private async void RefreshClicked(object? sender, EventArgs e) => await LoadInventoryAsync();
 
-    private void SearchCompleted(object sender, EventArgs e)
+    private void SearchCompleted(object? sender, EventArgs e)
     {
         var term = SearchEntry.Text?.Trim() ?? "";
         ItemsList.ItemsSource = string.IsNullOrWhiteSpace(term)
@@ -95,7 +95,7 @@ public partial class StoreGodownView : ContentView
             : Items.Where(x => x.IsActive && x.Name.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
     }
 
-    private void AddItemClicked(object sender, EventArgs e)
+    private void AddItemClicked(object? sender, EventArgs e)
     {
         _editingItem = null;
         PopupTitle.Text = "Add Inventory Item";
@@ -109,7 +109,7 @@ public partial class StoreGodownView : ContentView
         ItemPopup.IsVisible = true;
     }
 
-    private void EditItemClicked(object sender, EventArgs e)
+    private void EditItemClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: InventoryItemDto item }) return;
         _editingItem = item;
@@ -124,7 +124,7 @@ public partial class StoreGodownView : ContentView
         ItemPopup.IsVisible = true;
     }
 
-    private async void SaveItemPopup(object sender, EventArgs e)
+    private async void SaveItemPopup(object? sender, EventArgs e)
     {
         var name = ItemNameEntry.Text?.Trim() ?? "";
         var unit = UnitEntry.Text?.Trim() ?? "";
@@ -156,16 +156,16 @@ public partial class StoreGodownView : ContentView
         }
     }
 
-    private void CancelItemPopup(object sender, EventArgs e)
+    private void CancelItemPopup(object? sender, EventArgs e)
     {
         ItemPopup.IsVisible = false;
         _editingItem = null;
     }
 
-    private async void StockInClicked(object sender, EventArgs e) => await RecordMovementAsync(sender, "IN");
-    private async void StockOutClicked(object sender, EventArgs e) => await RecordMovementAsync(sender, "OUT");
+    private async void StockInClicked(object? sender, EventArgs e) => await RecordMovementAsync(sender, "IN");
+    private async void StockOutClicked(object? sender, EventArgs e) => await RecordMovementAsync(sender, "OUT");
 
-    private async Task RecordMovementAsync(object sender, string type)
+    private async Task RecordMovementAsync(object? sender, string type)
     {
         if (sender is not Button { BindingContext: InventoryItemDto item }) return;
         var raw = await PromptAsync(type == "IN" ? "Stock IN" : "Stock OUT", $"Quantity ({item.Unit})", "1");
@@ -187,7 +187,7 @@ public partial class StoreGodownView : ContentView
         }
     }
 
-    private async void ArchiveItemClicked(object sender, EventArgs e)
+    private async void ArchiveItemClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: InventoryItemDto item }) return;
         if (!await ConfirmAsync("Archive item", $"Archive {item.Name}? It will be hidden from the active inventory list.")) return;
@@ -202,8 +202,8 @@ public partial class StoreGodownView : ContentView
         }
     }
 
-    private async void MovementHistoryClicked(object sender, EventArgs e) => await ShowMovementHistoryAsync(null);
-    private async void ItemHistoryClicked(object sender, EventArgs e)
+    private async void MovementHistoryClicked(object? sender, EventArgs e) => await ShowMovementHistoryAsync(null);
+    private async void ItemHistoryClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: InventoryItemDto item })
             await ShowMovementHistoryAsync(item);
@@ -228,8 +228,8 @@ public partial class StoreGodownView : ContentView
     private Task<string?> PromptAsync(string title, string message, string initial = "") =>
         HostPage is { } page ? page.DisplayPromptAsync(title, message, "Save", "Cancel", initialValue: initial) : Task.FromResult<string?>(null);
     private Task<bool> ConfirmAsync(string title, string message) =>
-        HostPage is { } page ? page.DisplayAlert(title, message, "Confirm", "Cancel") : Task.FromResult(false);
+        HostPage is { } page ? page.DisplayAlertAsync(title, message, "Confirm", "Cancel") : Task.FromResult(false);
     private Task ShowAlertAsync(string title, string message) =>
-        HostPage is { } page ? page.DisplayAlert(title, message, "OK") : Task.CompletedTask;
+        HostPage is { } page ? page.DisplayAlertAsync(title, message, "OK") : Task.CompletedTask;
     private Page? HostPage => Application.Current?.Windows.FirstOrDefault()?.Page;
 }
