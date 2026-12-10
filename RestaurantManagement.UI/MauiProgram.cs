@@ -1,4 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
+using Microsoft.Maui.Storage;
+using RestaurantManagement.UI.Services;
 
 namespace RestaurantManagement.UI
 {
@@ -15,11 +17,16 @@ namespace RestaurantManagement.UI
                     fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
                 });
 
+builder.Logging.SetMinimumLevel(LogLevel.Information);
+            builder.Logging.AddProvider(new RollingFileLoggerProvider(Path.Combine(FileSystem.AppDataDirectory, "Logs")));
+
 #if DEBUG
-    		builder.Logging.AddDebug();
+            builder.Logging.AddDebug();
 #endif
 
-            return builder.Build();
+            var app = builder.Build();
+            UiLog.Configure(app.Services.GetRequiredService<ILoggerFactory>());
+            return app;
         }
     }
 }
