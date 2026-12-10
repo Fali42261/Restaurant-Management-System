@@ -830,168 +830,499 @@ IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Roles') 
     CREATE UNIQUE INDEX UX_Roles_Restaurant_RoleName ON dbo.Roles(RestaurantId,RoleName) WHERE RestaurantId IS NOT NULL AND IsDeleted=0;
 GO
 
-/* Early contract gate: fail clearly before adding indexes/procedures to an incompatible schema. */
-IF
-    COL_LENGTH(N'dbo.Users',N'UserId') IS NULL
-    OR COL_LENGTH(N'dbo.Users',N'FullName') IS NULL
-    OR COL_LENGTH(N'dbo.Users',N'Email') IS NULL
-    OR COL_LENGTH(N'dbo.Users',N'MobileNumber') IS NULL
-    OR COL_LENGTH(N'dbo.Users',N'PasswordHash') IS NULL
-    OR COL_LENGTH(N'dbo.Users',N'IsActive') IS NULL
-    OR COL_LENGTH(N'dbo.Users',N'IsDeleted') IS NULL
-    OR COL_LENGTH(N'dbo.Roles',N'RoleId') IS NULL
-    OR COL_LENGTH(N'dbo.Roles',N'RoleName') IS NULL
-    OR COL_LENGTH(N'dbo.Roles',N'RestaurantId') IS NULL
-    OR COL_LENGTH(N'dbo.Permissions',N'PermissionId') IS NULL
-    OR COL_LENGTH(N'dbo.Permissions',N'PermissionCode') IS NULL
-    OR COL_LENGTH(N'dbo.RolePermissions',N'RolePermissionId') IS NULL
-    OR COL_LENGTH(N'dbo.RolePermissions',N'RoleId') IS NULL
-    OR COL_LENGTH(N'dbo.RolePermissions',N'PermissionId') IS NULL
-    OR COL_LENGTH(N'dbo.Restaurants',N'RestaurantId') IS NULL
-    OR COL_LENGTH(N'dbo.Restaurants',N'RestaurantName') IS NULL
-    OR COL_LENGTH(N'dbo.Restaurants',N'IsDeleted') IS NULL
-    OR COL_LENGTH(N'dbo.Restaurants',N'OpeningTime') IS NULL
-    OR COL_LENGTH(N'dbo.Restaurants',N'ClosingTime') IS NULL
-    OR COL_LENGTH(N'dbo.Restaurants',N'OperatingDaysJson') IS NULL
-    OR COL_LENGTH(N'dbo.UserRestaurants',N'UserRestaurantId') IS NULL
-    OR COL_LENGTH(N'dbo.UserRestaurants',N'UserId') IS NULL
-    OR COL_LENGTH(N'dbo.UserRestaurants',N'RestaurantId') IS NULL
-    OR COL_LENGTH(N'dbo.UserRestaurants',N'RoleId') IS NULL
-    OR COL_LENGTH(N'dbo.SubscriptionPlans',N'SubscriptionPlanId') IS NULL
-    OR COL_LENGTH(N'dbo.SubscriptionPlans',N'PlanCode') IS NULL
-    OR COL_LENGTH(N'dbo.SubscriptionPlans',N'TrialDays') IS NULL
-    OR COL_LENGTH(N'dbo.Subscriptions',N'SubscriptionId') IS NULL
-    OR COL_LENGTH(N'dbo.Subscriptions',N'RestaurantId') IS NULL
-    OR COL_LENGTH(N'dbo.Subscriptions',N'SubscriptionPlanId') IS NULL
-    OR COL_LENGTH(N'dbo.SubscriptionAudit',N'SubscriptionAuditId') IS NULL
-    OR COL_LENGTH(N'dbo.RestaurantSettings',N'RestaurantSettingId') IS NULL
-    OR COL_LENGTH(N'dbo.Categories',N'CategoryId') IS NULL
-    OR COL_LENGTH(N'dbo.Products',N'ProductId') IS NULL
-    OR COL_LENGTH(N'dbo.Floors',N'FloorId') IS NULL
-    OR COL_LENGTH(N'dbo.RestaurantTables',N'RestaurantTableId') IS NULL
-    OR COL_LENGTH(N'dbo.Orders',N'OrderId') IS NULL
-    OR COL_LENGTH(N'dbo.Orders',N'OrderStatus') IS NULL
-    OR COL_LENGTH(N'dbo.Orders',N'TotalAmount') IS NULL
-    OR COL_LENGTH(N'dbo.Orders',N'PaymentStatus') IS NULL
-    OR COL_LENGTH(N'dbo.OrderItems',N'OrderItemId') IS NULL
-    OR COL_LENGTH(N'dbo.Bills',N'BillId') IS NULL
-    OR COL_LENGTH(N'dbo.Bills',N'BillStatus') IS NULL
-    OR COL_LENGTH(N'dbo.Bills',N'TotalAmount') IS NULL
-    OR COL_LENGTH(N'dbo.Payments',N'PaymentId') IS NULL
-    OR COL_LENGTH(N'dbo.KitchenTickets',N'KitchenTicketId') IS NULL
-    OR COL_LENGTH(N'dbo.KitchenTickets',N'TicketStatus') IS NULL
-    OR COL_LENGTH(N'dbo.Reservations',N'ReservationId') IS NULL
-    OR COL_LENGTH(N'dbo.Reservations',N'ReservationStatus') IS NULL
-    OR COL_LENGTH(N'dbo.InventoryCategories',N'InventoryCategoryId') IS NULL
-    OR COL_LENGTH(N'dbo.InventoryItems',N'InventoryItemId') IS NULL
-    OR COL_LENGTH(N'dbo.InventoryItems',N'ItemName') IS NULL
-    OR COL_LENGTH(N'dbo.InventoryItems',N'UnitName') IS NULL
-    OR COL_LENGTH(N'dbo.StockMovements',N'StockMovementId') IS NULL
-    OR COL_LENGTH(N'dbo.StockMovements',N'InventoryItemId') IS NULL
-    OR COL_LENGTH(N'dbo.StockMovements',N'MovementDate') IS NULL
-    OR COL_LENGTH(N'dbo.Suppliers',N'SupplierId') IS NULL
-    OR COL_LENGTH(N'dbo.PurchaseOrders',N'PurchaseOrderId') IS NULL
-    OR COL_LENGTH(N'dbo.PurchaseOrderItems',N'PurchaseOrderItemId') IS NULL
-    OR COL_LENGTH(N'dbo.SupportTickets',N'SupportTicketId') IS NULL
-    OR COL_LENGTH(N'dbo.SupportTicketMessages',N'SupportTicketMessageId') IS NULL
-    OR COL_LENGTH(N'dbo.AuditLogs',N'AuditLogId') IS NULL
-    OR COL_LENGTH(N'dbo.RefreshTokens',N'RefreshTokenId') IS NULL
-    OR COL_LENGTH(N'dbo.RefreshTokens',N'TokenHash') IS NULL
-    OR COL_LENGTH(N'dbo.PasswordResetCodes',N'PasswordResetCodeId') IS NULL
-BEGIN
-    THROW 51030,'Existing swapDigitDb schema is missing one or more required INT API columns. No module procedures were installed. Inspect the schema and resolve the mismatch first.',1;
-END;
-GO
+/* Full schema contract: validate every expected base column and SQL type before API procedures are installed. */
+DECLARE @ExpectedSchema TABLE
+(
+    TableName SYSNAME NOT NULL,
+    ColumnName SYSNAME NOT NULL,
+    ExpectedType SYSNAME NOT NULL
+);
+INSERT @ExpectedSchema(TableName,ColumnName,ExpectedType)
+VALUES
+(N'Users',N'UserId',N'int'),
+(N'Users',N'FullName',N'nvarchar'),
+(N'Users',N'Email',N'nvarchar'),
+(N'Users',N'MobileNumber',N'nvarchar'),
+(N'Users',N'PasswordHash',N'nvarchar'),
+(N'Users',N'IsEmailVerified',N'bit'),
+(N'Users',N'IsActive',N'bit'),
+(N'Users',N'CreatedBy',N'int'),
+(N'Users',N'CreatedDate',N'datetime2'),
+(N'Users',N'UpdatedBy',N'int'),
+(N'Users',N'UpdatedDate',N'datetime2'),
+(N'Users',N'IsDeleted',N'bit'),
+(N'Users',N'DeletedBy',N'int'),
+(N'Users',N'DeletedDate',N'datetime2'),
+(N'Roles',N'RoleId',N'int'),
+(N'Roles',N'RoleName',N'nvarchar'),
+(N'Roles',N'Description',N'nvarchar'),
+(N'Roles',N'IsSystemRole',N'bit'),
+(N'Roles',N'CreatedBy',N'int'),
+(N'Roles',N'CreatedDate',N'datetime2'),
+(N'Roles',N'UpdatedBy',N'int'),
+(N'Roles',N'UpdatedDate',N'datetime2'),
+(N'Roles',N'IsDeleted',N'bit'),
+(N'Roles',N'DeletedBy',N'int'),
+(N'Roles',N'DeletedDate',N'datetime2'),
+(N'Permissions',N'PermissionId',N'int'),
+(N'Permissions',N'PermissionCode',N'nvarchar'),
+(N'Permissions',N'PermissionName',N'nvarchar'),
+(N'Permissions',N'ModuleName',N'nvarchar'),
+(N'Permissions',N'CreatedBy',N'int'),
+(N'Permissions',N'CreatedDate',N'datetime2'),
+(N'Permissions',N'UpdatedBy',N'int'),
+(N'Permissions',N'UpdatedDate',N'datetime2'),
+(N'Permissions',N'IsDeleted',N'bit'),
+(N'Permissions',N'DeletedBy',N'int'),
+(N'Permissions',N'DeletedDate',N'datetime2'),
+(N'RolePermissions',N'RolePermissionId',N'int'),
+(N'RolePermissions',N'RoleId',N'int'),
+(N'RolePermissions',N'PermissionId',N'int'),
+(N'RolePermissions',N'CreatedBy',N'int'),
+(N'RolePermissions',N'CreatedDate',N'datetime2'),
+(N'RolePermissions',N'UpdatedBy',N'int'),
+(N'RolePermissions',N'UpdatedDate',N'datetime2'),
+(N'RolePermissions',N'IsDeleted',N'bit'),
+(N'RolePermissions',N'DeletedBy',N'int'),
+(N'RolePermissions',N'DeletedDate',N'datetime2'),
+(N'Restaurants',N'RestaurantId',N'int'),
+(N'Restaurants',N'RestaurantName',N'nvarchar'),
+(N'Restaurants',N'RestaurantCode',N'nvarchar'),
+(N'Restaurants',N'Email',N'nvarchar'),
+(N'Restaurants',N'PhoneNumber',N'nvarchar'),
+(N'Restaurants',N'AddressLine1',N'nvarchar'),
+(N'Restaurants',N'AddressLine2',N'nvarchar'),
+(N'Restaurants',N'City',N'nvarchar'),
+(N'Restaurants',N'State',N'nvarchar'),
+(N'Restaurants',N'PostalCode',N'nvarchar'),
+(N'Restaurants',N'Country',N'nvarchar'),
+(N'Restaurants',N'TimeZoneId',N'nvarchar'),
+(N'Restaurants',N'LogoUrl',N'nvarchar'),
+(N'Restaurants',N'IsActive',N'bit'),
+(N'Restaurants',N'CreatedBy',N'int'),
+(N'Restaurants',N'CreatedDate',N'datetime2'),
+(N'Restaurants',N'UpdatedBy',N'int'),
+(N'Restaurants',N'UpdatedDate',N'datetime2'),
+(N'Restaurants',N'IsDeleted',N'bit'),
+(N'Restaurants',N'DeletedBy',N'int'),
+(N'Restaurants',N'DeletedDate',N'datetime2'),
+(N'UserRestaurants',N'UserRestaurantId',N'int'),
+(N'UserRestaurants',N'UserId',N'int'),
+(N'UserRestaurants',N'RestaurantId',N'int'),
+(N'UserRestaurants',N'RoleId',N'int'),
+(N'UserRestaurants',N'IsDefaultRestaurant',N'bit'),
+(N'UserRestaurants',N'JoinedDate',N'datetime2'),
+(N'UserRestaurants',N'CreatedBy',N'int'),
+(N'UserRestaurants',N'CreatedDate',N'datetime2'),
+(N'UserRestaurants',N'UpdatedBy',N'int'),
+(N'UserRestaurants',N'UpdatedDate',N'datetime2'),
+(N'UserRestaurants',N'IsDeleted',N'bit'),
+(N'UserRestaurants',N'DeletedBy',N'int'),
+(N'UserRestaurants',N'DeletedDate',N'datetime2'),
+(N'SubscriptionPlans',N'SubscriptionPlanId',N'int'),
+(N'SubscriptionPlans',N'PlanCode',N'nvarchar'),
+(N'SubscriptionPlans',N'PlanName',N'nvarchar'),
+(N'SubscriptionPlans',N'Description',N'nvarchar'),
+(N'SubscriptionPlans',N'MonthlyPrice',N'decimal'),
+(N'SubscriptionPlans',N'QuarterlyPrice',N'decimal'),
+(N'SubscriptionPlans',N'YearlyPrice',N'decimal'),
+(N'SubscriptionPlans',N'TrialDays',N'int'),
+(N'SubscriptionPlans',N'FeaturesJson',N'nvarchar'),
+(N'SubscriptionPlans',N'IsActive',N'bit'),
+(N'SubscriptionPlans',N'SortOrder',N'int'),
+(N'SubscriptionPlans',N'CreatedBy',N'int'),
+(N'SubscriptionPlans',N'CreatedDate',N'datetime2'),
+(N'SubscriptionPlans',N'UpdatedBy',N'int'),
+(N'SubscriptionPlans',N'UpdatedDate',N'datetime2'),
+(N'SubscriptionPlans',N'IsDeleted',N'bit'),
+(N'SubscriptionPlans',N'DeletedBy',N'int'),
+(N'SubscriptionPlans',N'DeletedDate',N'datetime2'),
+(N'Subscriptions',N'SubscriptionId',N'int'),
+(N'Subscriptions',N'RestaurantId',N'int'),
+(N'Subscriptions',N'SubscriptionPlanId',N'int'),
+(N'Subscriptions',N'StartsDate',N'datetime2'),
+(N'Subscriptions',N'EndDate',N'datetime2'),
+(N'Subscriptions',N'Status',N'nvarchar'),
+(N'Subscriptions',N'BillingCycle',N'nvarchar'),
+(N'Subscriptions',N'Amount',N'decimal'),
+(N'Subscriptions',N'AutoRenew',N'bit'),
+(N'Subscriptions',N'CreatedBy',N'int'),
+(N'Subscriptions',N'CreatedDate',N'datetime2'),
+(N'Subscriptions',N'UpdatedBy',N'int'),
+(N'Subscriptions',N'UpdatedDate',N'datetime2'),
+(N'Subscriptions',N'IsDeleted',N'bit'),
+(N'Subscriptions',N'DeletedBy',N'int'),
+(N'Subscriptions',N'DeletedDate',N'datetime2'),
+(N'SubscriptionAudit',N'SubscriptionAuditId',N'int'),
+(N'SubscriptionAudit',N'SubscriptionId',N'int'),
+(N'SubscriptionAudit',N'RestaurantId',N'int'),
+(N'SubscriptionAudit',N'ActionType',N'nvarchar'),
+(N'SubscriptionAudit',N'OldValuesJson',N'nvarchar'),
+(N'SubscriptionAudit',N'NewValuesJson',N'nvarchar'),
+(N'SubscriptionAudit',N'ActionDate',N'datetime2'),
+(N'SubscriptionAudit',N'CreatedBy',N'int'),
+(N'SubscriptionAudit',N'CreatedDate',N'datetime2'),
+(N'SubscriptionAudit',N'UpdatedBy',N'int'),
+(N'SubscriptionAudit',N'UpdatedDate',N'datetime2'),
+(N'SubscriptionAudit',N'IsDeleted',N'bit'),
+(N'SubscriptionAudit',N'DeletedBy',N'int'),
+(N'SubscriptionAudit',N'DeletedDate',N'datetime2'),
+(N'RestaurantSettings',N'RestaurantSettingId',N'int'),
+(N'RestaurantSettings',N'RestaurantId',N'int'),
+(N'RestaurantSettings',N'SettingKey',N'nvarchar'),
+(N'RestaurantSettings',N'SettingValue',N'nvarchar'),
+(N'RestaurantSettings',N'CreatedBy',N'int'),
+(N'RestaurantSettings',N'CreatedDate',N'datetime2'),
+(N'RestaurantSettings',N'UpdatedBy',N'int'),
+(N'RestaurantSettings',N'UpdatedDate',N'datetime2'),
+(N'RestaurantSettings',N'IsDeleted',N'bit'),
+(N'RestaurantSettings',N'DeletedBy',N'int'),
+(N'RestaurantSettings',N'DeletedDate',N'datetime2'),
+(N'Categories',N'CategoryId',N'int'),
+(N'Categories',N'RestaurantId',N'int'),
+(N'Categories',N'CategoryName',N'nvarchar'),
+(N'Categories',N'Description',N'nvarchar'),
+(N'Categories',N'SortOrder',N'int'),
+(N'Categories',N'IsActive',N'bit'),
+(N'Categories',N'CreatedBy',N'int'),
+(N'Categories',N'CreatedDate',N'datetime2'),
+(N'Categories',N'UpdatedBy',N'int'),
+(N'Categories',N'UpdatedDate',N'datetime2'),
+(N'Categories',N'IsDeleted',N'bit'),
+(N'Categories',N'DeletedBy',N'int'),
+(N'Categories',N'DeletedDate',N'datetime2'),
+(N'Products',N'ProductId',N'int'),
+(N'Products',N'RestaurantId',N'int'),
+(N'Products',N'CategoryId',N'int'),
+(N'Products',N'ProductName',N'nvarchar'),
+(N'Products',N'Description',N'nvarchar'),
+(N'Products',N'SKU',N'nvarchar'),
+(N'Products',N'Price',N'decimal'),
+(N'Products',N'ImageUrl',N'nvarchar'),
+(N'Products',N'IsAvailable',N'bit'),
+(N'Products',N'CreatedBy',N'int'),
+(N'Products',N'CreatedDate',N'datetime2'),
+(N'Products',N'UpdatedBy',N'int'),
+(N'Products',N'UpdatedDate',N'datetime2'),
+(N'Products',N'IsDeleted',N'bit'),
+(N'Products',N'DeletedBy',N'int'),
+(N'Products',N'DeletedDate',N'datetime2'),
+(N'Floors',N'FloorId',N'int'),
+(N'Floors',N'RestaurantId',N'int'),
+(N'Floors',N'FloorName',N'nvarchar'),
+(N'Floors',N'SortOrder',N'int'),
+(N'Floors',N'IsActive',N'bit'),
+(N'Floors',N'CreatedBy',N'int'),
+(N'Floors',N'CreatedDate',N'datetime2'),
+(N'Floors',N'UpdatedBy',N'int'),
+(N'Floors',N'UpdatedDate',N'datetime2'),
+(N'Floors',N'IsDeleted',N'bit'),
+(N'Floors',N'DeletedBy',N'int'),
+(N'Floors',N'DeletedDate',N'datetime2'),
+(N'RestaurantTables',N'RestaurantTableId',N'int'),
+(N'RestaurantTables',N'RestaurantId',N'int'),
+(N'RestaurantTables',N'FloorId',N'int'),
+(N'RestaurantTables',N'TableName',N'nvarchar'),
+(N'RestaurantTables',N'Capacity',N'int'),
+(N'RestaurantTables',N'TableStatus',N'nvarchar'),
+(N'RestaurantTables',N'CreatedBy',N'int'),
+(N'RestaurantTables',N'CreatedDate',N'datetime2'),
+(N'RestaurantTables',N'UpdatedBy',N'int'),
+(N'RestaurantTables',N'UpdatedDate',N'datetime2'),
+(N'RestaurantTables',N'IsDeleted',N'bit'),
+(N'RestaurantTables',N'DeletedBy',N'int'),
+(N'RestaurantTables',N'DeletedDate',N'datetime2'),
+(N'Orders',N'OrderId',N'int'),
+(N'Orders',N'RestaurantId',N'int'),
+(N'Orders',N'OrderNumber',N'nvarchar'),
+(N'Orders',N'OrderType',N'nvarchar'),
+(N'Orders',N'RestaurantTableId',N'int'),
+(N'Orders',N'CustomerName',N'nvarchar'),
+(N'Orders',N'CustomerMobile',N'nvarchar'),
+(N'Orders',N'Subtotal',N'decimal'),
+(N'Orders',N'DiscountAmount',N'decimal'),
+(N'Orders',N'TaxAmount',N'decimal'),
+(N'Orders',N'ServiceCharge',N'decimal'),
+(N'Orders',N'TotalAmount',N'decimal'),
+(N'Orders',N'OrderStatus',N'nvarchar'),
+(N'Orders',N'PaymentStatus',N'nvarchar'),
+(N'Orders',N'Notes',N'nvarchar'),
+(N'Orders',N'CreatedBy',N'int'),
+(N'Orders',N'CreatedDate',N'datetime2'),
+(N'Orders',N'UpdatedBy',N'int'),
+(N'Orders',N'UpdatedDate',N'datetime2'),
+(N'Orders',N'IsDeleted',N'bit'),
+(N'Orders',N'DeletedBy',N'int'),
+(N'Orders',N'DeletedDate',N'datetime2'),
+(N'OrderItems',N'OrderItemId',N'int'),
+(N'OrderItems',N'RestaurantId',N'int'),
+(N'OrderItems',N'OrderId',N'int'),
+(N'OrderItems',N'ProductId',N'int'),
+(N'OrderItems',N'ProductName',N'nvarchar'),
+(N'OrderItems',N'Quantity',N'decimal'),
+(N'OrderItems',N'UnitPrice',N'decimal'),
+(N'OrderItems',N'DiscountAmount',N'decimal'),
+(N'OrderItems',N'LineTotal',N'decimal'),
+(N'OrderItems',N'Notes',N'nvarchar'),
+(N'OrderItems',N'CreatedBy',N'int'),
+(N'OrderItems',N'CreatedDate',N'datetime2'),
+(N'OrderItems',N'UpdatedBy',N'int'),
+(N'OrderItems',N'UpdatedDate',N'datetime2'),
+(N'OrderItems',N'IsDeleted',N'bit'),
+(N'OrderItems',N'DeletedBy',N'int'),
+(N'OrderItems',N'DeletedDate',N'datetime2'),
+(N'Bills',N'BillId',N'int'),
+(N'Bills',N'RestaurantId',N'int'),
+(N'Bills',N'OrderId',N'int'),
+(N'Bills',N'InvoiceNumber',N'nvarchar'),
+(N'Bills',N'Subtotal',N'decimal'),
+(N'Bills',N'DiscountAmount',N'decimal'),
+(N'Bills',N'TaxAmount',N'decimal'),
+(N'Bills',N'TotalAmount',N'decimal'),
+(N'Bills',N'AmountPaid',N'decimal'),
+(N'Bills',N'BillStatus',N'nvarchar'),
+(N'Bills',N'CreatedBy',N'int'),
+(N'Bills',N'CreatedDate',N'datetime2'),
+(N'Bills',N'UpdatedBy',N'int'),
+(N'Bills',N'UpdatedDate',N'datetime2'),
+(N'Bills',N'IsDeleted',N'bit'),
+(N'Bills',N'DeletedBy',N'int'),
+(N'Bills',N'DeletedDate',N'datetime2'),
+(N'Payments',N'PaymentId',N'int'),
+(N'Payments',N'RestaurantId',N'int'),
+(N'Payments',N'OrderId',N'int'),
+(N'Payments',N'BillId',N'int'),
+(N'Payments',N'PaymentReference',N'nvarchar'),
+(N'Payments',N'PaymentMethod',N'nvarchar'),
+(N'Payments',N'Amount',N'decimal'),
+(N'Payments',N'PaymentStatus',N'nvarchar'),
+(N'Payments',N'PaidDate',N'datetime2'),
+(N'Payments',N'Notes',N'nvarchar'),
+(N'Payments',N'CreatedBy',N'int'),
+(N'Payments',N'CreatedDate',N'datetime2'),
+(N'Payments',N'UpdatedBy',N'int'),
+(N'Payments',N'UpdatedDate',N'datetime2'),
+(N'Payments',N'IsDeleted',N'bit'),
+(N'Payments',N'DeletedBy',N'int'),
+(N'Payments',N'DeletedDate',N'datetime2'),
+(N'KitchenTickets',N'KitchenTicketId',N'int'),
+(N'KitchenTickets',N'RestaurantId',N'int'),
+(N'KitchenTickets',N'OrderId',N'int'),
+(N'KitchenTickets',N'TicketNumber',N'nvarchar'),
+(N'KitchenTickets',N'TicketStatus',N'nvarchar'),
+(N'KitchenTickets',N'StartedDate',N'datetime2'),
+(N'KitchenTickets',N'CompletedDate',N'datetime2'),
+(N'KitchenTickets',N'Notes',N'nvarchar'),
+(N'KitchenTickets',N'CreatedBy',N'int'),
+(N'KitchenTickets',N'CreatedDate',N'datetime2'),
+(N'KitchenTickets',N'UpdatedBy',N'int'),
+(N'KitchenTickets',N'UpdatedDate',N'datetime2'),
+(N'KitchenTickets',N'IsDeleted',N'bit'),
+(N'KitchenTickets',N'DeletedBy',N'int'),
+(N'KitchenTickets',N'DeletedDate',N'datetime2'),
+(N'Reservations',N'ReservationId',N'int'),
+(N'Reservations',N'RestaurantId',N'int'),
+(N'Reservations',N'RestaurantTableId',N'int'),
+(N'Reservations',N'GuestName',N'nvarchar'),
+(N'Reservations',N'MobileNumber',N'nvarchar'),
+(N'Reservations',N'GuestEmail',N'nvarchar'),
+(N'Reservations',N'ReservationDate',N'date'),
+(N'Reservations',N'ReservationTime',N'time'),
+(N'Reservations',N'GuestCount',N'int'),
+(N'Reservations',N'ReservationStatus',N'nvarchar'),
+(N'Reservations',N'SpecialRequest',N'nvarchar'),
+(N'Reservations',N'CreatedBy',N'int'),
+(N'Reservations',N'CreatedDate',N'datetime2'),
+(N'Reservations',N'UpdatedBy',N'int'),
+(N'Reservations',N'UpdatedDate',N'datetime2'),
+(N'Reservations',N'IsDeleted',N'bit'),
+(N'Reservations',N'DeletedBy',N'int'),
+(N'Reservations',N'DeletedDate',N'datetime2'),
+(N'InventoryCategories',N'InventoryCategoryId',N'int'),
+(N'InventoryCategories',N'RestaurantId',N'int'),
+(N'InventoryCategories',N'CategoryName',N'nvarchar'),
+(N'InventoryCategories',N'CreatedBy',N'int'),
+(N'InventoryCategories',N'CreatedDate',N'datetime2'),
+(N'InventoryCategories',N'UpdatedBy',N'int'),
+(N'InventoryCategories',N'UpdatedDate',N'datetime2'),
+(N'InventoryCategories',N'IsDeleted',N'bit'),
+(N'InventoryCategories',N'DeletedBy',N'int'),
+(N'InventoryCategories',N'DeletedDate',N'datetime2'),
+(N'InventoryItems',N'InventoryItemId',N'int'),
+(N'InventoryItems',N'RestaurantId',N'int'),
+(N'InventoryItems',N'InventoryCategoryId',N'int'),
+(N'InventoryItems',N'ItemName',N'nvarchar'),
+(N'InventoryItems',N'SKU',N'nvarchar'),
+(N'InventoryItems',N'UnitName',N'nvarchar'),
+(N'InventoryItems',N'CurrentStock',N'decimal'),
+(N'InventoryItems',N'ReorderLevel',N'decimal'),
+(N'InventoryItems',N'CostPrice',N'decimal'),
+(N'InventoryItems',N'IsActive',N'bit'),
+(N'InventoryItems',N'CreatedBy',N'int'),
+(N'InventoryItems',N'CreatedDate',N'datetime2'),
+(N'InventoryItems',N'UpdatedBy',N'int'),
+(N'InventoryItems',N'UpdatedDate',N'datetime2'),
+(N'InventoryItems',N'IsDeleted',N'bit'),
+(N'InventoryItems',N'DeletedBy',N'int'),
+(N'InventoryItems',N'DeletedDate',N'datetime2'),
+(N'StockMovements',N'StockMovementId',N'int'),
+(N'StockMovements',N'RestaurantId',N'int'),
+(N'StockMovements',N'InventoryItemId',N'int'),
+(N'StockMovements',N'MovementType',N'nvarchar'),
+(N'StockMovements',N'Quantity',N'decimal'),
+(N'StockMovements',N'UnitCost',N'decimal'),
+(N'StockMovements',N'ReferenceNumber',N'nvarchar'),
+(N'StockMovements',N'Notes',N'nvarchar'),
+(N'StockMovements',N'MovementDate',N'datetime2'),
+(N'StockMovements',N'CreatedBy',N'int'),
+(N'StockMovements',N'CreatedDate',N'datetime2'),
+(N'StockMovements',N'UpdatedBy',N'int'),
+(N'StockMovements',N'UpdatedDate',N'datetime2'),
+(N'StockMovements',N'IsDeleted',N'bit'),
+(N'StockMovements',N'DeletedBy',N'int'),
+(N'StockMovements',N'DeletedDate',N'datetime2'),
+(N'Suppliers',N'SupplierId',N'int'),
+(N'Suppliers',N'RestaurantId',N'int'),
+(N'Suppliers',N'SupplierName',N'nvarchar'),
+(N'Suppliers',N'ContactPerson',N'nvarchar'),
+(N'Suppliers',N'MobileNumber',N'nvarchar'),
+(N'Suppliers',N'Email',N'nvarchar'),
+(N'Suppliers',N'Address',N'nvarchar'),
+(N'Suppliers',N'TaxRegistrationNumber',N'nvarchar'),
+(N'Suppliers',N'CreatedBy',N'int'),
+(N'Suppliers',N'CreatedDate',N'datetime2'),
+(N'Suppliers',N'UpdatedBy',N'int'),
+(N'Suppliers',N'UpdatedDate',N'datetime2'),
+(N'Suppliers',N'IsDeleted',N'bit'),
+(N'Suppliers',N'DeletedBy',N'int'),
+(N'Suppliers',N'DeletedDate',N'datetime2'),
+(N'PurchaseOrders',N'PurchaseOrderId',N'int'),
+(N'PurchaseOrders',N'RestaurantId',N'int'),
+(N'PurchaseOrders',N'SupplierId',N'int'),
+(N'PurchaseOrders',N'PurchaseOrderNumber',N'nvarchar'),
+(N'PurchaseOrders',N'PurchaseDate',N'date'),
+(N'PurchaseOrders',N'Subtotal',N'decimal'),
+(N'PurchaseOrders',N'TaxAmount',N'decimal'),
+(N'PurchaseOrders',N'TotalAmount',N'decimal'),
+(N'PurchaseOrders',N'PurchaseStatus',N'nvarchar'),
+(N'PurchaseOrders',N'Notes',N'nvarchar'),
+(N'PurchaseOrders',N'CreatedBy',N'int'),
+(N'PurchaseOrders',N'CreatedDate',N'datetime2'),
+(N'PurchaseOrders',N'UpdatedBy',N'int'),
+(N'PurchaseOrders',N'UpdatedDate',N'datetime2'),
+(N'PurchaseOrders',N'IsDeleted',N'bit'),
+(N'PurchaseOrders',N'DeletedBy',N'int'),
+(N'PurchaseOrders',N'DeletedDate',N'datetime2'),
+(N'PurchaseOrderItems',N'PurchaseOrderItemId',N'int'),
+(N'PurchaseOrderItems',N'RestaurantId',N'int'),
+(N'PurchaseOrderItems',N'PurchaseOrderId',N'int'),
+(N'PurchaseOrderItems',N'InventoryItemId',N'int'),
+(N'PurchaseOrderItems',N'Quantity',N'decimal'),
+(N'PurchaseOrderItems',N'UnitCost',N'decimal'),
+(N'PurchaseOrderItems',N'LineTotal',N'decimal'),
+(N'PurchaseOrderItems',N'ReceivedQuantity',N'decimal'),
+(N'PurchaseOrderItems',N'CreatedBy',N'int'),
+(N'PurchaseOrderItems',N'CreatedDate',N'datetime2'),
+(N'PurchaseOrderItems',N'UpdatedBy',N'int'),
+(N'PurchaseOrderItems',N'UpdatedDate',N'datetime2'),
+(N'PurchaseOrderItems',N'IsDeleted',N'bit'),
+(N'PurchaseOrderItems',N'DeletedBy',N'int'),
+(N'PurchaseOrderItems',N'DeletedDate',N'datetime2'),
+(N'SupportTickets',N'SupportTicketId',N'int'),
+(N'SupportTickets',N'RestaurantId',N'int'),
+(N'SupportTickets',N'Subject',N'nvarchar'),
+(N'SupportTickets',N'Description',N'nvarchar'),
+(N'SupportTickets',N'Priority',N'nvarchar'),
+(N'SupportTickets',N'TicketStatus',N'nvarchar'),
+(N'SupportTickets',N'AssignedToUserId',N'int'),
+(N'SupportTickets',N'CreatedBy',N'int'),
+(N'SupportTickets',N'CreatedDate',N'datetime2'),
+(N'SupportTickets',N'UpdatedBy',N'int'),
+(N'SupportTickets',N'UpdatedDate',N'datetime2'),
+(N'SupportTickets',N'IsDeleted',N'bit'),
+(N'SupportTickets',N'DeletedBy',N'int'),
+(N'SupportTickets',N'DeletedDate',N'datetime2'),
+(N'SupportTicketMessages',N'SupportTicketMessageId',N'int'),
+(N'SupportTicketMessages',N'SupportTicketId',N'int'),
+(N'SupportTicketMessages',N'MessageText',N'nvarchar'),
+(N'SupportTicketMessages',N'IsInternal',N'bit'),
+(N'SupportTicketMessages',N'CreatedBy',N'int'),
+(N'SupportTicketMessages',N'CreatedDate',N'datetime2'),
+(N'SupportTicketMessages',N'UpdatedBy',N'int'),
+(N'SupportTicketMessages',N'UpdatedDate',N'datetime2'),
+(N'SupportTicketMessages',N'IsDeleted',N'bit'),
+(N'SupportTicketMessages',N'DeletedBy',N'int'),
+(N'SupportTicketMessages',N'DeletedDate',N'datetime2'),
+(N'AuditLogs',N'AuditLogId',N'int'),
+(N'AuditLogs',N'RestaurantId',N'int'),
+(N'AuditLogs',N'UserId',N'int'),
+(N'AuditLogs',N'EntityName',N'nvarchar'),
+(N'AuditLogs',N'EntityId',N'int'),
+(N'AuditLogs',N'ActionName',N'nvarchar'),
+(N'AuditLogs',N'OldValuesJson',N'nvarchar'),
+(N'AuditLogs',N'NewValuesJson',N'nvarchar'),
+(N'AuditLogs',N'IpAddress',N'nvarchar'),
+(N'AuditLogs',N'CreatedBy',N'int'),
+(N'AuditLogs',N'CreatedDate',N'datetime2'),
+(N'AuditLogs',N'UpdatedBy',N'int'),
+(N'AuditLogs',N'UpdatedDate',N'datetime2'),
+(N'AuditLogs',N'IsDeleted',N'bit'),
+(N'AuditLogs',N'DeletedBy',N'int'),
+(N'AuditLogs',N'DeletedDate',N'datetime2'),
+(N'RefreshTokens',N'RefreshTokenId',N'int'),
+(N'RefreshTokens',N'UserId',N'int'),
+(N'RefreshTokens',N'TokenHash',N'char'),
+(N'RefreshTokens',N'ExpiresDate',N'datetime2'),
+(N'RefreshTokens',N'RevokedDate',N'datetime2'),
+(N'RefreshTokens',N'CreatedBy',N'int'),
+(N'RefreshTokens',N'CreatedDate',N'datetime2'),
+(N'RefreshTokens',N'UpdatedBy',N'int'),
+(N'RefreshTokens',N'UpdatedDate',N'datetime2'),
+(N'RefreshTokens',N'IsDeleted',N'bit'),
+(N'RefreshTokens',N'DeletedBy',N'int'),
+(N'RefreshTokens',N'DeletedDate',N'datetime2'),
+(N'PasswordResetCodes',N'PasswordResetCodeId',N'int'),
+(N'PasswordResetCodes',N'UserId',N'int'),
+(N'PasswordResetCodes',N'CodeHash',N'char'),
+(N'PasswordResetCodes',N'ExpiresDate',N'datetime2'),
+(N'PasswordResetCodes',N'UsedDate',N'datetime2'),
+(N'PasswordResetCodes',N'CreatedBy',N'int'),
+(N'PasswordResetCodes',N'CreatedDate',N'datetime2'),
+(N'PasswordResetCodes',N'UpdatedBy',N'int'),
+(N'PasswordResetCodes',N'UpdatedDate',N'datetime2'),
+(N'PasswordResetCodes',N'IsDeleted',N'bit'),
+(N'PasswordResetCodes',N'DeletedBy',N'int'),
+(N'PasswordResetCodes',N'DeletedDate',N'datetime2'),
+(N'Roles',N'RestaurantId',N'int'),
+(N'Restaurants',N'OpeningTime',N'time'),
+(N'Restaurants',N'ClosingTime',N'time'),
+(N'Restaurants',N'OperatingDaysJson',N'nvarchar'),
+(N'Restaurants',N'RestaurantNameNormalized',N'nvarchar');
 
 IF EXISTS
 (
     SELECT 1
-    FROM sys.columns
-    WHERE (object_id=OBJECT_ID(N'dbo.Users') AND name=N'UserId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Roles') AND name=N'RoleId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Roles') AND name=N'RestaurantId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Permissions') AND name=N'PermissionId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'RolePermissionId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'RoleId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'PermissionId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Restaurants') AND name=N'RestaurantId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'UserRestaurantId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'UserId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'RestaurantId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'RoleId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.SubscriptionPlans') AND name=N'SubscriptionPlanId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'SubscriptionId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'RestaurantId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'SubscriptionPlanId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.SubscriptionAudit') AND name=N'SubscriptionAuditId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.RestaurantSettings') AND name=N'RestaurantSettingId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Categories') AND name=N'CategoryId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Products') AND name=N'ProductId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Floors') AND name=N'FloorId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.RestaurantTables') AND name=N'RestaurantTableId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Orders') AND name=N'OrderId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.OrderItems') AND name=N'OrderItemId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Bills') AND name=N'BillId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Payments') AND name=N'PaymentId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.KitchenTickets') AND name=N'KitchenTicketId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Reservations') AND name=N'ReservationId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.InventoryCategories') AND name=N'InventoryCategoryId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.InventoryItems') AND name=N'InventoryItemId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.StockMovements') AND name=N'StockMovementId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.StockMovements') AND name=N'InventoryItemId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Suppliers') AND name=N'SupplierId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.PurchaseOrders') AND name=N'PurchaseOrderId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.PurchaseOrderItems') AND name=N'PurchaseOrderItemId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.SupportTickets') AND name=N'SupportTicketId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.SupportTicketMessages') AND name=N'SupportTicketMessageId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.AuditLogs') AND name=N'AuditLogId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.RefreshTokens') AND name=N'RefreshTokenId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.PasswordResetCodes') AND name=N'PasswordResetCodeId' AND system_type_id<>56)
+    FROM @ExpectedSchema e
+    LEFT JOIN sys.columns c
+      ON c.object_id=OBJECT_ID(N'dbo.'+e.TableName)
+     AND c.name=e.ColumnName
+    WHERE c.column_id IS NULL
+       OR TYPE_NAME(c.user_type_id)<>e.ExpectedType
 )
 BEGIN
-    SELECT OBJECT_NAME(object_id) AS TableName,name AS ColumnName,TYPE_NAME(user_type_id) AS ActualType
-    FROM sys.columns
-    WHERE (object_id=OBJECT_ID(N'dbo.Users') AND name=N'UserId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Roles') AND name=N'RoleId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Roles') AND name=N'RestaurantId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Permissions') AND name=N'PermissionId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'RolePermissionId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'RoleId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.RolePermissions') AND name=N'PermissionId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Restaurants') AND name=N'RestaurantId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'UserRestaurantId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'UserId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'RestaurantId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'RoleId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.SubscriptionPlans') AND name=N'SubscriptionPlanId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'SubscriptionId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'RestaurantId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'SubscriptionPlanId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.SubscriptionAudit') AND name=N'SubscriptionAuditId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.RestaurantSettings') AND name=N'RestaurantSettingId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Categories') AND name=N'CategoryId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Products') AND name=N'ProductId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Floors') AND name=N'FloorId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.RestaurantTables') AND name=N'RestaurantTableId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Orders') AND name=N'OrderId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.OrderItems') AND name=N'OrderItemId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Bills') AND name=N'BillId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Payments') AND name=N'PaymentId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.KitchenTickets') AND name=N'KitchenTicketId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Reservations') AND name=N'ReservationId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.InventoryCategories') AND name=N'InventoryCategoryId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.InventoryItems') AND name=N'InventoryItemId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.StockMovements') AND name=N'StockMovementId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.StockMovements') AND name=N'InventoryItemId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.Suppliers') AND name=N'SupplierId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.PurchaseOrders') AND name=N'PurchaseOrderId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.PurchaseOrderItems') AND name=N'PurchaseOrderItemId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.SupportTickets') AND name=N'SupportTicketId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.SupportTicketMessages') AND name=N'SupportTicketMessageId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.AuditLogs') AND name=N'AuditLogId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.RefreshTokens') AND name=N'RefreshTokenId' AND system_type_id<>56)
-    OR (object_id=OBJECT_ID(N'dbo.PasswordResetCodes') AND name=N'PasswordResetCodeId' AND system_type_id<>56);
-    THROW 51031,'One or more primary key columns are not INT. Automatic GUID-to-INT conversion is not supported.',1;
+    SELECT e.TableName,e.ColumnName,e.ExpectedType,
+           TYPE_NAME(c.user_type_id) AS ActualType,
+           CASE WHEN OBJECT_ID(N'dbo.'+e.TableName,N'U') IS NULL THEN N'MISSING TABLE'
+                WHEN c.column_id IS NULL THEN N'MISSING COLUMN'
+                ELSE N'TYPE MISMATCH' END AS Problem
+    FROM @ExpectedSchema e
+    LEFT JOIN sys.columns c
+      ON c.object_id=OBJECT_ID(N'dbo.'+e.TableName)
+     AND c.name=e.ColumnName
+    WHERE c.column_id IS NULL
+       OR TYPE_NAME(c.user_type_id)<>e.ExpectedType;
+
+    THROW 51030,'Existing swapDigitDb does not match the complete INT table-column contract. No API procedures were installed after this check.',1;
 END;
 GO
 
