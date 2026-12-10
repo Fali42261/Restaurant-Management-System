@@ -2338,8 +2338,8 @@ public partial class DashboardPage : ContentPage
                     bill.Subtotal,
                     bill.Discount,
                     bill.Tax,
-                    bill.AmountPaid,
-                    0m,
+                    bill.CashReceived,
+                    bill.ChangeAmount,
                     bill.ItemSummary,
                     bill.BillId));
             }
@@ -2529,9 +2529,17 @@ public partial class DashboardPage : ContentPage
     {
         if (sender is not Button { BindingContext: BillRecord bill }) return;
         var details = $"Invoice: {bill.InvoiceNumber}\nCustomer: {bill.Customer}\nTable / Type: {bill.Table}\nItems: {bill.Items}\nSubtotal: ₹{bill.Subtotal:N2}\nDiscount: ₹{bill.Discount:N2}\nTax: ₹{bill.Tax:N2}\nTotal: {bill.AmountText}\nPayment: {bill.PaymentMethod}\nPaid: ₹{bill.CashReceived:N2}\nChange: ₹{bill.Change:N2}\nStatus: {bill.Status}\nCreated: {bill.CreatedText}";
-        var action = await DisplayActionSheet(bill.InvoiceNumber, "Close", null, "Share invoice", "View details");
-        if (action == "Share invoice")
-            await Share.Default.RequestAsync(new ShareTextRequest { Title = bill.InvoiceNumber, Text = details });
+        var action = await DisplayActionSheet(bill.InvoiceNumber, "Close", null, "Share / download invoice", "View details");
+        if (action == "Share / download invoice")
+        {
+            var path = Path.Combine(FileSystem.CacheDirectory, $"{bill.InvoiceNumber}.txt");
+            await File.WriteAllTextAsync(path, details);
+            await Share.Default.RequestAsync(new ShareFileRequest
+            {
+                Title = bill.InvoiceNumber,
+                File = new ShareFile(path)
+            });
+        }
         else if (action == "View details")
             await DisplayAlert(bill.InvoiceNumber, details, "Close");
     }
