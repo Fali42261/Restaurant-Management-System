@@ -1,0 +1,2707 @@
+/*
+================================================================================
+SWAPDIGIT - COMPLETE INT DATABASE INSTALL / ALIGNMENT
+Database: swapDigitDb
+Branch: DevApi
+Purpose:
+  - Create missing base tables without dropping or recreating existing tables.
+  - Preserve all existing data.
+  - Reuse existing INT identity schema and existing object names.
+  - Apply the current API stored-procedure contracts for Auth, Dashboard,
+    Reservations, Reports, Staff, KOT and Store/Godown.
+  - Seed only missing global reference rows.
+  - Fail fast if an existing table is structurally incompatible.
+
+IMPORTANT:
+  - This script contains NO DROP DATABASE, DROP TABLE, TRUNCATE or data wipe.
+  - Existing tables are never recreated.
+  - It does not convert a GUID schema to INT. If a GUID/old schema is detected,
+    execution stops and requires a separately reviewed data migration.
+  - Take a SQL backup before running any schema migration.
+  - Run this single script in SSMS against the intended SQL Server instance.
+================================================================================
+*/
+/*
+===============================================================================
+SWAPDIGIT - FRESH DATABASE TABLE STRUCTURE
+Database : swapDigitDb
+Phase    : 01 - Database + Tables + PK/FK + Constraints + Indexes
+Run      : SQL Server Management Studio (SSMS)
+WARNING  : DESTRUCTIVE. This script DROPS the existing swapDigitDb database.
+           Take/verify a backup before execution.
+===============================================================================
+
+DESIGN RULES
+1. Every table has its own <TableName>Id INT IDENTITY(1,1) primary key.
+2. Foreign-key columns use the referenced table's exact PK name and INT type.
+3. Every table has CreatedBy, CreatedDate, UpdatedBy, UpdatedDate,
+   IsDeleted, DeletedBy, DeletedDate.
+4. CreatedBy / UpdatedBy / DeletedBy are nullable INT FKs to Users.UserId.
+5. Restaurant-owned data carries RestaurantId; global catalog tables do not.
+6. Stored procedures are intentionally NOT included in this phase.
+7. RLS policies are intentionally deferred until tenant procedures/session
+   context are finalized and tested. RestaurantId + FK/index groundwork is here.
+===============================================================================
+*/
+
+USE master;
+GO
+IF DB_ID(N'swapDigitDb') IS NULL
+    CREATE DATABASE [swapDigitDb];
+GO
+USE [swapDigitDb];
+GO
+
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET NUMERIC_ROUNDABORT OFF;
+GO
+
+/* ============================================================================
+   01. IDENTITY, ACCESS & TENANT FOUNDATION
+============================================================================ */
+
+IF OBJECT_ID(N'dbo.Users',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Users
+(
+    UserId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Users PRIMARY KEY,
+    FullName NVARCHAR(150) NOT NULL,
+    Email NVARCHAR(256) NOT NULL,
+    MobileNumber NVARCHAR(25) NULL,
+    PasswordHash NVARCHAR(500) NOT NULL,
+    IsEmailVerified BIT NOT NULL CONSTRAINT DF_Users_IsEmailVerified DEFAULT(0),
+    IsActive BIT NOT NULL CONSTRAINT DF_Users_IsActive DEFAULT(1),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Users_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_Users_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.Roles',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Roles
+(
+    RoleId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Roles PRIMARY KEY,
+    RoleName NVARCHAR(60) NOT NULL,
+    RestaurantId INT NULL,
+    Description NVARCHAR(250) NULL,
+    IsSystemRole BIT NOT NULL CONSTRAINT DF_Roles_IsSystemRole DEFAULT(0),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Roles_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_Roles_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.Permissions',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Permissions
+(
+    PermissionId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Permissions PRIMARY KEY,
+    PermissionCode NVARCHAR(100) NOT NULL,
+    PermissionName NVARCHAR(150) NOT NULL,
+    ModuleName NVARCHAR(80) NOT NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Permissions_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_Permissions_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT UQ_Permissions_PermissionCode UNIQUE(PermissionCode)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.RolePermissions',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.RolePermissions
+(
+    RolePermissionId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_RolePermissions PRIMARY KEY,
+    RoleId INT NOT NULL,
+    PermissionId INT NOT NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_RolePermissions_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_RolePermissions_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_RolePermissions_Roles FOREIGN KEY(RoleId) REFERENCES dbo.Roles(RoleId),
+    CONSTRAINT FK_RolePermissions_Permissions FOREIGN KEY(PermissionId) REFERENCES dbo.Permissions(PermissionId),
+    CONSTRAINT UQ_RolePermissions_Role_Permission UNIQUE(RoleId, PermissionId)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.Restaurants',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Restaurants
+(
+    RestaurantId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Restaurants PRIMARY KEY,
+    RestaurantName NVARCHAR(180) NOT NULL,
+    RestaurantCode NVARCHAR(40) NULL,
+    Email NVARCHAR(256) NULL,
+    PhoneNumber NVARCHAR(25) NULL,
+    AddressLine1 NVARCHAR(250) NULL,
+    AddressLine2 NVARCHAR(250) NULL,
+    City NVARCHAR(100) NULL,
+    State NVARCHAR(100) NULL,
+    PostalCode NVARCHAR(20) NULL,
+    Country NVARCHAR(100) NULL,
+    TimeZoneId NVARCHAR(100) NULL,
+    LogoUrl NVARCHAR(1000) NULL,
+    IsActive BIT NOT NULL CONSTRAINT DF_Restaurants_IsActive DEFAULT(1),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Restaurants_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_Restaurants_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT CK_Restaurants_RestaurantName CHECK(LEN(LTRIM(RTRIM(RestaurantName)))>0)
+);
+GO
+END;
+GO
+
+/* One user can belong to many restaurants and have a different role per restaurant. */
+/* Enforce unique restaurant names (case-insensitive and whitespace-trimmed). */
+IF COL_LENGTH(N'dbo.Restaurants',N'RestaurantNameNormalized') IS NULL
+BEGIN
+    ALTER TABLE dbo.Restaurants
+    ADD RestaurantNameNormalized AS LOWER(LTRIM(RTRIM(RestaurantName))) PERSISTED;
+END;
+GO
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Restaurants') AND name=N'UX_Restaurants_Name_Active')
+    CREATE UNIQUE INDEX UX_Restaurants_Name_Active ON dbo.Restaurants(RestaurantNameNormalized) WHERE IsDeleted=0;
+GO
+
+IF OBJECT_ID(N'dbo.UserRestaurants',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.UserRestaurants
+(
+    UserRestaurantId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_UserRestaurants PRIMARY KEY,
+    UserId INT NOT NULL,
+    RestaurantId INT NOT NULL,
+    RoleId INT NOT NULL,
+    IsDefaultRestaurant BIT NOT NULL CONSTRAINT DF_UserRestaurants_IsDefault DEFAULT(0),
+    JoinedDate DATETIME2(0) NOT NULL CONSTRAINT DF_UserRestaurants_JoinedDate DEFAULT(SYSUTCDATETIME()),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_UserRestaurants_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_UserRestaurants_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_UserRestaurants_Users FOREIGN KEY(UserId) REFERENCES dbo.Users(UserId),
+    CONSTRAINT FK_UserRestaurants_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_UserRestaurants_Roles FOREIGN KEY(RoleId) REFERENCES dbo.Roles(RoleId),
+    CONSTRAINT UQ_UserRestaurants_User_Restaurant UNIQUE(UserId, RestaurantId)
+);
+GO
+END;
+GO
+
+/* ============================================================================
+   02. SUBSCRIPTIONS & RESTAURANT SETTINGS
+============================================================================ */
+
+IF OBJECT_ID(N'dbo.SubscriptionPlans',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.SubscriptionPlans
+(
+    SubscriptionPlanId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SubscriptionPlans PRIMARY KEY,
+    PlanCode NVARCHAR(40) NOT NULL,
+    PlanName NVARCHAR(100) NOT NULL,
+    Description NVARCHAR(500) NULL,
+    MonthlyPrice DECIMAL(18,2) NOT NULL CONSTRAINT DF_SubscriptionPlans_MonthlyPrice DEFAULT(0),
+    QuarterlyPrice DECIMAL(18,2) NOT NULL CONSTRAINT DF_SubscriptionPlans_QuarterlyPrice DEFAULT(0),
+    YearlyPrice DECIMAL(18,2) NOT NULL CONSTRAINT DF_SubscriptionPlans_YearlyPrice DEFAULT(0),
+    TrialDays INT NOT NULL CONSTRAINT DF_SubscriptionPlans_TrialDays DEFAULT(0),
+    FeaturesJson NVARCHAR(MAX) NULL,
+    IsActive BIT NOT NULL CONSTRAINT DF_SubscriptionPlans_IsActive DEFAULT(1),
+    SortOrder INT NOT NULL CONSTRAINT DF_SubscriptionPlans_SortOrder DEFAULT(0),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_SubscriptionPlans_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_SubscriptionPlans_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT UQ_SubscriptionPlans_PlanCode UNIQUE(PlanCode),
+    CONSTRAINT CK_SubscriptionPlans_Prices CHECK(MonthlyPrice>=0 AND QuarterlyPrice>=0 AND YearlyPrice>=0 AND TrialDays>=0)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.Subscriptions',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Subscriptions
+(
+    SubscriptionId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Subscriptions PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    SubscriptionPlanId INT NOT NULL,
+    StartsDate DATETIME2(0) NOT NULL,
+    EndDate DATETIME2(0) NOT NULL,
+    Status NVARCHAR(30) NOT NULL,
+    BillingCycle NVARCHAR(20) NOT NULL,
+    Amount DECIMAL(18,2) NOT NULL CONSTRAINT DF_Subscriptions_Amount DEFAULT(0),
+    AutoRenew BIT NOT NULL CONSTRAINT DF_Subscriptions_AutoRenew DEFAULT(0),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Subscriptions_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_Subscriptions_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_Subscriptions_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_Subscriptions_SubscriptionPlans FOREIGN KEY(SubscriptionPlanId) REFERENCES dbo.SubscriptionPlans(SubscriptionPlanId),
+    CONSTRAINT CK_Subscriptions_Dates CHECK(EndDate>=StartsDate),
+    CONSTRAINT CK_Subscriptions_Amount CHECK(Amount>=0)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.SubscriptionAudit',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.SubscriptionAudit
+(
+    SubscriptionAuditId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SubscriptionAudit PRIMARY KEY,
+    SubscriptionId INT NOT NULL,
+    RestaurantId INT NOT NULL,
+    ActionType NVARCHAR(40) NOT NULL,
+    OldValuesJson NVARCHAR(MAX) NULL,
+    NewValuesJson NVARCHAR(MAX) NULL,
+    ActionDate DATETIME2(0) NOT NULL CONSTRAINT DF_SubscriptionAudit_ActionDate DEFAULT(SYSUTCDATETIME()),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_SubscriptionAudit_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_SubscriptionAudit_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_SubscriptionAudit_Subscriptions FOREIGN KEY(SubscriptionId) REFERENCES dbo.Subscriptions(SubscriptionId),
+    CONSTRAINT FK_SubscriptionAudit_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.RestaurantSettings',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.RestaurantSettings
+(
+    RestaurantSettingId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_RestaurantSettings PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    SettingKey NVARCHAR(120) NOT NULL,
+    SettingValue NVARCHAR(MAX) NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_RestaurantSettings_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_RestaurantSettings_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_RestaurantSettings_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT UQ_RestaurantSettings_Restaurant_Key UNIQUE(RestaurantId, SettingKey)
+);
+GO
+END;
+GO
+
+/* ============================================================================
+   03. MENU, CATEGORIES & PRODUCTS
+============================================================================ */
+
+IF OBJECT_ID(N'dbo.Categories',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Categories
+(
+    CategoryId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Categories PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    CategoryName NVARCHAR(120) NOT NULL,
+    Description NVARCHAR(500) NULL,
+    SortOrder INT NOT NULL CONSTRAINT DF_Categories_SortOrder DEFAULT(0),
+    IsActive BIT NOT NULL CONSTRAINT DF_Categories_IsActive DEFAULT(1),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Categories_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_Categories_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_Categories_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT UQ_Categories_Restaurant_Name UNIQUE(RestaurantId, CategoryName)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.Products',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Products
+(
+    ProductId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Products PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    CategoryId INT NULL,
+    ProductName NVARCHAR(160) NOT NULL,
+    Description NVARCHAR(1000) NULL,
+    SKU NVARCHAR(60) NULL,
+    Price DECIMAL(18,2) NOT NULL,
+    ImageUrl NVARCHAR(1000) NULL,
+    IsAvailable BIT NOT NULL CONSTRAINT DF_Products_IsAvailable DEFAULT(1),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Products_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_Products_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_Products_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_Products_Categories FOREIGN KEY(CategoryId) REFERENCES dbo.Categories(CategoryId),
+    CONSTRAINT CK_Products_Price CHECK(Price>=0)
+);
+GO
+END;
+GO
+
+/* ============================================================================
+   04. FLOOR & TABLE MANAGEMENT
+============================================================================ */
+
+IF OBJECT_ID(N'dbo.Floors',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Floors
+(
+    FloorId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Floors PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    FloorName NVARCHAR(100) NOT NULL,
+    SortOrder INT NOT NULL CONSTRAINT DF_Floors_SortOrder DEFAULT(0),
+    IsActive BIT NOT NULL CONSTRAINT DF_Floors_IsActive DEFAULT(1),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Floors_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_Floors_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_Floors_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT UQ_Floors_Restaurant_Name UNIQUE(RestaurantId, FloorName)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.RestaurantTables',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.RestaurantTables
+(
+    RestaurantTableId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_RestaurantTables PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    FloorId INT NOT NULL,
+    TableName NVARCHAR(50) NOT NULL,
+    Capacity INT NOT NULL,
+    TableStatus NVARCHAR(30) NOT NULL CONSTRAINT DF_RestaurantTables_Status DEFAULT('Available'),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_RestaurantTables_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_RestaurantTables_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_RestaurantTables_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_RestaurantTables_Floors FOREIGN KEY(FloorId) REFERENCES dbo.Floors(FloorId),
+    CONSTRAINT CK_RestaurantTables_Capacity CHECK(Capacity>0),
+    CONSTRAINT UQ_RestaurantTables_Restaurant_Table UNIQUE(RestaurantId, TableName)
+);
+GO
+END;
+GO
+
+/* ============================================================================
+   05. ORDERS, POS, BILLING & PAYMENTS
+============================================================================ */
+
+IF OBJECT_ID(N'dbo.Orders',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Orders
+(
+    OrderId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Orders PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    OrderNumber NVARCHAR(40) NOT NULL,
+    OrderType NVARCHAR(30) NOT NULL,
+    RestaurantTableId INT NULL,
+    CustomerName NVARCHAR(150) NULL,
+    CustomerMobile NVARCHAR(25) NULL,
+    Subtotal DECIMAL(18,2) NOT NULL,
+    DiscountAmount DECIMAL(18,2) NOT NULL CONSTRAINT DF_Orders_Discount DEFAULT(0),
+    TaxAmount DECIMAL(18,2) NOT NULL CONSTRAINT DF_Orders_Tax DEFAULT(0),
+    ServiceCharge DECIMAL(18,2) NOT NULL CONSTRAINT DF_Orders_ServiceCharge DEFAULT(0),
+    TotalAmount DECIMAL(18,2) NOT NULL,
+    OrderStatus NVARCHAR(30) NOT NULL CONSTRAINT DF_Orders_Status DEFAULT('Placed'),
+    PaymentStatus NVARCHAR(30) NOT NULL CONSTRAINT DF_Orders_PaymentStatus DEFAULT('Pending'),
+    Notes NVARCHAR(1000) NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Orders_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_Orders_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_Orders_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_Orders_RestaurantTables FOREIGN KEY(RestaurantTableId) REFERENCES dbo.RestaurantTables(RestaurantTableId),
+    CONSTRAINT UQ_Orders_Restaurant_OrderNumber UNIQUE(RestaurantId, OrderNumber),
+    CONSTRAINT CK_Orders_Amounts CHECK(Subtotal>=0 AND DiscountAmount>=0 AND TaxAmount>=0 AND ServiceCharge>=0 AND TotalAmount>=0)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.OrderItems',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.OrderItems
+(
+    OrderItemId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_OrderItems PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    OrderId INT NOT NULL,
+    ProductId INT NOT NULL,
+    ProductName NVARCHAR(160) NOT NULL,
+    Quantity DECIMAL(18,3) NOT NULL,
+    UnitPrice DECIMAL(18,2) NOT NULL,
+    DiscountAmount DECIMAL(18,2) NOT NULL CONSTRAINT DF_OrderItems_Discount DEFAULT(0),
+    LineTotal DECIMAL(18,2) NOT NULL,
+    Notes NVARCHAR(500) NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_OrderItems_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_OrderItems_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_OrderItems_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_OrderItems_Orders FOREIGN KEY(OrderId) REFERENCES dbo.Orders(OrderId),
+    CONSTRAINT FK_OrderItems_Products FOREIGN KEY(ProductId) REFERENCES dbo.Products(ProductId),
+    CONSTRAINT CK_OrderItems_Quantity CHECK(Quantity>0),
+    CONSTRAINT CK_OrderItems_Amounts CHECK(UnitPrice>=0 AND DiscountAmount>=0 AND LineTotal>=0)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.Bills',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Bills
+(
+    BillId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Bills PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    OrderId INT NULL,
+    InvoiceNumber NVARCHAR(50) NOT NULL,
+    Subtotal DECIMAL(18,2) NOT NULL,
+    DiscountAmount DECIMAL(18,2) NOT NULL CONSTRAINT DF_Bills_Discount DEFAULT(0),
+    TaxAmount DECIMAL(18,2) NOT NULL CONSTRAINT DF_Bills_Tax DEFAULT(0),
+    TotalAmount DECIMAL(18,2) NOT NULL,
+    AmountPaid DECIMAL(18,2) NOT NULL CONSTRAINT DF_Bills_AmountPaid DEFAULT(0),
+    BalanceAmount AS (TotalAmount-AmountPaid) PERSISTED,
+    BillStatus NVARCHAR(30) NOT NULL CONSTRAINT DF_Bills_Status DEFAULT('Unpaid'),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Bills_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_Bills_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_Bills_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_Bills_Orders FOREIGN KEY(OrderId) REFERENCES dbo.Orders(OrderId),
+    CONSTRAINT UQ_Bills_Restaurant_Invoice UNIQUE(RestaurantId, InvoiceNumber),
+    CONSTRAINT CK_Bills_Amounts CHECK(Subtotal>=0 AND DiscountAmount>=0 AND TaxAmount>=0 AND TotalAmount>=0 AND AmountPaid>=0)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.Payments',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Payments
+(
+    PaymentId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Payments PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    OrderId INT NULL,
+    BillId INT NULL,
+    PaymentReference NVARCHAR(80) NULL,
+    PaymentMethod NVARCHAR(30) NOT NULL,
+    Amount DECIMAL(18,2) NOT NULL,
+    PaymentStatus NVARCHAR(30) NOT NULL CONSTRAINT DF_Payments_Status DEFAULT('Completed'),
+    PaidDate DATETIME2(0) NOT NULL CONSTRAINT DF_Payments_PaidDate DEFAULT(SYSUTCDATETIME()),
+    Notes NVARCHAR(500) NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Payments_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_Payments_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_Payments_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_Payments_Orders FOREIGN KEY(OrderId) REFERENCES dbo.Orders(OrderId),
+    CONSTRAINT FK_Payments_Bills FOREIGN KEY(BillId) REFERENCES dbo.Bills(BillId),
+    CONSTRAINT CK_Payments_Amount CHECK(Amount>0)
+);
+GO
+END;
+GO
+
+/* ============================================================================
+   06. KITCHEN & RESERVATIONS
+============================================================================ */
+
+IF OBJECT_ID(N'dbo.KitchenTickets',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.KitchenTickets
+(
+    KitchenTicketId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_KitchenTickets PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    OrderId INT NOT NULL,
+    TicketNumber NVARCHAR(40) NULL,
+    TicketStatus NVARCHAR(30) NOT NULL CONSTRAINT DF_KitchenTickets_Status DEFAULT('New'),
+    StartedDate DATETIME2(0) NULL,
+    CompletedDate DATETIME2(0) NULL,
+    Notes NVARCHAR(500) NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_KitchenTickets_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_KitchenTickets_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_KitchenTickets_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_KitchenTickets_Orders FOREIGN KEY(OrderId) REFERENCES dbo.Orders(OrderId)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.Reservations',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Reservations
+(
+    ReservationId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Reservations PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    RestaurantTableId INT NULL,
+    GuestName NVARCHAR(150) NOT NULL,
+    MobileNumber NVARCHAR(25) NOT NULL,
+    GuestEmail NVARCHAR(256) NULL,
+    ReservationDate DATE NOT NULL,
+    ReservationTime TIME(0) NOT NULL,
+    GuestCount INT NOT NULL,
+    ReservationStatus NVARCHAR(30) NOT NULL CONSTRAINT DF_Reservations_Status DEFAULT('Pending'),
+    SpecialRequest NVARCHAR(1000) NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Reservations_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_Reservations_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_Reservations_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_Reservations_RestaurantTables FOREIGN KEY(RestaurantTableId) REFERENCES dbo.RestaurantTables(RestaurantTableId),
+    CONSTRAINT CK_Reservations_GuestCount CHECK(GuestCount>0)
+);
+GO
+END;
+GO
+
+/* ============================================================================
+   07. STORE, GODOWN, INVENTORY, SUPPLIERS & PURCHASE
+============================================================================ */
+
+IF OBJECT_ID(N'dbo.InventoryCategories',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.InventoryCategories
+(
+    InventoryCategoryId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_InventoryCategories PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    CategoryName NVARCHAR(120) NOT NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_InventoryCategories_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_InventoryCategories_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_InventoryCategories_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT UQ_InventoryCategories_Restaurant_Name UNIQUE(RestaurantId, CategoryName)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.InventoryItems',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.InventoryItems
+(
+    InventoryItemId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_InventoryItems PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    InventoryCategoryId INT NULL,
+    ItemName NVARCHAR(160) NOT NULL,
+    SKU NVARCHAR(60) NULL,
+    UnitName NVARCHAR(30) NOT NULL,
+    CurrentStock DECIMAL(18,3) NOT NULL CONSTRAINT DF_InventoryItems_CurrentStock DEFAULT(0),
+    ReorderLevel DECIMAL(18,3) NOT NULL CONSTRAINT DF_InventoryItems_ReorderLevel DEFAULT(0),
+    CostPrice DECIMAL(18,2) NOT NULL CONSTRAINT DF_InventoryItems_CostPrice DEFAULT(0),
+    IsActive BIT NOT NULL CONSTRAINT DF_InventoryItems_IsActive DEFAULT(1),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_InventoryItems_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_InventoryItems_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_InventoryItems_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_InventoryItems_InventoryCategories FOREIGN KEY(InventoryCategoryId) REFERENCES dbo.InventoryCategories(InventoryCategoryId),
+    CONSTRAINT CK_InventoryItems_Stock CHECK(CurrentStock>=0 AND ReorderLevel>=0 AND CostPrice>=0)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.StockMovements',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.StockMovements
+(
+    StockMovementId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_StockMovements PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    InventoryItemId INT NOT NULL,
+    MovementType NVARCHAR(10) NOT NULL,
+    Quantity DECIMAL(18,3) NOT NULL,
+    UnitCost DECIMAL(18,2) NULL,
+    ReferenceNumber NVARCHAR(100) NULL,
+    Notes NVARCHAR(500) NULL,
+    MovementDate DATETIME2(0) NOT NULL CONSTRAINT DF_StockMovements_MovementDate DEFAULT(SYSUTCDATETIME()),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_StockMovements_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_StockMovements_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_StockMovements_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_StockMovements_InventoryItems FOREIGN KEY(InventoryItemId) REFERENCES dbo.InventoryItems(InventoryItemId),
+    CONSTRAINT CK_StockMovements_Type CHECK(MovementType IN('IN','OUT','ADJUSTMENT')),
+    CONSTRAINT CK_StockMovements_Quantity CHECK(Quantity>0)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.Suppliers',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Suppliers
+(
+    SupplierId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Suppliers PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    SupplierName NVARCHAR(180) NOT NULL,
+    ContactPerson NVARCHAR(150) NULL,
+    MobileNumber NVARCHAR(25) NULL,
+    Email NVARCHAR(256) NULL,
+    Address NVARCHAR(500) NULL,
+    TaxRegistrationNumber NVARCHAR(50) NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Suppliers_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_Suppliers_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_Suppliers_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.PurchaseOrders',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.PurchaseOrders
+(
+    PurchaseOrderId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PurchaseOrders PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    SupplierId INT NOT NULL,
+    PurchaseOrderNumber NVARCHAR(50) NOT NULL,
+    PurchaseDate DATE NOT NULL,
+    Subtotal DECIMAL(18,2) NOT NULL,
+    TaxAmount DECIMAL(18,2) NOT NULL CONSTRAINT DF_PurchaseOrders_Tax DEFAULT(0),
+    TotalAmount DECIMAL(18,2) NOT NULL,
+    PurchaseStatus NVARCHAR(30) NOT NULL CONSTRAINT DF_PurchaseOrders_Status DEFAULT('Draft'),
+    Notes NVARCHAR(1000) NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_PurchaseOrders_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_PurchaseOrders_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_PurchaseOrders_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_PurchaseOrders_Suppliers FOREIGN KEY(SupplierId) REFERENCES dbo.Suppliers(SupplierId),
+    CONSTRAINT UQ_PurchaseOrders_Restaurant_Number UNIQUE(RestaurantId, PurchaseOrderNumber),
+    CONSTRAINT CK_PurchaseOrders_Amounts CHECK(Subtotal>=0 AND TaxAmount>=0 AND TotalAmount>=0)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.PurchaseOrderItems',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.PurchaseOrderItems
+(
+    PurchaseOrderItemId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PurchaseOrderItems PRIMARY KEY,
+    RestaurantId INT NOT NULL,
+    PurchaseOrderId INT NOT NULL,
+    InventoryItemId INT NOT NULL,
+    Quantity DECIMAL(18,3) NOT NULL,
+    UnitCost DECIMAL(18,2) NOT NULL,
+    LineTotal DECIMAL(18,2) NOT NULL,
+    ReceivedQuantity DECIMAL(18,3) NOT NULL CONSTRAINT DF_PurchaseOrderItems_Received DEFAULT(0),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_PurchaseOrderItems_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_PurchaseOrderItems_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_PurchaseOrderItems_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_PurchaseOrderItems_PurchaseOrders FOREIGN KEY(PurchaseOrderId) REFERENCES dbo.PurchaseOrders(PurchaseOrderId),
+    CONSTRAINT FK_PurchaseOrderItems_InventoryItems FOREIGN KEY(InventoryItemId) REFERENCES dbo.InventoryItems(InventoryItemId),
+    CONSTRAINT CK_PurchaseOrderItems_Quantities CHECK(Quantity>0 AND ReceivedQuantity>=0 AND ReceivedQuantity<=Quantity),
+    CONSTRAINT CK_PurchaseOrderItems_Cost CHECK(UnitCost>=0 AND LineTotal>=0)
+);
+GO
+END;
+GO
+
+/* ============================================================================
+   08. SUPPORT & AUDIT
+============================================================================ */
+
+IF OBJECT_ID(N'dbo.SupportTickets',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.SupportTickets
+(
+    SupportTicketId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SupportTickets PRIMARY KEY,
+    RestaurantId INT NULL,
+    Subject NVARCHAR(200) NOT NULL,
+    Description NVARCHAR(MAX) NOT NULL,
+    Priority NVARCHAR(20) NOT NULL CONSTRAINT DF_SupportTickets_Priority DEFAULT('Normal'),
+    TicketStatus NVARCHAR(30) NOT NULL CONSTRAINT DF_SupportTickets_Status DEFAULT('Open'),
+    AssignedToUserId INT NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_SupportTickets_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_SupportTickets_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_SupportTickets_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_SupportTickets_AssignedTo FOREIGN KEY(AssignedToUserId) REFERENCES dbo.Users(UserId)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.SupportTicketMessages',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.SupportTicketMessages
+(
+    SupportTicketMessageId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SupportTicketMessages PRIMARY KEY,
+    SupportTicketId INT NOT NULL,
+    MessageText NVARCHAR(MAX) NOT NULL,
+    IsInternal BIT NOT NULL CONSTRAINT DF_SupportTicketMessages_IsInternal DEFAULT(0),
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_SupportTicketMessages_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_SupportTicketMessages_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_SupportTicketMessages_SupportTickets FOREIGN KEY(SupportTicketId) REFERENCES dbo.SupportTickets(SupportTicketId)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.AuditLogs',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.AuditLogs
+(
+    AuditLogId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_AuditLogs PRIMARY KEY,
+    RestaurantId INT NULL,
+    UserId INT NULL,
+    EntityName NVARCHAR(128) NOT NULL,
+    EntityId INT NULL,
+    ActionName NVARCHAR(40) NOT NULL,
+    OldValuesJson NVARCHAR(MAX) NULL,
+    NewValuesJson NVARCHAR(MAX) NULL,
+    IpAddress NVARCHAR(64) NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_AuditLogs_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_AuditLogs_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_AuditLogs_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
+    CONSTRAINT FK_AuditLogs_Users FOREIGN KEY(UserId) REFERENCES dbo.Users(UserId)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.RefreshTokens',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.RefreshTokens
+(
+    RefreshTokenId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_RefreshTokens PRIMARY KEY,
+    UserId INT NOT NULL,
+    TokenHash CHAR(64) NOT NULL,
+    ExpiresDate DATETIME2(0) NOT NULL,
+    RevokedDate DATETIME2(0) NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_RefreshTokens_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_RefreshTokens_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_RefreshTokens_Users FOREIGN KEY(UserId) REFERENCES dbo.Users(UserId)
+);
+GO
+END;
+GO
+
+IF OBJECT_ID(N'dbo.PasswordResetCodes',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.PasswordResetCodes
+(
+    PasswordResetCodeId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PasswordResetCodes PRIMARY KEY,
+    UserId INT NOT NULL,
+    CodeHash CHAR(64) NOT NULL,
+    ExpiresDate DATETIME2(0) NOT NULL,
+    UsedDate DATETIME2(0) NULL,
+    CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_PasswordResetCodes_CreatedDate DEFAULT(SYSUTCDATETIME()),
+    UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
+    IsDeleted BIT NOT NULL CONSTRAINT DF_PasswordResetCodes_IsDeleted DEFAULT(0),
+    DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
+    CONSTRAINT FK_PasswordResetCodes_Users FOREIGN KEY(UserId) REFERENCES dbo.Users(UserId)
+);
+GO
+END;
+GO
+
+
+/* Multi-tenant roles: system roles are global; custom roles belong to a restaurant. */
+IF COL_LENGTH(N'dbo.Roles',N'RestaurantId') IS NULL
+    ALTER TABLE dbo.Roles ADD RestaurantId INT NULL;
+IF EXISTS(SELECT 1 FROM sys.key_constraints WHERE parent_object_id=OBJECT_ID(N'dbo.Roles') AND name=N'UQ_Roles_RoleName')
+    ALTER TABLE dbo.Roles DROP CONSTRAINT UQ_Roles_RoleName;
+IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'dbo.Roles') AND name=N'FK_Roles_Restaurants')
+    ALTER TABLE dbo.Roles WITH CHECK ADD CONSTRAINT FK_Roles_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId);
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Roles') AND name=N'UX_Roles_System_RoleName')
+    CREATE UNIQUE INDEX UX_Roles_System_RoleName ON dbo.Roles(RoleName) WHERE IsSystemRole=1 AND IsDeleted=0 AND RestaurantId IS NULL;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Roles') AND name=N'UX_Roles_Restaurant_RoleName')
+    CREATE UNIQUE INDEX UX_Roles_Restaurant_RoleName ON dbo.Roles(RestaurantId,RoleName) WHERE RestaurantId IS NOT NULL AND IsDeleted=0;
+GO
+
+/* ============================================================================
+   09. STANDARD AUDIT USER FOREIGN KEYS
+   Added after all tables exist (including Users) to avoid creation-order issues.
+============================================================================ */
+
+DECLARE @AuditTables TABLE(TableName SYSNAME PRIMARY KEY);
+INSERT @AuditTables(TableName) VALUES
+(N'Users'),(N'Roles'),(N'Permissions'),(N'RolePermissions'),(N'Restaurants'),
+(N'UserRestaurants'),(N'SubscriptionPlans'),(N'Subscriptions'),(N'SubscriptionAudit'),
+(N'RestaurantSettings'),(N'Categories'),(N'Products'),(N'Floors'),(N'RestaurantTables'),
+(N'Orders'),(N'OrderItems'),(N'Bills'),(N'Payments'),(N'KitchenTickets'),(N'Reservations'),
+(N'InventoryCategories'),(N'InventoryItems'),(N'StockMovements'),(N'Suppliers'),
+(N'PurchaseOrders'),(N'PurchaseOrderItems'),(N'SupportTickets'),(N'SupportTicketMessages'),
+(N'AuditLogs'),(N'RefreshTokens'),(N'PasswordResetCodes');
+
+DECLARE @TableName SYSNAME, @Sql NVARCHAR(MAX);
+DECLARE AuditCursor CURSOR LOCAL FAST_FORWARD FOR SELECT TableName FROM @AuditTables;
+OPEN AuditCursor;
+FETCH NEXT FROM AuditCursor INTO @TableName;
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    SET @Sql = N'
+      IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N''dbo.' + @TableName + N'') AND name=N''FK_' + @TableName + N'_CreatedBy'')
+        ALTER TABLE dbo.' + QUOTENAME(@TableName) + N' WITH CHECK ADD CONSTRAINT ' + QUOTENAME(N'FK_' + @TableName + N'_CreatedBy') + N' FOREIGN KEY(CreatedBy) REFERENCES dbo.Users(UserId);
+      IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N''dbo.' + @TableName + N'') AND name=N''FK_' + @TableName + N'_UpdatedBy'')
+        ALTER TABLE dbo.' + QUOTENAME(@TableName) + N' WITH CHECK ADD CONSTRAINT ' + QUOTENAME(N'FK_' + @TableName + N'_UpdatedBy') + N' FOREIGN KEY(UpdatedBy) REFERENCES dbo.Users(UserId);
+      IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N''dbo.' + @TableName + N'') AND name=N''FK_' + @TableName + N'_DeletedBy'')
+        ALTER TABLE dbo.' + QUOTENAME(@TableName) + N' WITH CHECK ADD CONSTRAINT ' + QUOTENAME(N'FK_' + @TableName + N'_DeletedBy') + N' FOREIGN KEY(DeletedBy) REFERENCES dbo.Users(UserId);';
+    EXEC sys.sp_executesql @Sql;
+    FETCH NEXT FROM AuditCursor INTO @TableName;
+END
+CLOSE AuditCursor;
+DEALLOCATE AuditCursor;
+GO
+
+
+/* Stop rather than silently modifying existing duplicate account data. */
+IF EXISTS(SELECT 1 FROM dbo.Users WHERE IsDeleted=0 GROUP BY Email HAVING COUNT_BIG(*)>1)
+    THROW 51020,'Duplicate active email addresses exist in dbo.Users. Resolve duplicates before unique indexes.',1;
+IF EXISTS(SELECT 1 FROM dbo.Users WHERE IsDeleted=0 AND MobileNumber IS NOT NULL GROUP BY MobileNumber HAVING COUNT_BIG(*)>1)
+    THROW 51021,'Duplicate active mobile numbers exist in dbo.Users. Resolve duplicates before unique indexes.',1;
+IF EXISTS(SELECT 1 FROM dbo.Restaurants WHERE IsDeleted=0 GROUP BY LOWER(LTRIM(RTRIM(RestaurantName))) HAVING COUNT_BIG(*)>1)
+    THROW 51022,'Duplicate active restaurant names exist. Resolve duplicates before unique index.',1;
+IF EXISTS(SELECT 1 FROM dbo.Restaurants WHERE IsDeleted=0 AND RestaurantCode IS NOT NULL GROUP BY RestaurantCode HAVING COUNT_BIG(*)>1)
+    THROW 51023,'Duplicate active restaurant codes exist. Resolve duplicates before unique index.',1;
+GO
+
+/* ============================================================================
+   10. INDEXES FOR TENANT FILTERS, FK JOINS & COMMON LOOKUPS
+============================================================================ */
+
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Users') AND name=N'UX_Users_Email_Active')
+BEGIN
+    CREATE UNIQUE INDEX UX_Users_Email_Active ON dbo.Users(Email) WHERE IsDeleted=0;
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Restaurants') AND name=N'UX_Restaurants_RestaurantCode_Active')
+BEGIN
+    CREATE UNIQUE INDEX UX_Restaurants_RestaurantCode_Active ON dbo.Restaurants(RestaurantCode) WHERE RestaurantCode IS NOT NULL AND IsDeleted=0;
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Users') AND name=N'UX_Users_Mobile_Active')
+BEGIN
+    CREATE UNIQUE INDEX UX_Users_Mobile_Active ON dbo.Users(MobileNumber) WHERE MobileNumber IS NOT NULL AND IsDeleted=0;
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'IX_UserRestaurants_UserId')
+BEGIN
+    CREATE INDEX IX_UserRestaurants_UserId ON dbo.UserRestaurants(UserId, IsDeleted) INCLUDE(RestaurantId, RoleId, IsDefaultRestaurant);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.UserRestaurants') AND name=N'IX_UserRestaurants_RestaurantId')
+BEGIN
+    CREATE INDEX IX_UserRestaurants_RestaurantId ON dbo.UserRestaurants(RestaurantId, IsDeleted) INCLUDE(UserId, RoleId);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Subscriptions') AND name=N'IX_Subscriptions_Restaurant_Status')
+BEGIN
+    CREATE INDEX IX_Subscriptions_Restaurant_Status ON dbo.Subscriptions(RestaurantId, Status, EndDate);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Categories') AND name=N'IX_Categories_Restaurant')
+BEGIN
+    CREATE INDEX IX_Categories_Restaurant ON dbo.Categories(RestaurantId, IsDeleted, CategoryName);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Products') AND name=N'IX_Products_Restaurant_Category')
+BEGIN
+    CREATE INDEX IX_Products_Restaurant_Category ON dbo.Products(RestaurantId, CategoryId, IsDeleted) INCLUDE(ProductName, Price, IsAvailable);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Floors') AND name=N'IX_Floors_Restaurant')
+BEGIN
+    CREATE INDEX IX_Floors_Restaurant ON dbo.Floors(RestaurantId, IsDeleted, SortOrder);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.RestaurantTables') AND name=N'IX_RestaurantTables_Restaurant_Floor')
+BEGIN
+    CREATE INDEX IX_RestaurantTables_Restaurant_Floor ON dbo.RestaurantTables(RestaurantId, FloorId, IsDeleted);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Orders') AND name=N'IX_Orders_Restaurant_Date')
+BEGIN
+    CREATE INDEX IX_Orders_Restaurant_Date ON dbo.Orders(RestaurantId, CreatedDate DESC, IsDeleted) INCLUDE(OrderNumber, OrderStatus, TotalAmount, PaymentStatus);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.OrderItems') AND name=N'IX_OrderItems_OrderId')
+BEGIN
+    CREATE INDEX IX_OrderItems_OrderId ON dbo.OrderItems(OrderId, IsDeleted) INCLUDE(ProductId, Quantity, LineTotal);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Bills') AND name=N'IX_Bills_Restaurant_Date')
+BEGIN
+    CREATE INDEX IX_Bills_Restaurant_Date ON dbo.Bills(RestaurantId, CreatedDate DESC, IsDeleted) INCLUDE(InvoiceNumber, TotalAmount, BillStatus);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Payments') AND name=N'IX_Payments_Restaurant_Date')
+BEGIN
+    CREATE INDEX IX_Payments_Restaurant_Date ON dbo.Payments(RestaurantId, PaidDate DESC, IsDeleted) INCLUDE(Amount, PaymentMethod, PaymentStatus);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.KitchenTickets') AND name=N'IX_KitchenTickets_Restaurant_Status')
+BEGIN
+    CREATE INDEX IX_KitchenTickets_Restaurant_Status ON dbo.KitchenTickets(RestaurantId, TicketStatus, CreatedDate);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Reservations') AND name=N'IX_Reservations_Restaurant_Date')
+BEGIN
+    CREATE INDEX IX_Reservations_Restaurant_Date ON dbo.Reservations(RestaurantId, ReservationDate, ReservationTime, IsDeleted);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.InventoryItems') AND name=N'IX_InventoryItems_Restaurant_Name')
+BEGIN
+    CREATE INDEX IX_InventoryItems_Restaurant_Name ON dbo.InventoryItems(RestaurantId, IsDeleted, ItemName) INCLUDE(CurrentStock, ReorderLevel, CostPrice);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.StockMovements') AND name=N'IX_StockMovements_Restaurant_Item_Date')
+BEGIN
+    CREATE INDEX IX_StockMovements_Restaurant_Item_Date ON dbo.StockMovements(RestaurantId, InventoryItemId, MovementDate DESC, IsDeleted);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Suppliers') AND name=N'IX_Suppliers_Restaurant_Name')
+BEGIN
+    CREATE INDEX IX_Suppliers_Restaurant_Name ON dbo.Suppliers(RestaurantId, IsDeleted, SupplierName);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.PurchaseOrders') AND name=N'IX_PurchaseOrders_Restaurant_Date')
+BEGIN
+    CREATE INDEX IX_PurchaseOrders_Restaurant_Date ON dbo.PurchaseOrders(RestaurantId, PurchaseDate DESC, IsDeleted);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.SupportTickets') AND name=N'IX_SupportTickets_Restaurant_Status')
+BEGIN
+    CREATE INDEX IX_SupportTickets_Restaurant_Status ON dbo.SupportTickets(RestaurantId, TicketStatus, CreatedDate DESC, IsDeleted);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.RefreshTokens') AND name=N'IX_RefreshTokens_User_Expiry')
+BEGIN
+    CREATE INDEX IX_RefreshTokens_User_Expiry ON dbo.RefreshTokens(UserId, ExpiresDate);
+END;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.AuditLogs') AND name=N'IX_AuditLogs_Restaurant_Date')
+BEGIN
+    CREATE INDEX IX_AuditLogs_Restaurant_Date ON dbo.AuditLogs(RestaurantId, CreatedDate DESC);
+END;
+GO
+
+/* ============================================================================
+   11. INITIAL REFERENCE DATA
+   Users are not seeded here. First Owner/Admin bootstrap will be handled by
+   the authentication stored-procedure phase.
+============================================================================ */
+
+
+/* Idempotent system reference data. Existing custom rows are not overwritten. */
+INSERT dbo.Roles(RoleName,Description,IsSystemRole,RestaurantId)
+SELECT v.RoleName,v.Description,1,NULL
+FROM (VALUES
+ (N'Owner',N'Restaurant owner'),
+ (N'Manager',N'Restaurant manager'),
+ (N'Staff',N'Restaurant staff member'),
+ (N'Kitchen',N'Kitchen team member'),
+ (N'Cashier',N'Cashier and POS operator')
+) v(RoleName,Description)
+WHERE NOT EXISTS(SELECT 1 FROM dbo.Roles r WHERE r.RoleName=v.RoleName AND r.IsSystemRole=1 AND r.RestaurantId IS NULL AND r.IsDeleted=0);
+
+INSERT dbo.SubscriptionPlans(PlanCode,PlanName,Description,MonthlyPrice,QuarterlyPrice,YearlyPrice,TrialDays,FeaturesJson,IsActive,SortOrder)
+SELECT v.PlanCode,v.PlanName,v.Description,0,0,0,v.TrialDays,v.FeaturesJson,1,v.SortOrder
+FROM (VALUES
+ (N'FREE',N'Free Trial',N'Initial trial plan',7,N'{"users":2,"restaurants":1}',1),
+ (N'BASIC',N'Basic',N'Basic restaurant plan',0,N'{"users":5}',2),
+ (N'PRO',N'Professional',N'Professional restaurant plan',0,N'{"users":20}',3)
+) v(PlanCode,PlanName,Description,TrialDays,FeaturesJson,SortOrder)
+WHERE NOT EXISTS(SELECT 1 FROM dbo.SubscriptionPlans p WHERE p.PlanCode=v.PlanCode);
+GO
+
+
+/* ============================================================================
+   12. POST-INSTALL VALIDATION
+============================================================================ */
+
+SELECT DB_NAME() AS DatabaseName;
+SELECT s.name AS SchemaName, t.name AS TableName
+FROM sys.tables t
+JOIN sys.schemas s ON s.schema_id=t.schema_id
+ORDER BY s.name, t.name;
+
+SELECT
+    t.name AS TableName,
+    c.name AS ColumnName,
+    ty.name AS DataType,
+    c.is_nullable AS IsNullable,
+    c.is_identity AS IsIdentity
+FROM sys.tables t
+JOIN sys.columns c ON c.object_id=t.object_id
+JOIN sys.types ty ON ty.user_type_id=c.user_type_id
+WHERE c.is_identity=1
+ORDER BY t.name;
+
+SELECT
+    fk.name AS ForeignKeyName,
+    OBJECT_NAME(fk.parent_object_id) AS TableName,
+    COL_NAME(fkc.parent_object_id,fkc.parent_column_id) AS ColumnName,
+    OBJECT_NAME(fk.referenced_object_id) AS ReferencedTable,
+    COL_NAME(fkc.referenced_object_id,fkc.referenced_column_id) AS ReferencedColumn
+FROM sys.foreign_keys fk
+JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id=fk.object_id
+ORDER BY TableName, ForeignKeyName;
+
+PRINT 'Fresh swapDigitDb table structure created. Stored procedures are the next phase.';
+GO
+
+
+/* ============================================================================
+   13. REQUIRED SCHEMA CONTRACT CHECK
+   Existing tables are preserved; stop on incompatible columns before procedures.
+============================================================================ */
+DECLARE @Required TABLE(TableName SYSNAME, ColumnName SYSNAME, ExpectedType SYSNAME NULL);
+INSERT @Required(TableName,ColumnName,ExpectedType) VALUES
+(N'Users',N'UserId',N'int'),(N'Users',N'FullName',N'nvarchar'),(N'Users',N'Email',N'nvarchar'),(N'Users',N'MobileNumber',N'nvarchar'),(N'Users',N'PasswordHash',N'nvarchar'),(N'Users',N'IsActive',N'bit'),(N'Users',N'IsDeleted',N'bit'),
+(N'Roles',N'RoleId',N'int'),(N'Roles',N'RoleName',N'nvarchar'),(N'Roles',N'RestaurantId',N'int'),
+(N'Permissions',N'PermissionId',N'int'),(N'Permissions',N'PermissionCode',N'nvarchar'),
+(N'RolePermissions',N'RolePermissionId',N'int'),(N'RolePermissions',N'RoleId',N'int'),(N'RolePermissions',N'PermissionId',N'int'),
+(N'Restaurants',N'RestaurantId',N'int'),(N'Restaurants',N'RestaurantName',N'nvarchar'),(N'Restaurants',N'IsDeleted',N'bit'),
+(N'UserRestaurants',N'UserRestaurantId',N'int'),(N'UserRestaurants',N'UserId',N'int'),(N'UserRestaurants',N'RestaurantId',N'int'),(N'UserRestaurants',N'RoleId',N'int'),
+(N'SubscriptionPlans',N'SubscriptionPlanId',N'int'),(N'SubscriptionPlans',N'PlanCode',N'nvarchar'),(N'SubscriptionPlans',N'TrialDays',N'int'),
+(N'Subscriptions',N'SubscriptionId',N'int'),(N'Subscriptions',N'RestaurantId',N'int'),(N'Subscriptions',N'SubscriptionPlanId',N'int'),
+(N'SubscriptionAudit',N'SubscriptionAuditId',N'int'),(N'RestaurantSettings',N'RestaurantSettingId',N'int'),
+(N'Categories',N'CategoryId',N'int'),(N'Products',N'ProductId',N'int'),
+(N'Floors',N'FloorId',N'int'),(N'RestaurantTables',N'RestaurantTableId',N'int'),
+(N'Orders',N'OrderId',N'int'),(N'Orders',N'OrderStatus',N'nvarchar'),(N'Orders',N'TotalAmount',N'decimal'),(N'Orders',N'PaymentStatus',N'nvarchar'),
+(N'OrderItems',N'OrderItemId',N'int'),(N'Bills',N'BillId',N'int'),(N'Bills',N'BillStatus',N'nvarchar'),(N'Bills',N'TotalAmount',N'decimal'),(N'Payments',N'PaymentId',N'int'),
+(N'KitchenTickets',N'KitchenTicketId',N'int'),(N'KitchenTickets',N'TicketStatus',N'nvarchar'),
+(N'Reservations',N'ReservationId',N'int'),(N'Reservations',N'ReservationStatus',N'nvarchar'),
+(N'InventoryCategories',N'InventoryCategoryId',N'int'),(N'InventoryItems',N'InventoryItemId',N'int'),(N'InventoryItems',N'ItemName',N'nvarchar'),(N'InventoryItems',N'UnitName',N'nvarchar'),
+(N'StockMovements',N'StockMovementId',N'int'),(N'StockMovements',N'InventoryItemId',N'int'),(N'StockMovements',N'MovementDate',N'datetime2'),
+(N'Suppliers',N'SupplierId',N'int'),(N'PurchaseOrders',N'PurchaseOrderId',N'int'),(N'PurchaseOrderItems',N'PurchaseOrderItemId',N'int'),
+(N'SupportTickets',N'SupportTicketId',N'int'),(N'SupportTicketMessages',N'SupportTicketMessageId',N'int'),(N'AuditLogs',N'AuditLogId',N'int'),
+(N'RefreshTokens',N'RefreshTokenId',N'int'),(N'RefreshTokens',N'TokenHash',N'char'),(N'PasswordResetCodes',N'PasswordResetCodeId',N'int');
+IF EXISTS
+(
+ SELECT 1 FROM @Required r
+ LEFT JOIN sys.columns c ON c.object_id=OBJECT_ID(N'dbo.'+r.TableName) AND c.name=r.ColumnName
+ WHERE c.column_id IS NULL OR (r.ExpectedType IS NOT NULL AND TYPE_NAME(c.user_type_id)<>r.ExpectedType)
+)
+BEGIN
+ SELECT r.TableName,r.ColumnName,r.ExpectedType,
+        TYPE_NAME(c.user_type_id) AS ActualType,
+        CASE WHEN OBJECT_ID(N'dbo.'+r.TableName,N'U') IS NULL THEN N'MISSING TABLE'
+             WHEN c.column_id IS NULL THEN N'MISSING COLUMN' ELSE N'TYPE MISMATCH' END AS Problem
+ FROM @Required r
+ LEFT JOIN sys.columns c ON c.object_id=OBJECT_ID(N'dbo.'+r.TableName) AND c.name=r.ColumnName
+ WHERE c.column_id IS NULL OR (r.ExpectedType IS NOT NULL AND TYPE_NAME(c.user_type_id)<>r.ExpectedType);
+ THROW 51030,'Existing swapDigitDb schema does not match the required INT contract. No authentication or module procedures were installed after this check.',1;
+END;
+GO
+
+/* ============================================================================
+   14. SUBSCRIPTION CATALOG + HISTORY INDEX
+============================================================================ */
+/*
+    swapDigit subscription plans - additive, schema-aligned setup
+    Database: swapDigitDb
+    Run this script in SSMS after the main FreshSetup table script.
+
+    Safe to re-run:
+      - Does not drop/recreate tables.
+      - Does not delete subscriptions or audit history.
+      - Updates plan catalogue values by PlanCode and inserts only missing plans.
+*/
+USE [swapDigitDb];
+GO
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET NUMERIC_ROUNDABORT OFF;
+GO
+
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+GO
+
+IF OBJECT_ID(N'dbo.SubscriptionPlans', N'U') IS NULL
+    THROW 51000, 'dbo.SubscriptionPlans is missing. Run the main database table setup first.', 1;
+IF OBJECT_ID(N'dbo.Subscriptions', N'U') IS NULL
+    THROW 51001, 'dbo.Subscriptions is missing. Run the main database table setup first.', 1;
+IF OBJECT_ID(N'dbo.SubscriptionAudit', N'U') IS NULL
+    THROW 51002, 'dbo.SubscriptionAudit is missing. Run the main database table setup first.', 1;
+GO
+
+/* Fail clearly if this is an older incompatible subscription schema. */
+IF COL_LENGTH(N'dbo.SubscriptionPlans', N'SubscriptionPlanId') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'PlanName') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'Description') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'TrialDays') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'FeaturesJson') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'IsActive') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'SortOrder') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'UpdatedDate') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'IsDeleted') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'SubscriptionPlanId') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'StartsDate') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'EndDate') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'CreatedDate') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'UpdatedBy') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'UpdatedDate') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'IsDeleted') IS NULL
+    THROW 51003, 'Subscription schema is not the current INT-based swapDigit schema. Do not run a destructive reset; review the installed schema before proceeding.', 1;
+GO
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    UPDATE dbo.SubscriptionPlans
+       SET PlanName = N'Free Trial',
+           Description = N'7-day free trial automatically assigned when an owner registers.',
+           MonthlyPrice = 0, QuarterlyPrice = 0, YearlyPrice = 0,
+           TrialDays = 7,
+           FeaturesJson = N'["POS Billing","Orders","Tables","Menu Management","Basic Reports","Trial Access"]',
+           IsActive = 1, SortOrder = 0, UpdatedDate = SYSUTCDATETIME(),
+           IsDeleted = 0
+     WHERE PlanCode = N'FREE';
+
+    IF @@ROWCOUNT = 0
+        INSERT dbo.SubscriptionPlans
+            (PlanCode, PlanName, Description, MonthlyPrice, QuarterlyPrice, YearlyPrice,
+             TrialDays, FeaturesJson, IsActive, SortOrder, CreatedDate, IsDeleted)
+        VALUES
+            (N'FREE', N'Free Trial', N'7-day free trial automatically assigned when an owner registers.',
+             0, 0, 0, 7,
+             N'["POS Billing","Orders","Tables","Menu Management","Basic Reports","Trial Access"]',
+             1, 0, SYSUTCDATETIME(), 0);
+
+    UPDATE dbo.SubscriptionPlans
+       SET PlanName = N'Basic',
+           Description = N'Essential tools for a small restaurant.',
+           MonthlyPrice = 499, QuarterlyPrice = 1299, YearlyPrice = 4999,
+           TrialDays = 0,
+           FeaturesJson = N'["POS Billing","Orders","Tables","Menu Management","Basic Reports"]',
+           IsActive = 1, SortOrder = 1, UpdatedDate = SYSUTCDATETIME(),
+           IsDeleted = 0
+     WHERE PlanCode = N'BASIC';
+
+    IF @@ROWCOUNT = 0
+        INSERT dbo.SubscriptionPlans
+            (PlanCode, PlanName, Description, MonthlyPrice, QuarterlyPrice, YearlyPrice,
+             TrialDays, FeaturesJson, IsActive, SortOrder, CreatedDate, IsDeleted)
+        VALUES
+            (N'BASIC', N'Basic', N'Essential tools for a small restaurant.',
+             499, 1299, 4999, 0,
+             N'["POS Billing","Orders","Tables","Menu Management","Basic Reports"]',
+             1, 1, SYSUTCDATETIME(), 0);
+
+    UPDATE dbo.SubscriptionPlans
+       SET PlanName = N'Professional',
+           Description = N'Advanced restaurant operations with inventory and kitchen workflows.',
+           MonthlyPrice = 999, QuarterlyPrice = 2699, YearlyPrice = 9999,
+           TrialDays = 0,
+           FeaturesJson = N'["Everything in Basic","Inventory & Stock","Reservations","KOT","Advanced Reports"]',
+           IsActive = 1, SortOrder = 2, UpdatedDate = SYSUTCDATETIME(),
+           IsDeleted = 0
+     WHERE PlanCode = N'PRO';
+
+    IF @@ROWCOUNT = 0
+        INSERT dbo.SubscriptionPlans
+            (PlanCode, PlanName, Description, MonthlyPrice, QuarterlyPrice, YearlyPrice,
+             TrialDays, FeaturesJson, IsActive, SortOrder, CreatedDate, IsDeleted)
+        VALUES
+            (N'PRO', N'Professional', N'Advanced restaurant operations with inventory and kitchen workflows.',
+             999, 2699, 9999, 0,
+             N'["Everything in Basic","Inventory & Stock","Reservations","KOT","Advanced Reports"]',
+             1, 2, SYSUTCDATETIME(), 0);
+
+    UPDATE dbo.SubscriptionPlans
+       SET PlanName = N'Business',
+           Description = N'Complete restaurant operations for growing teams.',
+           MonthlyPrice = 1999, QuarterlyPrice = 5399, YearlyPrice = 19999,
+           TrialDays = 0,
+           FeaturesJson = N'["Everything in Professional","Staff Management","Priority Support","Multi-user Access"]',
+           IsActive = 1, SortOrder = 3, UpdatedDate = SYSUTCDATETIME(),
+           IsDeleted = 0
+     WHERE PlanCode = N'BUSINESS';
+
+    IF @@ROWCOUNT = 0
+        INSERT dbo.SubscriptionPlans
+            (PlanCode, PlanName, Description, MonthlyPrice, QuarterlyPrice, YearlyPrice,
+             TrialDays, FeaturesJson, IsActive, SortOrder, CreatedDate, IsDeleted)
+        VALUES
+            (N'BUSINESS', N'Business', N'Complete restaurant operations for growing teams.',
+             1999, 5399, 19999, 0,
+             N'["Everything in Professional","Staff Management","Priority Support","Multi-user Access"]',
+             1, 3, SYSUTCDATETIME(), 0);
+
+    IF NOT EXISTS
+    (
+        SELECT 1 FROM sys.indexes
+        WHERE object_id = OBJECT_ID(N'dbo.Subscriptions')
+          AND name = N'IX_Subscriptions_Restaurant_CreatedDate'
+    )
+        CREATE INDEX IX_Subscriptions_Restaurant_CreatedDate
+            ON dbo.Subscriptions(RestaurantId, CreatedDate DESC)
+            INCLUDE(SubscriptionPlanId, Status, EndDate, BillingCycle, Amount)
+            WHERE IsDeleted = 0;
+
+    IF NOT EXISTS
+    (
+        SELECT 1 FROM sys.indexes
+        WHERE object_id = OBJECT_ID(N'dbo.SubscriptionAudit')
+          AND name = N'IX_SubscriptionAudit_Restaurant_ActionDate'
+    )
+        CREATE INDEX IX_SubscriptionAudit_Restaurant_ActionDate
+            ON dbo.SubscriptionAudit(RestaurantId, ActionDate DESC)
+            INCLUDE(SubscriptionId, ActionType)
+            WHERE IsDeleted = 0;
+
+    COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
+GO
+
+SELECT SubscriptionPlanId, PlanCode, PlanName, MonthlyPrice, QuarterlyPrice,
+       YearlyPrice, TrialDays, IsActive
+FROM dbo.SubscriptionPlans
+WHERE IsDeleted = 0
+ORDER BY SortOrder, PlanName;
+GO
+
+PRINT 'Subscription plans are aligned with the INT-based schema. Existing subscriptions and audit records were preserved.';
+GO
+
+/*
+    swapDigit subscription details/history support
+    Database: swapDigitDb
+    Run after 02_Subscription_Activation.sql.
+
+    This is an additive, re-runnable script:
+      - Does not drop or recreate tables.
+      - Does not delete or update subscription records.
+      - Validates the columns used by the subscription history API.
+      - Adds a filtered read index only when it is missing.
+*/
+USE [swapDigitDb];
+GO
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET NUMERIC_ROUNDABORT OFF;
+GO
+
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+GO
+
+IF OBJECT_ID(N'dbo.Subscriptions', N'U') IS NULL
+    THROW 51200, 'dbo.Subscriptions is missing. Run the existing database setup first.', 1;
+
+IF OBJECT_ID(N'dbo.SubscriptionPlans', N'U') IS NULL
+    THROW 51201, 'dbo.SubscriptionPlans is missing. Run 02_Subscription_Activation.sql first.', 1;
+GO
+
+IF COL_LENGTH(N'dbo.Subscriptions', N'SubscriptionId') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'RestaurantId') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'SubscriptionPlanId') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'BillingCycle') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'Amount') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'StartsDate') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'EndDate') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'Status') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'CreatedDate') IS NULL
+   OR COL_LENGTH(N'dbo.Subscriptions', N'IsDeleted') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'SubscriptionPlanId') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'PlanCode') IS NULL
+   OR COL_LENGTH(N'dbo.SubscriptionPlans', N'PlanName') IS NULL
+    THROW 51202, 'The installed subscription schema does not match the API history query. No data was changed.', 1;
+GO
+
+IF NOT EXISTS
+(
+    SELECT 1
+    FROM sys.indexes
+    WHERE object_id = OBJECT_ID(N'dbo.Subscriptions')
+      AND name = N'IX_Subscriptions_Restaurant_History'
+)
+BEGIN
+    CREATE INDEX IX_Subscriptions_Restaurant_History
+        ON dbo.Subscriptions(RestaurantId, CreatedDate DESC, SubscriptionId DESC)
+        INCLUDE(SubscriptionPlanId, BillingCycle, Amount, StartsDate, EndDate, Status)
+        WHERE IsDeleted = 0;
+END;
+GO
+
+/* Verification: this should return the latest subscription rows for each restaurant. */
+SELECT TOP (50)
+    s.SubscriptionId,
+    s.RestaurantId,
+    sp.PlanCode,
+    sp.PlanName,
+    s.BillingCycle,
+    s.Amount,
+    s.StartsDate,
+    s.EndDate,
+    s.Status,
+    s.CreatedDate
+FROM dbo.Subscriptions AS s
+INNER JOIN dbo.SubscriptionPlans AS sp
+    ON sp.SubscriptionPlanId = s.SubscriptionPlanId
+WHERE s.IsDeleted = 0
+ORDER BY s.RestaurantId, s.CreatedDate DESC, s.SubscriptionId DESC;
+GO
+
+SELECT
+    N'IX_Subscriptions_Restaurant_History' AS IndexName,
+    CASE WHEN EXISTS
+    (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID(N'dbo.Subscriptions')
+          AND name = N'IX_Subscriptions_Restaurant_History'
+    ) THEN N'ENABLED' ELSE N'MISSING' END AS IndexStatus;
+GO
+
+
+/* ============================================================================
+   15. API STORED PROCEDURES - core dashboard, reservation, reports, auth
+============================================================================ */
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_RegisterOwner
+    @FullName       NVARCHAR(150),
+    @Email          NVARCHAR(256),
+    @MobileNumber   NVARCHAR(25),
+    @PasswordHash   NVARCHAR(500),
+    @RestaurantName NVARCHAR(180)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    SET @FullName = LTRIM(RTRIM(@FullName));
+    SET @Email = LOWER(LTRIM(RTRIM(@Email)));
+    SET @MobileNumber = LTRIM(RTRIM(@MobileNumber));
+    SET @RestaurantName = LTRIM(RTRIM(@RestaurantName));
+
+    IF NULLIF(@FullName, N'') IS NULL
+       OR NULLIF(@Email, N'') IS NULL
+       OR NULLIF(@MobileNumber, N'') IS NULL
+       OR NULLIF(@PasswordHash, N'') IS NULL
+       OR NULLIF(@RestaurantName, N'') IS NULL
+    BEGIN
+        SELECT CAST(0 AS BIT) AS Success, N'All registration fields are required.' AS Message;
+        RETURN;
+    END;
+
+    DECLARE
+        @UserId INT,
+        @RestaurantId INT,
+        @SubscriptionId INT,
+        @OwnerRoleId INT,
+        @FreePlanId INT,
+        @TrialDays INT,
+        @Now DATETIME2(0) = SYSUTCDATETIME();
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
+            WHERE Email = @Email AND IsDeleted = 0
+        )
+        BEGIN
+            ROLLBACK TRANSACTION;
+            SELECT CAST(0 AS BIT) AS Success,
+                   N'This email address is already registered.' AS Message;
+            RETURN;
+        END;
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
+            WHERE MobileNumber = @MobileNumber AND IsDeleted = 0
+        )
+        BEGIN
+            ROLLBACK TRANSACTION;
+            SELECT CAST(0 AS BIT) AS Success,
+                   N'This mobile number is already registered.' AS Message;
+            RETURN;
+        END;
+
+        -- Restaurant names are unique across all active (non-deleted) restaurants.
+        -- Registration is infrequent, so take a short table lock to prevent two
+        -- concurrent registrations from passing this check at the same time.
+        IF EXISTS
+        (
+            SELECT 1
+            FROM dbo.Restaurants WITH (TABLOCKX, HOLDLOCK)
+            WHERE IsDeleted = 0
+              AND LOWER(LTRIM(RTRIM(RestaurantName))) = LOWER(@RestaurantName)
+        )
+        BEGIN
+            ROLLBACK TRANSACTION;
+            SELECT CAST(0 AS BIT) AS Success,
+                   N'This restaurant name is already registered. Please use a different name.' AS Message;
+            RETURN;
+        END;
+
+        SELECT @OwnerRoleId = RoleId
+        FROM dbo.Roles
+        WHERE RoleName = N'Owner' AND IsDeleted = 0;
+
+        SELECT
+            @FreePlanId = SubscriptionPlanId,
+            @TrialDays = TrialDays
+        FROM dbo.SubscriptionPlans
+        WHERE PlanCode = N'FREE' AND IsActive = 1 AND IsDeleted = 0;
+
+        IF @OwnerRoleId IS NULL OR @FreePlanId IS NULL OR @TrialDays IS NULL
+            THROW 51001, 'Required Owner role or active FREE subscription plan is missing.', 1;
+
+        INSERT dbo.Users
+        (
+            FullName, Email, MobileNumber, PasswordHash,
+            IsEmailVerified, IsActive, CreatedDate, IsDeleted
+        )
+        VALUES
+        (
+            @FullName, @Email, @MobileNumber, @PasswordHash,
+            0, 1, @Now, 0
+        );
+
+        SET @UserId = CONVERT(INT, SCOPE_IDENTITY());
+
+        INSERT dbo.Restaurants
+        (
+            RestaurantName, IsActive, CreatedBy, CreatedDate, IsDeleted
+        )
+        VALUES
+        (
+            @RestaurantName, 1, @UserId, @Now, 0
+        );
+
+        SET @RestaurantId = CONVERT(INT, SCOPE_IDENTITY());
+
+        INSERT dbo.UserRestaurants
+        (
+            UserId, RestaurantId, RoleId, IsDefaultRestaurant,
+            JoinedDate, CreatedBy, CreatedDate, IsDeleted
+        )
+        VALUES
+        (
+            @UserId, @RestaurantId, @OwnerRoleId, 1,
+            @Now, @UserId, @Now, 0
+        );
+
+        INSERT dbo.Subscriptions
+        (
+            RestaurantId, SubscriptionPlanId, StartsDate, EndDate,
+            Status, BillingCycle, Amount, AutoRenew,
+            CreatedBy, CreatedDate, IsDeleted
+        )
+        VALUES
+        (
+            @RestaurantId, @FreePlanId, @Now, DATEADD(DAY, @TrialDays, @Now),
+            N'Trial', N'Trial', 0, 0,
+            @UserId, @Now, 0
+        );
+
+        SET @SubscriptionId = CONVERT(INT, SCOPE_IDENTITY());
+
+        INSERT dbo.SubscriptionAudit
+        (
+            SubscriptionId, RestaurantId, ActionType,
+            OldValuesJson, NewValuesJson, ActionDate,
+            CreatedBy, CreatedDate, IsDeleted
+        )
+        VALUES
+        (
+            @SubscriptionId, @RestaurantId, N'Created',
+            NULL,
+            (
+                SELECT
+                    @SubscriptionId AS subscriptionId,
+                    @RestaurantId AS restaurantId,
+                    @FreePlanId AS subscriptionPlanId,
+                    N'FREE' AS planCode,
+                    @TrialDays AS trialDays,
+                    @Now AS startsDate,
+                    DATEADD(DAY, @TrialDays, @Now) AS endDate,
+                    N'Trial' AS status
+                FOR JSON PATH, WITHOUT_ARRAY_WRAPPER
+            ),
+            @Now, @UserId, @Now, 0
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT
+            CAST(1 AS BIT) AS Success,
+            N'Owner registration completed.' AS Message,
+            @UserId AS UserId,
+            @RestaurantId AS RestaurantId,
+            @SubscriptionId AS SubscriptionId,
+            @TrialDays AS TrialDays;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0
+            ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_LoginUser
+    @Identifier NVARCHAR(256)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SET @Identifier = LTRIM(RTRIM(@Identifier));
+
+    SELECT TOP (1)
+        U.UserId,
+        U.FullName,
+        U.Email,
+        U.MobileNumber,
+        U.PasswordHash,
+        U.IsActive,
+        UR.RoleId,
+        R.RoleName AS Role,
+        UR.RestaurantId,
+        RS.RestaurantName,
+        S.SubscriptionId,
+        S.Status AS SubscriptionStatus,
+        S.EndDate AS SubscriptionEndDate
+    FROM dbo.Users U
+    OUTER APPLY
+    (
+        SELECT TOP (1) UserRestaurantId, UserId, RestaurantId, RoleId, IsDefaultRestaurant
+        FROM dbo.UserRestaurants
+        WHERE UserId = U.UserId AND IsDeleted = 0
+        ORDER BY IsDefaultRestaurant DESC, UserRestaurantId
+    ) UR
+    LEFT JOIN dbo.Roles R
+        ON R.RoleId = UR.RoleId AND R.IsDeleted = 0
+    LEFT JOIN dbo.Restaurants RS
+        ON RS.RestaurantId = UR.RestaurantId AND RS.IsDeleted = 0
+    OUTER APPLY
+    (
+        SELECT TOP (1) SubscriptionId, Status, EndDate
+        FROM dbo.Subscriptions
+        WHERE RestaurantId = UR.RestaurantId
+          AND IsDeleted = 0
+        ORDER BY CreatedDate DESC, SubscriptionId DESC
+    ) S
+    WHERE (U.Email = LOWER(@Identifier) OR U.MobileNumber = @Identifier)
+      AND U.IsDeleted = 0;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_GetUserRestaurants
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        UR.UserRestaurantId,
+        RS.RestaurantId,
+        RS.RestaurantName,
+        UR.RoleId,
+        R.RoleName AS Role,
+        UR.IsDefaultRestaurant,
+        S.SubscriptionId,
+        S.Status AS SubscriptionStatus,
+        S.EndDate AS SubscriptionEndDate,
+        SP.PlanCode,
+        SP.PlanName
+    FROM dbo.UserRestaurants UR
+    INNER JOIN dbo.Restaurants RS
+        ON RS.RestaurantId = UR.RestaurantId
+    INNER JOIN dbo.Roles R
+        ON R.RoleId = UR.RoleId
+    OUTER APPLY
+    (
+        SELECT TOP (1) SubscriptionId, SubscriptionPlanId, Status, EndDate
+        FROM dbo.Subscriptions
+        WHERE RestaurantId = RS.RestaurantId
+          AND IsDeleted = 0
+        ORDER BY CreatedDate DESC, SubscriptionId DESC
+    ) S
+    LEFT JOIN dbo.SubscriptionPlans SP
+        ON SP.SubscriptionPlanId = S.SubscriptionPlanId
+    WHERE UR.UserId = @UserId
+      AND UR.IsDeleted = 0
+      AND RS.IsDeleted = 0
+    ORDER BY UR.IsDefaultRestaurant DESC, RS.RestaurantName;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_CreateRefreshToken
+    @UserId INT,
+    @TokenHash CHAR(64),
+    @ExpiresAt DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE UserId=@UserId AND IsActive=1 AND IsDeleted=0)
+        THROW 51010, 'Active user was not found.', 1;
+
+    INSERT dbo.RefreshTokens(UserId,TokenHash,ExpiresDate,CreatedBy,CreatedDate,IsDeleted)
+    VALUES(@UserId,@TokenHash,@ExpiresAt,@UserId,SYSUTCDATETIME(),0);
+
+    SELECT CONVERT(INT,SCOPE_IDENTITY()) AS RefreshTokenId;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_GetPasswordRecord
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT UserId,PasswordHash
+    FROM dbo.Users
+    WHERE UserId=@UserId AND IsActive=1 AND IsDeleted=0;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_ChangePassword
+    @UserId INT,
+    @Email NVARCHAR(256),
+    @PasswordHash NVARCHAR(500)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @RowsAffected INT = 0;
+
+    SET @Email = LOWER(LTRIM(RTRIM(@Email)));
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        UPDATE dbo.Users
+        SET PasswordHash=@PasswordHash,
+            UpdatedBy=@UserId,
+            UpdatedDate=SYSUTCDATETIME()
+        WHERE UserId=@UserId
+          AND Email=@Email
+          AND IsActive=1
+          AND IsDeleted=0;
+
+        SET @RowsAffected = @@ROWCOUNT;
+
+        IF @RowsAffected = 1
+        BEGIN
+            UPDATE dbo.RefreshTokens
+            SET RevokedDate=SYSUTCDATETIME(),
+                UpdatedBy=@UserId,
+                UpdatedDate=SYSUTCDATETIME()
+            WHERE UserId=@UserId AND RevokedDate IS NULL AND IsDeleted=0;
+        END;
+
+        COMMIT TRANSACTION;
+        SELECT @RowsAffected AS RowsAffected;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_GetUserIdByEmail
+    @Email NVARCHAR(256)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT UserId,Email
+    FROM dbo.Users
+    WHERE Email=LOWER(LTRIM(RTRIM(@Email)))
+      AND IsActive=1 AND IsDeleted=0;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_StartPasswordReset
+    @Email NVARCHAR(256),
+    @CodeHash CHAR(64)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @UserId INT;
+
+    SELECT @UserId=UserId
+    FROM dbo.Users
+    WHERE Email=LOWER(LTRIM(RTRIM(@Email)))
+      AND IsActive=1 AND IsDeleted=0;
+
+    IF @UserId IS NULL
+    BEGIN
+        SELECT CAST(0 AS BIT) AS Found,CAST(0 AS BIT) AS CanSend;
+        RETURN;
+    END;
+
+    UPDATE dbo.PasswordResetCodes
+    SET UsedDate=SYSUTCDATETIME(),UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+    WHERE UserId=@UserId AND UsedDate IS NULL AND IsDeleted=0;
+
+    INSERT dbo.PasswordResetCodes(UserId,CodeHash,ExpiresDate,CreatedBy,CreatedDate,IsDeleted)
+    VALUES(@UserId,@CodeHash,DATEADD(MINUTE,10,SYSUTCDATETIME()),@UserId,SYSUTCDATETIME(),0);
+
+    SELECT CAST(1 AS BIT) AS Found,CAST(1 AS BIT) AS CanSend;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_ResetPassword
+    @Email NVARCHAR(256),
+    @CodeHash CHAR(64),
+    @PasswordHash NVARCHAR(500)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @UserId INT,@ResetId INT;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        SELECT @UserId=UserId
+        FROM dbo.Users WITH (UPDLOCK,HOLDLOCK)
+        WHERE Email=LOWER(LTRIM(RTRIM(@Email)))
+          AND IsActive=1 AND IsDeleted=0;
+
+        IF @UserId IS NOT NULL
+        BEGIN
+            SELECT TOP (1) @ResetId=PasswordResetCodeId
+            FROM dbo.PasswordResetCodes WITH (UPDLOCK,ROWLOCK)
+            WHERE UserId=@UserId AND CodeHash=@CodeHash
+              AND UsedDate IS NULL AND ExpiresDate>SYSUTCDATETIME() AND IsDeleted=0
+            ORDER BY CreatedDate DESC,PasswordResetCodeId DESC;
+        END;
+
+        IF @ResetId IS NULL
+        BEGIN
+            COMMIT TRANSACTION;
+            SELECT CAST(0 AS BIT) AS Success;
+            RETURN;
+        END;
+
+        UPDATE dbo.Users
+        SET PasswordHash=@PasswordHash,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+        WHERE UserId=@UserId;
+
+        UPDATE dbo.PasswordResetCodes
+        SET UsedDate=SYSUTCDATETIME(),UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+        WHERE UserId=@UserId AND UsedDate IS NULL AND IsDeleted=0;
+
+        UPDATE dbo.RefreshTokens
+        SET RevokedDate=SYSUTCDATETIME(),UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+        WHERE UserId=@UserId AND RevokedDate IS NULL AND IsDeleted=0;
+
+        COMMIT TRANSACTION;
+        SELECT CAST(1 AS BIT) AS Success;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_RotateRefreshToken
+    @OldTokenHash CHAR(64),
+    @NewTokenHash CHAR(64),
+    @ExpiresAt DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @UserId INT,@RefreshTokenId INT;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        SELECT TOP (1) @RefreshTokenId=RefreshTokenId,@UserId=UserId
+        FROM dbo.RefreshTokens WITH (UPDLOCK,ROWLOCK)
+        WHERE TokenHash=@OldTokenHash AND RevokedDate IS NULL
+          AND ExpiresDate>SYSUTCDATETIME() AND IsDeleted=0
+        ORDER BY RefreshTokenId DESC;
+
+        IF @RefreshTokenId IS NULL
+        BEGIN
+            COMMIT TRANSACTION;
+            SELECT CAST(0 AS BIT) AS Success;
+            RETURN;
+        END;
+
+        UPDATE dbo.RefreshTokens
+        SET RevokedDate=SYSUTCDATETIME(),UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+        WHERE RefreshTokenId=@RefreshTokenId;
+
+        INSERT dbo.RefreshTokens(UserId,TokenHash,ExpiresDate,CreatedBy,CreatedDate,IsDeleted)
+        VALUES(@UserId,@NewTokenHash,@ExpiresAt,@UserId,SYSUTCDATETIME(),0);
+
+        COMMIT TRANSACTION;
+
+        SELECT CAST(1 AS BIT) AS Success,
+               U.UserId,U.FullName,U.Email,
+               COALESCE(R.RoleName,N'Owner') AS Role,
+               UR.RestaurantId,RS.RestaurantName
+        FROM dbo.Users U
+        OUTER APPLY
+        (
+            SELECT TOP (1) RestaurantId,RoleId
+            FROM dbo.UserRestaurants
+            WHERE UserId=U.UserId AND IsDeleted=0
+            ORDER BY IsDefaultRestaurant DESC,UserRestaurantId
+        ) UR
+        LEFT JOIN dbo.Restaurants RS ON RS.RestaurantId=UR.RestaurantId AND RS.IsDeleted=0
+        LEFT JOIN dbo.Roles R ON R.RoleId=UR.RoleId AND R.IsDeleted=0
+        WHERE U.UserId=@UserId AND U.IsActive=1 AND U.IsDeleted=0;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_GetMe
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT U.UserId,U.FullName,U.Email,U.MobileNumber,
+           U.IsEmailVerified,U.IsActive,
+           RS.RestaurantId,RS.RestaurantName,R.RoleName AS Role,
+           UR.IsDefaultRestaurant,
+           S.Status AS SubscriptionStatus,S.EndDate AS SubscriptionEndDate
+    FROM dbo.Users U
+    OUTER APPLY
+    (
+        SELECT TOP (1) RestaurantId,RoleId,IsDefaultRestaurant
+        FROM dbo.UserRestaurants
+        WHERE UserId=U.UserId AND IsDeleted=0
+        ORDER BY IsDefaultRestaurant DESC,UserRestaurantId
+    ) UR
+    LEFT JOIN dbo.Restaurants RS ON RS.RestaurantId=UR.RestaurantId AND RS.IsDeleted=0
+    LEFT JOIN dbo.Roles R ON R.RoleId=UR.RoleId AND R.IsDeleted=0
+    OUTER APPLY
+    (
+        SELECT TOP (1) Status,EndDate
+        FROM dbo.Subscriptions
+        WHERE RestaurantId=UR.RestaurantId AND IsDeleted=0
+        ORDER BY CreatedDate DESC,SubscriptionId DESC
+    ) S
+    WHERE U.UserId=@UserId AND U.IsDeleted=0;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Auth_Logout
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    UPDATE dbo.RefreshTokens
+    SET RevokedDate=SYSUTCDATETIME(),
+        UpdatedBy=@UserId,
+        UpdatedDate=SYSUTCDATETIME()
+    WHERE UserId=@UserId AND RevokedDate IS NULL AND IsDeleted=0;
+
+    SELECT @@ROWCOUNT AS RowsAffected;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Dashboard_Summary
+    @RestaurantId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @TodayUtc DATETIME2(0) = CONVERT(DATE, SYSUTCDATETIME());
+    DECLARE @TomorrowUtc DATETIME2(0) = DATEADD(DAY, 1, @TodayUtc);
+    DECLARE @TodayDate DATE = CONVERT(DATE, @TodayUtc);
+
+    SELECT
+        (SELECT COUNT(1) FROM dbo.Orders
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+           AND CreatedDate >= @TodayUtc AND CreatedDate < @TomorrowUtc) AS TodayOrders,
+        (SELECT COALESCE(SUM(AmountPaid),0) FROM dbo.Bills
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+           AND CreatedDate >= @TodayUtc AND CreatedDate < @TomorrowUtc) AS TodaySales,
+        (SELECT COUNT(1) FROM dbo.Reservations
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+           AND ReservationDate=@TodayDate) AS TodayReservations,
+        (SELECT COUNT(1) FROM dbo.RestaurantTables
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+           AND TableStatus=N'Available') AS AvailableTables,
+        (SELECT COUNT(1) FROM dbo.Orders
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+           AND OrderStatus NOT IN(N'Completed',N'Cancelled')) AS ActiveOrders,
+        (SELECT COUNT(1) FROM dbo.RestaurantTables
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0) AS TotalTables,
+        (SELECT COUNT(1) FROM dbo.RestaurantTables
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+           AND TableStatus<>N'Available') AS OccupiedTables,
+        (SELECT COALESCE(SUM(GuestCount),0) FROM dbo.Reservations
+         WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+           AND ReservationDate>=@TodayDate
+           AND ReservationStatus IN(N'Pending',N'Confirmed')) AS UpcomingGuests;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Dashboard_Sales
+    @RestaurantId INT,
+    @FromUtc DATETIME2(0),
+    @ToUtcExclusive DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        CONVERT(DATE, B.CreatedDate) AS SaleDate,
+        COUNT(1) AS BillCount,
+        SUM(B.AmountPaid) AS GrossSales,
+        SUM(B.DiscountAmount) AS Discounts,
+        SUM(B.TaxAmount) AS Tax
+    FROM dbo.Bills B
+    WHERE B.RestaurantId = @RestaurantId
+      AND B.IsDeleted = 0
+      AND B.AmountPaid > 0
+      AND B.CreatedDate >= @FromUtc
+      AND B.CreatedDate < @ToUtcExclusive
+    GROUP BY CONVERT(DATE, B.CreatedDate)
+    ORDER BY SaleDate;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Dashboard_TopProducts
+    @RestaurantId INT,
+    @FromUtc DATETIME2(0),
+    @ToUtcExclusive DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT TOP (10)
+        OI.ProductName AS Name,
+        CONVERT(INT, SUM(OI.Quantity)) AS QuantitySold,
+        SUM(OI.LineTotal) AS Sales
+    FROM dbo.OrderItems OI
+    INNER JOIN dbo.Orders O
+        ON O.OrderId = OI.OrderId
+       AND O.RestaurantId = OI.RestaurantId
+       AND O.IsDeleted = 0
+    WHERE OI.RestaurantId = @RestaurantId
+      AND OI.IsDeleted = 0
+      AND O.CreatedDate >= @FromUtc
+      AND O.CreatedDate < @ToUtcExclusive
+      AND EXISTS
+      (
+          SELECT 1
+          FROM dbo.Bills B
+          WHERE B.OrderId = O.OrderId
+            AND B.RestaurantId = @RestaurantId
+            AND B.IsDeleted = 0
+            AND B.AmountPaid >= B.TotalAmount
+      )
+    GROUP BY OI.ProductName
+    ORDER BY SUM(OI.Quantity) DESC, SUM(OI.LineTotal) DESC, OI.ProductName;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Reservations_GetById
+    @ReservationId INT,
+    @RestaurantId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT r.ReservationId, r.GuestName, r.MobileNumber, r.GuestEmail,
+           r.ReservationDate, r.ReservationTime, r.GuestCount,
+           r.RestaurantTableId AS TableId, t.TableName,
+           r.ReservationStatus AS Status, r.SpecialRequest AS Notes,
+           r.CreatedDate AS CreatedAt
+    FROM dbo.Reservations r
+    LEFT JOIN dbo.RestaurantTables t
+      ON t.RestaurantTableId = r.RestaurantTableId
+     AND t.RestaurantId = r.RestaurantId
+     AND t.IsDeleted = 0
+    WHERE r.ReservationId = @ReservationId
+      AND r.RestaurantId = @RestaurantId
+      AND r.IsDeleted = 0;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Reservations_List
+    @RestaurantId INT,
+    @PageNumber INT = 1,
+    @PageSize INT = 25,
+    @ReservationDate DATE = NULL,
+    @Status NVARCHAR(30) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SET @PageNumber = CASE WHEN @PageNumber < 1 THEN 1 ELSE @PageNumber END;
+    SET @PageSize = CASE WHEN @PageSize < 1 THEN 25
+                         WHEN @PageSize > 101 THEN 101 ELSE @PageSize END;
+
+    SELECT r.ReservationId, r.GuestName, r.MobileNumber, r.GuestEmail,
+           r.ReservationDate, r.ReservationTime, r.GuestCount,
+           r.RestaurantTableId AS TableId, t.TableName,
+           r.ReservationStatus AS Status, r.SpecialRequest AS Notes,
+           r.CreatedDate AS CreatedAt
+    FROM dbo.Reservations r
+    LEFT JOIN dbo.RestaurantTables t
+      ON t.RestaurantTableId = r.RestaurantTableId
+     AND t.RestaurantId = r.RestaurantId
+     AND t.IsDeleted = 0
+    WHERE r.RestaurantId = @RestaurantId
+      AND r.IsDeleted = 0
+      AND (@ReservationDate IS NULL OR r.ReservationDate = @ReservationDate)
+      AND (@Status IS NULL OR r.ReservationStatus = @Status)
+    ORDER BY r.ReservationDate DESC, r.ReservationTime DESC, r.ReservationId DESC
+    OFFSET (@PageNumber - 1) * @PageSize ROWS
+    FETCH NEXT @PageSize ROWS ONLY;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Reservations_Create
+    @RestaurantId INT,
+    @RestaurantTableId INT = NULL,
+    @GuestName NVARCHAR(150),
+    @MobileNumber NVARCHAR(25),
+    @ReservationDate DATE,
+    @ReservationTime TIME(0),
+    @GuestCount INT,
+    @SpecialRequest NVARCHAR(1000) = NULL,
+    @UserId INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF NULLIF(LTRIM(RTRIM(@GuestName)), N'') IS NULL OR @GuestCount < 1
+        THROW 51001, 'Guest name and a positive guest count are required.', 1;
+
+    BEGIN TRANSACTION;
+
+    IF @RestaurantTableId IS NOT NULL
+    BEGIN
+        DECLARE @Capacity INT;
+
+        SELECT @Capacity = Capacity
+        FROM dbo.RestaurantTables WITH (UPDLOCK, HOLDLOCK)
+        WHERE RestaurantTableId = @RestaurantTableId
+          AND RestaurantId = @RestaurantId
+          AND IsDeleted = 0
+          AND TableStatus <> N'OutOfService';
+
+        IF @Capacity IS NULL
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51002, 'Selected table was not found in this restaurant or is unavailable.', 1;
+        END;
+
+        IF @GuestCount > @Capacity
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51003, 'Guest count exceeds the selected table capacity.', 1;
+        END;
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM dbo.Reservations WITH (UPDLOCK, HOLDLOCK)
+            WHERE RestaurantId = @RestaurantId
+              AND RestaurantTableId = @RestaurantTableId
+              AND ReservationDate = @ReservationDate
+              AND ABS(DATEDIFF(MINUTE, CAST(ReservationTime AS DATETIME2),
+                               CAST(@ReservationTime AS DATETIME2))) < 90
+              AND IsDeleted = 0
+              AND ReservationStatus IN (N'Pending', N'Confirmed')
+        )
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51004, 'This table already has a reservation around the selected time.', 1;
+        END;
+    END;
+
+    INSERT dbo.Reservations
+        (RestaurantId, RestaurantTableId, GuestName, MobileNumber,
+         ReservationDate, ReservationTime, GuestCount, ReservationStatus,
+         SpecialRequest, CreatedBy, CreatedDate, IsDeleted)
+    VALUES
+        (@RestaurantId, @RestaurantTableId, LTRIM(RTRIM(@GuestName)),
+         LTRIM(RTRIM(@MobileNumber)), @ReservationDate, @ReservationTime,
+         @GuestCount, N'Pending', @SpecialRequest, @UserId, SYSUTCDATETIME(), 0);
+
+    DECLARE @NewReservationId INT = CONVERT(INT, SCOPE_IDENTITY());
+    COMMIT TRANSACTION;
+
+    SELECT @NewReservationId AS ReservationId;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Reservations_Update
+    @ReservationId INT,
+    @RestaurantId INT,
+    @RestaurantTableId INT = NULL,
+    @GuestName NVARCHAR(150),
+    @MobileNumber NVARCHAR(25),
+    @ReservationDate DATE,
+    @ReservationTime TIME(0),
+    @GuestCount INT,
+    @SpecialRequest NVARCHAR(1000) = NULL,
+    @UserId INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF NULLIF(LTRIM(RTRIM(@GuestName)), N'') IS NULL OR @GuestCount < 1
+        THROW 51001, 'Guest name and a positive guest count are required.', 1;
+
+    BEGIN TRANSACTION;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM dbo.Reservations WITH (UPDLOCK, HOLDLOCK)
+        WHERE ReservationId = @ReservationId
+          AND RestaurantId = @RestaurantId
+          AND IsDeleted = 0
+          AND ReservationStatus IN (N'Pending', N'Confirmed')
+    )
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51005, 'Reservation was not found or cannot be edited in its current status.', 1;
+    END;
+
+    IF @RestaurantTableId IS NOT NULL
+    BEGIN
+        DECLARE @Capacity INT;
+
+        SELECT @Capacity = Capacity
+        FROM dbo.RestaurantTables WITH (UPDLOCK, HOLDLOCK)
+        WHERE RestaurantTableId = @RestaurantTableId
+          AND RestaurantId = @RestaurantId
+          AND IsDeleted = 0
+          AND TableStatus <> N'OutOfService';
+
+        IF @Capacity IS NULL
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51002, 'Selected table was not found in this restaurant or is unavailable.', 1;
+        END;
+
+        IF @GuestCount > @Capacity
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51003, 'Guest count exceeds the selected table capacity.', 1;
+        END;
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM dbo.Reservations WITH (UPDLOCK, HOLDLOCK)
+            WHERE RestaurantId = @RestaurantId
+              AND RestaurantTableId = @RestaurantTableId
+              AND ReservationId <> @ReservationId
+              AND ReservationDate = @ReservationDate
+              AND ABS(DATEDIFF(MINUTE, CAST(ReservationTime AS DATETIME2),
+                               CAST(@ReservationTime AS DATETIME2))) < 90
+              AND IsDeleted = 0
+              AND ReservationStatus IN (N'Pending', N'Confirmed')
+        )
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 51004, 'This table already has a reservation around the selected time.', 1;
+        END;
+    END;
+
+    UPDATE dbo.Reservations
+    SET RestaurantTableId = @RestaurantTableId,
+        GuestName = LTRIM(RTRIM(@GuestName)),
+        MobileNumber = LTRIM(RTRIM(@MobileNumber)),
+        ReservationDate = @ReservationDate,
+        ReservationTime = @ReservationTime,
+        GuestCount = @GuestCount,
+        SpecialRequest = @SpecialRequest,
+        UpdatedBy = @UserId,
+        UpdatedDate = SYSUTCDATETIME()
+    WHERE ReservationId = @ReservationId
+      AND RestaurantId = @RestaurantId
+      AND IsDeleted = 0;
+
+    COMMIT TRANSACTION;
+    SELECT CAST(1 AS BIT) AS Updated;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Reservations_UpdateStatus
+    @ReservationId INT,
+    @RestaurantId INT,
+    @Status NVARCHAR(30),
+    @UserId INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @Status NOT IN (N'Pending', N'Confirmed', N'Cancelled',
+                       N'Seated', N'Completed', N'NoShow')
+        THROW 51006, 'Invalid reservation status.', 1;
+
+    UPDATE dbo.Reservations
+    SET ReservationStatus = @Status,
+        UpdatedBy = @UserId,
+        UpdatedDate = SYSUTCDATETIME()
+    WHERE ReservationId = @ReservationId
+      AND RestaurantId = @RestaurantId
+      AND IsDeleted = 0;
+
+    SELECT @@ROWCOUNT AS AffectedRows;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Reservations_Delete
+    @ReservationId INT,
+    @RestaurantId INT,
+    @UserId INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    UPDATE dbo.Reservations
+    SET IsDeleted = 1,
+        DeletedBy = @UserId,
+        DeletedDate = SYSUTCDATETIME()
+    WHERE ReservationId = @ReservationId
+      AND RestaurantId = @RestaurantId
+      AND IsDeleted = 0;
+
+    SELECT @@ROWCOUNT AS AffectedRows;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Reports_Summary
+    @RestaurantId INT,
+    @FromUtc DATETIME2(0),
+    @ToUtcExclusive DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT
+        COALESCE(SUM(CASE WHEN B.BillStatus=N'Paid' THEN B.AmountPaid ELSE 0 END),0) AS PaidRevenue,
+        COALESCE(SUM(B.BalanceAmount),0) AS OutstandingAmount,
+        COALESCE(SUM(B.DiscountAmount),0) AS Discounts,
+        COALESCE(SUM(B.TaxAmount),0) AS TaxAmount,
+        COUNT(B.BillId) AS TotalBills,
+        COALESCE(SUM(CASE WHEN B.BillStatus=N'Paid' THEN 1 ELSE 0 END),0) AS PaidBills,
+        COALESCE(SUM(CASE WHEN B.BillStatus=N'Unpaid' THEN 1 ELSE 0 END),0) AS UnpaidBills,
+        (SELECT COUNT(1) FROM dbo.Orders O
+         WHERE O.RestaurantId=@RestaurantId AND O.IsDeleted=0
+           AND O.CreatedDate>=@FromUtc AND O.CreatedDate<@ToUtcExclusive) AS TotalOrders,
+        (SELECT COUNT(1) FROM dbo.Orders O
+         WHERE O.RestaurantId=@RestaurantId AND O.IsDeleted=0
+           AND O.OrderStatus=N'Completed'
+           AND O.CreatedDate>=@FromUtc AND O.CreatedDate<@ToUtcExclusive) AS CompletedOrders,
+        (SELECT COUNT(1) FROM dbo.Orders O
+         WHERE O.RestaurantId=@RestaurantId AND O.IsDeleted=0
+           AND O.OrderStatus NOT IN(N'Completed',N'Cancelled')
+           AND O.CreatedDate>=@FromUtc AND O.CreatedDate<@ToUtcExclusive) AS OpenOrders,
+        (SELECT COUNT(1) FROM dbo.Orders O
+         WHERE O.RestaurantId=@RestaurantId AND O.IsDeleted=0
+           AND O.OrderStatus=N'Cancelled'
+           AND O.CreatedDate>=@FromUtc AND O.CreatedDate<@ToUtcExclusive) AS CancelledOrders,
+        (SELECT COUNT(1) FROM dbo.Reservations R
+         WHERE R.RestaurantId=@RestaurantId AND R.IsDeleted=0
+           AND R.ReservationStatus NOT IN(N'Completed',N'Cancelled',N'NoShow')
+           AND R.ReservationDate>=CONVERT(DATE,@FromUtc)
+           AND R.ReservationDate<CONVERT(DATE,@ToUtcExclusive)) AS Reservations
+    FROM dbo.Bills B
+    WHERE B.RestaurantId=@RestaurantId AND B.IsDeleted=0
+      AND B.CreatedDate>=@FromUtc AND B.CreatedDate<@ToUtcExclusive;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Reports_PaymentBreakdown
+    @RestaurantId INT,
+    @FromUtc DATETIME2(0),
+    @ToUtcExclusive DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT PaymentMethod, COUNT(1) AS PaymentCount, SUM(Amount) AS TotalAmount
+    FROM dbo.Payments
+    WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+      AND PaymentStatus=N'Completed'
+      AND PaidDate>=@FromUtc AND PaidDate<@ToUtcExclusive
+    GROUP BY PaymentMethod
+    ORDER BY SUM(Amount) DESC, PaymentMethod;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Reports_OrderStatuses
+    @RestaurantId INT,
+    @FromUtc DATETIME2(0),
+    @ToUtcExclusive DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT OrderStatus AS Status, COUNT(1) AS OrderCount,
+           COALESCE(SUM(TotalAmount),0) AS OrderValue
+    FROM dbo.Orders
+    WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+      AND CreatedDate>=@FromUtc AND CreatedDate<@ToUtcExclusive
+    GROUP BY OrderStatus
+    ORDER BY COUNT(1) DESC, OrderStatus;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Reports_StaffPerformance
+    @RestaurantId INT,
+    @FromUtc DATETIME2(0),
+    @ToUtcExclusive DATETIME2(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT U.UserId, U.FullName AS StaffName,
+           COUNT(O.OrderId) AS OrderCount,
+           SUM(CASE WHEN O.OrderStatus=N'Completed' THEN 1 ELSE 0 END) AS CompletedOrders,
+           COALESCE(SUM(CASE WHEN O.OrderStatus=N'Completed' THEN O.TotalAmount ELSE 0 END),0) AS CompletedSales
+    FROM dbo.Orders O
+    INNER JOIN dbo.Users U ON U.UserId=O.CreatedBy
+    WHERE O.RestaurantId=@RestaurantId AND O.IsDeleted=0
+      AND U.IsDeleted=0
+      AND O.CreatedDate>=@FromUtc AND O.CreatedDate<@ToUtcExclusive
+    GROUP BY U.UserId,U.FullName
+    ORDER BY SUM(CASE WHEN O.OrderStatus=N'Completed' THEN O.TotalAmount ELSE 0 END) DESC,U.FullName;
+END;
+GO
+
+/* ============================================================================
+   16. STAFF MANAGEMENT - current tenant-scoped INT contracts
+============================================================================ */
+CREATE OR ALTER PROCEDURE dbo.usp_Staff_ListPaged
+    @PageNumber INT = 1,
+    @PageSize INT = 25,
+    @Search NVARCHAR(150) = NULL,
+    @RestaurantId INT,
+    @ActorRole NVARCHAR(30)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET @PageNumber = CASE WHEN @PageNumber < 1 THEN 1 ELSE @PageNumber END;
+    SET @PageSize = CASE WHEN @PageSize < 1 THEN 25 WHEN @PageSize > 101 THEN 101 ELSE @PageSize END;
+
+    SELECT U.UserId, U.FullName, U.Email, U.MobileNumber, R.RoleName AS Role, U.IsActive
+    FROM dbo.Users U
+    INNER JOIN dbo.UserRestaurants UR ON UR.UserId = U.UserId
+        AND UR.RestaurantId = @RestaurantId AND UR.IsDeleted = 0
+    INNER JOIN dbo.Roles R ON R.RoleId = UR.RoleId AND R.IsDeleted = 0
+    WHERE U.IsDeleted = 0
+      AND R.RoleName IN (N'Manager', N'Staff')
+      AND (@ActorRole = N'Owner' OR R.RoleName = N'Staff')
+      AND (@Search IS NULL OR U.FullName LIKE N'%' + @Search + N'%'
+           OR U.Email LIKE N'%' + @Search + N'%' OR U.MobileNumber LIKE N'%' + @Search + N'%')
+    ORDER BY U.FullName, U.UserId
+    OFFSET (@PageNumber - 1) * @PageSize ROWS FETCH NEXT @PageSize ROWS ONLY;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Staff_Create
+    @FullName NVARCHAR(150), @Email NVARCHAR(256), @MobileNumber NVARCHAR(25),
+    @PasswordHash NVARCHAR(500), @RoleName NVARCHAR(60), @RestaurantId INT, @CreatedBy INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @RoleId INT, @UserId INT;
+    SELECT @RoleId = RoleId FROM dbo.Roles WHERE RoleName = @RoleName AND IsDeleted = 0;
+    IF @RoleId IS NULL OR @RoleName NOT IN (N'Manager', N'Staff')
+    BEGIN SELECT 3 AS ResultCode; RETURN; END;
+    IF EXISTS (SELECT 1 FROM dbo.Users WHERE IsDeleted = 0 AND
+        (Email = @Email OR (@MobileNumber IS NOT NULL AND MobileNumber = @MobileNumber)))
+    BEGIN SELECT 2 AS ResultCode; RETURN; END;
+
+    BEGIN TRANSACTION;
+    INSERT dbo.Users(FullName, Email, MobileNumber, PasswordHash, IsEmailVerified,
+        IsActive, CreatedBy, CreatedDate, IsDeleted)
+    VALUES(@FullName, @Email, @MobileNumber, @PasswordHash, 0, 1, @CreatedBy, SYSUTCDATETIME(), 0);
+    SET @UserId = CONVERT(INT, SCOPE_IDENTITY());
+
+    INSERT dbo.UserRestaurants(UserId, RestaurantId, RoleId, IsDefaultRestaurant,
+        JoinedDate, CreatedBy, CreatedDate, IsDeleted)
+    VALUES(@UserId, @RestaurantId, @RoleId, 0, SYSUTCDATETIME(), @CreatedBy, SYSUTCDATETIME(), 0);
+    COMMIT TRANSACTION;
+    SELECT 1 AS ResultCode, @UserId AS UserId;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Staff_Update
+    @UserId INT, @FullName NVARCHAR(150), @Email NVARCHAR(256), @MobileNumber NVARCHAR(25),
+    @RoleName NVARCHAR(60), @IsActive BIT, @RestaurantId INT, @UpdatedBy INT, @ActorRole NVARCHAR(30)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @RoleId INT, @TargetRole NVARCHAR(60);
+    SELECT @RoleId = RoleId FROM dbo.Roles WHERE RoleName = @RoleName AND IsDeleted = 0;
+    SELECT @TargetRole = R.RoleName
+    FROM dbo.UserRestaurants UR
+    INNER JOIN dbo.Roles R ON R.RoleId = UR.RoleId AND R.IsDeleted = 0
+    WHERE UR.UserId = @UserId AND UR.RestaurantId = @RestaurantId AND UR.IsDeleted = 0;
+
+    IF @TargetRole IS NULL OR @TargetRole NOT IN (N'Manager', N'Staff')
+    BEGIN SELECT 0 AS ResultCode; RETURN; END;
+    IF @RoleId IS NULL OR @RoleName NOT IN (N'Manager', N'Staff')
+       OR (@ActorRole = N'Manager' AND (@TargetRole <> N'Staff' OR @RoleName <> N'Staff'))
+    BEGIN SELECT 3 AS ResultCode; RETURN; END;
+    IF EXISTS (SELECT 1 FROM dbo.Users WHERE UserId <> @UserId AND IsDeleted = 0 AND
+        (Email = @Email OR (@MobileNumber IS NOT NULL AND MobileNumber = @MobileNumber)))
+    BEGIN SELECT 2 AS ResultCode; RETURN; END;
+
+    BEGIN TRANSACTION;
+    UPDATE dbo.Users SET FullName=@FullName, Email=@Email, MobileNumber=@MobileNumber,
+        IsActive=@IsActive, UpdatedBy=@UpdatedBy, UpdatedDate=SYSUTCDATETIME()
+    WHERE UserId=@UserId AND IsDeleted=0;
+
+    UPDATE dbo.UserRestaurants SET RoleId=@RoleId, UpdatedBy=@UpdatedBy, UpdatedDate=SYSUTCDATETIME()
+    WHERE UserId=@UserId AND RestaurantId=@RestaurantId AND IsDeleted=0;
+    COMMIT TRANSACTION;
+    SELECT 1 AS ResultCode;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Staff_Delete
+    @UserId INT, @RestaurantId INT, @DeletedBy INT, @ActorRole NVARCHAR(30)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @TargetRole NVARCHAR(60);
+    SELECT @TargetRole=R.RoleName
+    FROM dbo.UserRestaurants UR
+    INNER JOIN dbo.Roles R ON R.RoleId=UR.RoleId AND R.IsDeleted=0
+    WHERE UR.UserId=@UserId AND UR.RestaurantId=@RestaurantId AND UR.IsDeleted=0;
+
+    IF @TargetRole IS NULL OR @TargetRole NOT IN (N'Manager', N'Staff')
+    BEGIN SELECT 0 AS ResultCode; RETURN; END;
+    IF @ActorRole=N'Manager' AND @TargetRole<>N'Staff'
+    BEGIN SELECT 3 AS ResultCode; RETURN; END;
+
+    BEGIN TRANSACTION;
+    UPDATE dbo.UserRestaurants SET IsDeleted=1, DeletedBy=@DeletedBy, DeletedDate=SYSUTCDATETIME(),
+        UpdatedBy=@DeletedBy, UpdatedDate=SYSUTCDATETIME()
+    WHERE UserId=@UserId AND RestaurantId=@RestaurantId AND IsDeleted=0;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.UserRestaurants WHERE UserId=@UserId AND IsDeleted=0)
+        UPDATE dbo.Users SET IsActive=0, UpdatedBy=@DeletedBy, UpdatedDate=SYSUTCDATETIME()
+        WHERE UserId=@UserId;
+    COMMIT TRANSACTION;
+    SELECT 1 AS ResultCode;
+END;
+GO
+
+/* ============================================================================
+   17. KOT + INVENTORY - current INT contracts
+============================================================================ */
+CREATE OR ALTER PROCEDURE dbo.usp_KitchenTickets_ListPaged
+    @PageNumber INT = 1,
+    @PageSize INT = 25,
+    @Status NVARCHAR(30) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SET @PageNumber = CASE WHEN @PageNumber < 1 THEN 1 ELSE @PageNumber END;
+    SET @PageSize = CASE WHEN @PageSize < 1 THEN 25 WHEN @PageSize > 101 THEN 101 ELSE @PageSize END;
+
+    ;WITH TicketRows AS
+    (
+        SELECT
+            kt.KitchenTicketId AS TicketId,
+            kt.OrderId,
+            o.OrderNumber,
+            o.OrderType,
+            o.RestaurantTableId AS TableId,
+            COALESCE(rt.TableName, o.OrderType) AS Location,
+            kt.TicketStatus AS Status,
+            kt.CreatedDate AS CreatedAt,
+            kt.UpdatedDate AS UpdatedAt,
+            STRING_AGG(
+                CONVERT(NVARCHAR(MAX), CONCAT(oi.ProductName, N' × ', CONVERT(NVARCHAR(30), oi.Quantity))),
+                N', '
+            ) WITHIN GROUP (ORDER BY oi.OrderItemId) AS Items
+        FROM dbo.KitchenTickets AS kt
+        INNER JOIN dbo.Orders AS o
+            ON o.OrderId = kt.OrderId
+           AND o.RestaurantId = kt.RestaurantId
+        LEFT JOIN dbo.RestaurantTables AS rt
+            ON rt.RestaurantTableId = o.RestaurantTableId
+           AND rt.RestaurantId = o.RestaurantId
+        LEFT JOIN dbo.OrderItems AS oi
+            ON oi.OrderId = o.OrderId
+           AND oi.RestaurantId = o.RestaurantId
+           AND oi.IsDeleted = 0
+        WHERE kt.IsDeleted = 0
+          AND o.IsDeleted = 0
+          AND kt.RestaurantId = TRY_CONVERT(INT, SESSION_CONTEXT(N'RestaurantId'))
+          AND (@Status IS NULL OR kt.TicketStatus = @Status)
+        GROUP BY
+            kt.KitchenTicketId, kt.OrderId, o.OrderNumber, o.OrderType,
+            o.RestaurantTableId, rt.TableName, kt.TicketStatus,
+            kt.CreatedDate, kt.UpdatedDate
+    )
+    SELECT
+        TicketId, OrderId, OrderNumber, OrderType, TableId, Location,
+        Status, CreatedAt, UpdatedAt, COALESCE(Items, N'') AS Items
+    FROM TicketRows
+    ORDER BY CreatedAt DESC, TicketId DESC
+    OFFSET (@PageNumber - 1) * @PageSize ROWS
+    FETCH NEXT @PageSize ROWS ONLY;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_KitchenTicket_UpdateStatus
+    @TicketId INT,
+    @Status NVARCHAR(30)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @RestaurantId INT = TRY_CONVERT(INT, SESSION_CONTEXT(N'RestaurantId'));
+    DECLARE @CurrentStatus NVARCHAR(30);
+
+    SELECT @CurrentStatus = TicketStatus
+    FROM dbo.KitchenTickets
+    WHERE KitchenTicketId = @TicketId
+      AND RestaurantId = @RestaurantId
+      AND IsDeleted = 0;
+
+    IF @CurrentStatus IS NULL
+    BEGIN
+        SELECT CAST(0 AS INT) AS UpdatedRows, N'NotFound' AS Outcome;
+        RETURN;
+    END;
+
+    IF NOT
+    (
+        (@CurrentStatus = N'New' AND @Status IN (N'Preparing', N'Cancelled'))
+        OR (@CurrentStatus = N'Preparing' AND @Status IN (N'Ready', N'Cancelled'))
+        OR (@CurrentStatus = N'Ready' AND @Status IN (N'Served', N'Cancelled'))
+    )
+    BEGIN
+        SELECT CAST(0 AS INT) AS UpdatedRows, N'InvalidTransition' AS Outcome;
+        RETURN;
+    END;
+
+    UPDATE dbo.KitchenTickets
+    SET TicketStatus = @Status,
+        UpdatedDate = SYSUTCDATETIME()
+    WHERE KitchenTicketId = @TicketId
+      AND RestaurantId = @RestaurantId
+      AND IsDeleted = 0
+      AND TicketStatus = @CurrentStatus;
+
+    DECLARE @UpdatedRows INT = @@ROWCOUNT;
+
+    SELECT
+        @UpdatedRows AS UpdatedRows,
+        CASE WHEN @UpdatedRows = 1 THEN N'Updated' ELSE N'Conflict' END AS Outcome;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_InventoryItems_ListPaged
+    @RestaurantId INT,
+    @PageNumber INT = 1,
+    @PageSize INT = 25,
+    @Search NVARCHAR(160) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET @PageNumber=CASE WHEN @PageNumber<1 THEN 1 ELSE @PageNumber END;
+    SET @PageSize=CASE WHEN @PageSize<1 THEN 25 WHEN @PageSize>101 THEN 101 ELSE @PageSize END;
+
+    SELECT InventoryItemId AS ItemId, ItemName AS Name, UnitName AS Unit,
+           CurrentStock, ReorderLevel, CostPrice, IsActive
+    FROM dbo.InventoryItems
+    WHERE RestaurantId=@RestaurantId AND IsDeleted=0
+      AND (@Search IS NULL OR ItemName LIKE N'%'+@Search+N'%')
+    ORDER BY ItemName, InventoryItemId
+    OFFSET (@PageNumber-1)*@PageSize ROWS FETCH NEXT @PageSize ROWS ONLY;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_StockMovements_ListPaged
+    @RestaurantId INT,
+    @PageNumber INT = 1,
+    @PageSize INT = 25,
+    @ItemId INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET @PageNumber=CASE WHEN @PageNumber<1 THEN 1 ELSE @PageNumber END;
+    SET @PageSize=CASE WHEN @PageSize<1 THEN 25 WHEN @PageSize>101 THEN 101 ELSE @PageSize END;
+
+    SELECT sm.StockMovementId AS MovementId, sm.InventoryItemId AS ItemId,
+           i.ItemName AS ItemName, sm.MovementType, sm.Quantity,
+           sm.ReferenceNumber AS Reference, sm.Notes, sm.MovementDate AS CreatedAt
+    FROM dbo.StockMovements sm
+    INNER JOIN dbo.InventoryItems i ON i.InventoryItemId=sm.InventoryItemId
+    WHERE sm.RestaurantId=@RestaurantId AND sm.IsDeleted=0
+      AND (@ItemId IS NULL OR sm.InventoryItemId=@ItemId)
+    ORDER BY sm.MovementDate DESC, sm.StockMovementId DESC
+    OFFSET (@PageNumber-1)*@PageSize ROWS FETCH NEXT @PageSize ROWS ONLY;
+END;
+GO
+
+/* ============================================================================
+   18. AUTH / RESTAURANT UNIQUE INDEXES (guarded; duplicate checks already ran)
+============================================================================ */
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Users') AND name=N'UX_Users_Email_Active')
+ CREATE UNIQUE INDEX UX_Users_Email_Active ON dbo.Users(Email) WHERE IsDeleted=0;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Users') AND name=N'UX_Users_Mobile_Active')
+ CREATE UNIQUE INDEX UX_Users_Mobile_Active ON dbo.Users(MobileNumber) WHERE MobileNumber IS NOT NULL AND IsDeleted=0;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Restaurants') AND name=N'UX_Restaurants_Name_Active')
+ CREATE UNIQUE INDEX UX_Restaurants_Name_Active ON dbo.Restaurants(RestaurantNameNormalized) WHERE IsDeleted=0;
+GO
+
+/* ============================================================================
+   19. PERMISSION CATALOG - insert missing rows only; no MERGE/overwrites
+============================================================================ */
+DECLARE @Modules TABLE(ModuleName NVARCHAR(80) PRIMARY KEY);
+INSERT @Modules VALUES
+(N'Dashboard'),(N'Tables'),(N'POS Billing'),(N'KOT'),(N'Reservations'),
+(N'Inventory'),(N'Reports'),(N'Customers'),(N'Staff Management'),(N'Settings');
+INSERT dbo.Permissions(PermissionCode,PermissionName,ModuleName,CreatedDate,IsDeleted)
+SELECT m.ModuleName+N'.'+a.ActionName,a.ActionName+N' '+m.ModuleName,m.ModuleName,SYSUTCDATETIME(),0
+FROM @Modules m CROSS JOIN (VALUES(N'View'),(N'Add'),(N'Edit'),(N'Delete')) a(ActionName)
+WHERE NOT EXISTS(SELECT 1 FROM dbo.Permissions p WHERE p.PermissionCode=m.ModuleName+N'.'+a.ActionName AND p.IsDeleted=0);
+GO
+
+/* ============================================================================
+   20. FINAL VERIFICATION SUMMARY
+============================================================================ */
+SELECT DB_NAME() AS DatabaseName,
+       (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0) AS UserTableCount,
+       (SELECT COUNT(*) FROM sys.procedures WHERE is_ms_shipped=0) AS StoredProcedureCount;
+SELECT name AS TableName FROM sys.tables WHERE is_ms_shipped=0 ORDER BY name;
+SELECT name AS ProcedureName FROM sys.procedures WHERE is_ms_shipped=0 ORDER BY name;
+SELECT name AS IndexName,OBJECT_NAME(object_id) AS TableName,is_unique,is_disabled
+FROM sys.indexes WHERE index_id>0 AND is_hypothetical=0 ORDER BY TableName,IndexName;
+PRINT 'swapDigitDb complete INT alignment script finished. Review verification result sets before API testing.';
+GO
