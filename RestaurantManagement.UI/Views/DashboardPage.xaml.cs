@@ -1314,22 +1314,10 @@ public partial class DashboardPage : ContentPage
 
     private async Task LoadSubscriptionDataAsync()
     {
-        if (SubscriptionPlansGrid is null || BillingCyclePicker is null)
+        if (SubscriptionPlansGrid is null)
             return;
 
-        if (BillingCyclePicker.ItemsSource is null)
-        {
-            BillingCyclePicker.SelectedIndexChanged -= BillingCycleChanged;
-            BillingCyclePicker.ItemsSource = new[] { "Monthly", "Quarterly", "Yearly" };
-            BillingCyclePicker.SelectedIndex = 0;
-            BillingCyclePicker.SelectedIndexChanged += BillingCycleChanged;
-        }
-        else if (BillingCyclePicker.SelectedIndex < 0)
-        {
-            BillingCyclePicker.SelectedIndexChanged -= BillingCycleChanged;
-            BillingCyclePicker.SelectedIndex = 0;
-            BillingCyclePicker.SelectedIndexChanged += BillingCycleChanged;
-        }
+        // Prices are displayed using the monthly rate; billing-cycle selection is hidden.
 
         CurrentSubscriptionPlanLabel.Text = "Loading subscription...";
         SubscriptionHistoryLayout.Children.Clear();
@@ -1520,7 +1508,15 @@ public partial class DashboardPage : ContentPage
             SubscriptionPlansGrid.Children.Clear();
             SubscriptionPlansGrid.RowDefinitions.Clear();
 
-            if (plans is null || plans.Count == 0)
+            // The subscription page intentionally shows only the four public plans.
+            var planOrder = new[] { "FREE", "BASIC", "PROFESSIONAL", "BUSINESS" };
+            var availablePlans = (plans ?? [])
+                .Where(plan => planOrder.Contains(plan.PlanCode, StringComparer.OrdinalIgnoreCase))
+                .OrderBy(plan => Array.FindIndex(planOrder,
+                    code => code.Equals(plan.PlanCode, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+
+            if (availablePlans.Count == 0)
             {
                 SubscriptionPlansGrid.Children.Add(new Label
                 {
@@ -1531,49 +1527,69 @@ public partial class DashboardPage : ContentPage
                 return;
             }
 
-            var columns = SubscriptionPlansGrid.ColumnDefinitions.Count;
-            if (columns == 0) columns = 2;
-
-            for (var row = 0; row < (int)Math.Ceiling(plans.Count / (double)columns); row++)
+            const int columns = 2;
+            for (var row = 0; row < (int)Math.Ceiling(availablePlans.Count / (double)columns); row++)
                 SubscriptionPlansGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
 
-            for (var index = 0; index < plans.Count; index++)
+            for (var index = 0; index < availablePlans.Count; index++)
             {
-                var plan = plans[index];
-                var price = _selectedBillingCycle switch
-                {
-                    "Quarterly" => plan.QuarterlyPrice,
-                    "Yearly" => plan.YearlyPrice,
-                    _ => plan.MonthlyPrice
-                };
+                var plan = availablePlans[index];
+                var price = plan.MonthlyPrice;
                 var planName = string.IsNullOrWhiteSpace(plan.PlanName) ? plan.PlanCode : plan.PlanName;
                 var isCurrent = string.Equals(plan.PlanCode, _currentSubscriptionPlanCode, StringComparison.OrdinalIgnoreCase);
                 var features = ParseSubscriptionFeatures(plan.FeaturesJson);
 
-                var content = new VerticalStackLayout { Spacing = 9 };
-                content.Children.Add(new Label
+                var heading = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) }, ColumnSpacing = 6 };
+                heading.Children.Add(new Label
                 {
                     Text = planName,
                     FontSize = 18,
                     FontAttributes = FontAttributes.Bold,
-                    TextColor = Color.FromArgb("#2563EB")
+                    TextColor = Color.FromArgb("#2563EB"),
+                    VerticalTextAlignment = TextAlignment.Center
                 });
+                if (isCurrent)
+                {
+                    var activeBadge = new Border
+                    {
+                        BackgroundColor = Application.Current?.RequestedTheme == AppTheme.Dark
+                            ? Color.FromArgb("#183326") : Color.FromArgb("#EAF7EF"),
+                        StrokeThickness = 0,
+                        StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 20 },
+                        Padding = new Thickness(8, 4),
+                        Content = new Label
+                        {
+                            Text = "✓ Active",
+                            FontSize = 10,
+                            FontAttributes = FontAttributes.Bold,
+                            TextColor = Color.FromArgb("#15803D"),
+                            VerticalTextAlignment = TextAlignment.Center
+                        },
+                        VerticalOptions = LayoutOptions.Center
+                    };
+                    heading.Children.Add(activeBadge);
+                    Grid.SetColumn(activeBadge, 1);
+                }
+
+                var content = new VerticalStackLayout { Spacing = 9 };
+                content.Children.Add(heading);
                 content.Children.Add(new Label
                 {
-                    Text = $"₹{price:N0}",
+                    Text = plan.PlanCode.Equals("FREE", StringComparison.OrdinalIgnoreCase)
+                        ? "Free"
+                        : $"₹{price:N0} / month",
                     FontSize = 27,
                     FontAttributes = FontAttributes.Bold,
                     TextColor = Application.Current?.RequestedTheme == AppTheme.Dark
                         ? Color.FromArgb("#F1F5F9") : Color.FromArgb("#0F1F45")
                 });
-                content.Children.Add(new Label
-                {
-                    Text = plan.PlanCode == "FREE"
-                        ? (plan.TrialDays > 0 ? $"{plan.TrialDays}-day trial" : "Free plan")
-                        : $"per {_selectedBillingCycle.ToLowerInvariant()}",
-                    FontSize = 11,
-                    TextColor = Color.FromArgb("#718096")
-                });
+                if (plan.PlanCode.Equals("FREE", StringComparison.OrdinalIgnoreCase) && plan.TrialDays > 0)
+                    content.Children.Add(new Label
+                    {
+                        Text = $"{plan.TrialDays}-day trial",
+                        FontSize = 11,
+                        TextColor = Color.FromArgb("#718096")
+                    });
                 if (!string.IsNullOrWhiteSpace(plan.Description))
                     content.Children.Add(new Label
                     {
@@ -1602,9 +1618,10 @@ public partial class DashboardPage : ContentPage
 
                 var choose = new Button
                 {
-                    Text = isCurrent ? "Current Plan" : plan.PlanCode == "FREE" ? "Included with signup" : $"Choose {planName}",
+                    Text = isCurrent ? "Active Plan" : plan.PlanCode.Equals("FREE", StringComparison.OrdinalIgnoreCase)
+                        ? "Included with signup" : $"Choose {planName}",
                     CommandParameter = plan.PlanCode,
-                    IsEnabled = !isCurrent && plan.PlanCode != "FREE",
+                    IsEnabled = !isCurrent && !plan.PlanCode.Equals("FREE", StringComparison.OrdinalIgnoreCase),
                     BackgroundColor = isCurrent
                         ? Color.FromArgb("#E2E8F0") : Color.FromArgb("#2563EB"),
                     TextColor = isCurrent ? Color.FromArgb("#475569") : Colors.White,
