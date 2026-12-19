@@ -878,19 +878,17 @@
                                     Clicked="RefreshSubscriptionClicked" SemanticProperties.Description="Refresh subscription information" />
                         </Grid>
 
-                        <Grid x:Name="SubscriptionMainGrid" ColumnDefinitions="2*,*" ColumnSpacing="16">
+                        <Grid x:Name="SubscriptionMainGrid" ColumnDefinitions="*" ColumnSpacing="0">
                             <VerticalStackLayout Grid.Column="0" Spacing="12">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                    <VerticalStackLayout Spacing="3" VerticalOptions="Center">
-                                        <Label Text="Available Plans" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
-                                        <Label Text="Select a billing cycle to compare plan prices." FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
-                                    </VerticalStackLayout>
-                                    <Picker x:Name="BillingCyclePicker" Grid.Column="1" Title="Billing cycle" WidthRequest="145" SelectedIndexChanged="BillingCycleChanged" />
-                                </Grid>
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="Available Plans" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                    <Label Text="Choose the plan that fits your restaurant." FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                                </VerticalStackLayout>
+                                <Picker x:Name="BillingCyclePicker" IsVisible="False" SelectedIndexChanged="BillingCycleChanged" />
                                 <Grid x:Name="SubscriptionPlansGrid" ColumnDefinitions="*,*" RowSpacing="12" ColumnSpacing="12" />
                             </VerticalStackLayout>
 
-                            <Border x:Name="CurrentSubscriptionCard" Grid.Column="1" VerticalOptions="Fill" BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#B7D9C2, Dark=#315A45}" StrokeThickness="1.5" StrokeShape="RoundRectangle 16" Padding="18">
+                            <Border x:Name="CurrentSubscriptionCard" IsVisible="False" Grid.Column="1" VerticalOptions="Fill" BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#B7D9C2, Dark=#315A45}" StrokeThickness="1.5" StrokeShape="RoundRectangle 16" Padding="18">
                                 <VerticalStackLayout Spacing="12">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <Label Text="CURRENT SUBSCRIPTION" FontSize="11" FontAttributes="Bold" CharacterSpacing="1" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}" VerticalTextAlignment="Center" />
