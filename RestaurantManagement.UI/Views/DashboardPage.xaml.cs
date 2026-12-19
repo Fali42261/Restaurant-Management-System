@@ -2376,42 +2376,66 @@ public partial class DashboardPage : ContentPage
 
     private async Task LoadTableDashboardDataAsync(DashboardViewModel vm, bool showErrors = true)
     {
-        vm.Floors.Clear();
-        vm.Tables.Clear();
         try
         {
             var service = new OrdersPosApiService();
-            var floors = await service.GetFloorsAsync();
-            var tables = await service.GetTablesAsync();
-            if (floors is null || tables is null) return;
+
+            // Fetch both resources before touching the observable collections. A failed
+            // request must never clear already displayed floor/table data.
+            var floors = await service.GetFloorsAsync()
+                ?? throw new InvalidOperationException("Floors API returned no data.");
+            var tables = await service.GetTablesAsync()
+                ?? throw new InvalidOperationException("Tables API returned no data.");
+
+            var activeFloors = floors
+                .Where(f => f.IsActive && f.FloorId > 0 && !string.IsNullOrWhiteSpace(f.Name))
+                .GroupBy(f => f.FloorId)
+                .Select(g => g.First())
+                .ToList();
+
+            var floorNames = activeFloors.ToDictionary(f => f.FloorId, f => f.Name.Trim());
+            var tableRecords = tables
+                .Where(t => t.TableId > 0 && !string.IsNullOrWhiteSpace(t.Name))
+                .GroupBy(t => t.TableId)
+                .Select(g => g.First())
+                .Select(table =>
+                {
+                    var status = string.IsNullOrWhiteSpace(table.Status) ? "Available" : table.Status.Trim();
+                    var floorName = floorNames.TryGetValue(table.FloorId, out var name)
+                        ? name
+                        : (!string.IsNullOrWhiteSpace(table.FloorName) ? table.FloorName.Trim() : "Unassigned floor");
+                    var detail = status switch
+                    {
+                        "Available" => "Ready for guests",
+                        "Order Placed" => "KOT sent • Waiting for kitchen",
+                        "Preparing" => "Kitchen preparing",
+                        "Ready" => "Order ready to serve",
+                        "Served" => "Order served • Awaiting cashier",
+                        _ => status
+                    };
+                    return new TableRecord(table.TableId, table.Name.Trim(), table.Seats, status,
+                        0, "₹0.00", detail, floorName);
+                })
+                .ToList();
 
             vm.Floors.Clear();
-            foreach (var floor in floors.Where(x => x.IsActive))
-                vm.Floors.Add(new FloorRecord(floor.FloorId, floor.Name));
+            foreach (var floor in activeFloors)
+                vm.Floors.Add(new FloorRecord(floor.FloorId, floor.Name.Trim()));
 
             vm.Tables.Clear();
-            foreach (var table in tables)
-            {
-                var status = string.IsNullOrWhiteSpace(table.Status) ? "Available" : table.Status;
-                var detail = status switch
-                {
-                    "Available" => "Ready for guests",
-                    "Order Placed" => "KOT sent • Waiting for kitchen",
-                    "Preparing" => "Kitchen preparing",
-                    "Ready" => "Order ready to serve",
-                    "Served" => "Order served • Awaiting cashier",
-                    _ => status
-                };
-                vm.Tables.Add(new TableRecord(table.TableId, table.Name, table.Seats, status, 0, "₹0.00", detail,
-                    string.IsNullOrWhiteSpace(table.FloorName) ? "Ground Floor" : table.FloorName));
-            }
+            foreach (var table in tableRecords)
+                vm.Tables.Add(table);
+
+            UiLog.Information("DashboardPage",
+                "Floor/table data refreshed. Floors: {FloorCount}, Tables: {TableCount}",
+                activeFloors.Count, tableRecords.Count);
         }
         catch (Exception ex)
         {
-            vm.Floors.Clear();
-            vm.Tables.Clear();
+            UiLog.Error("DashboardPage", ex, "Failed to load floor and table management data");
             if (showErrors)
-                await DisplayAlertAsync("Table dashboard unavailable", ex.Message, "OK");
+                await DisplayAlertAsync("Floor & Tables unavailable",
+                    $"Could not refresh floor/table data. Existing data has been kept. {ex.Message}", "OK");
         }
     }
 
