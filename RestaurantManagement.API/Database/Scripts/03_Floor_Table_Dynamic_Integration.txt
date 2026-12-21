@@ -1,208 +1,44 @@
 /*
-    swapDigit - Floor & Table dynamic integration database patch
-    Run manually in SQL Server Management Studio (SSMS).
-    Target database: swapDigitDb
+  DEPRECATED LEGACY PATCH — DO NOT EXECUTE.
 
-    Prerequisite:
-      Run 01_Tables_And_Seed_Data.txt first.
-    This is an additive, re-runnable patch. It does not drop or recreate
-    existing Floors or RestaurantTables data.
+  The former version of this file targeted the old GUID schema and used
+  obsolete column names (Floors.Name, RestaurantTables.TableId/Seats/Status).
+  The current API and approved database use INT keys and:
+    Floors.FloorName
+    RestaurantTables.RestaurantTableId / TableName / Capacity / TableStatus
+
+  Use ONLY:
+    Database/DatabaseScript01/00_Preflight_Audit.sql
+    Database/DatabaseScript01/01_DatabaseScript01.sql
+    Database/DatabaseScript01/02_Verify_DatabaseScript01.sql
+
+  This file is intentionally read-only and exists to prevent accidental use
+  of the incompatible legacy patch. It does not change database objects/data.
 */
-USE swapDigitDb;
+USE [swapDigitDb];
 GO
-
--- Keep required SQL Server SET options enabled for indexed/computed-column dependencies.
-SET ANSI_NULLS ON;
-SET QUOTED_IDENTIFIER ON;
-SET ANSI_PADDING ON;
-SET ANSI_WARNINGS ON;
-SET ARITHABORT ON;
-SET CONCAT_NULL_YIELDS_NULL ON;
-SET NUMERIC_ROUNDABORT OFF;
 SET NOCOUNT ON;
 GO
 
-IF OBJECT_ID(N'dbo.Floors', N'U') IS NULL
-BEGIN
-    THROW 51020, 'dbo.Floors is missing. Run 01_Tables_And_Seed_Data.txt first.', 1;
-END;
-IF OBJECT_ID(N'dbo.RestaurantTables', N'U') IS NULL
-BEGIN
-    THROW 51021, 'dbo.RestaurantTables is missing. Run 01_Tables_And_Seed_Data.txt first.', 1;
-END;
-IF COL_LENGTH(N'dbo.Floors', N'RestaurantId') IS NULL
-BEGIN
-    THROW 51022, 'Floors is not restaurant-scoped. Run the latest 01_Tables_And_Seed_Data.txt first.', 1;
-END;
-IF COL_LENGTH(N'dbo.RestaurantTables', N'RestaurantId') IS NULL
-BEGIN
-    THROW 51023, 'RestaurantTables is not restaurant-scoped. Run the latest 01_Tables_And_Seed_Data.txt first.', 1;
-END;
+SELECT N'Floors' AS TableName, c.name AS ColumnName, TYPE_NAME(c.user_type_id) AS DataType
+FROM sys.columns c
+WHERE c.object_id=OBJECT_ID(N'dbo.Floors')
+UNION ALL
+SELECT N'RestaurantTables',c.name,TYPE_NAME(c.user_type_id)
+FROM sys.columns c
+WHERE c.object_id=OBJECT_ID(N'dbo.RestaurantTables')
+ORDER BY TableName,ColumnName;
 GO
 
-/* Validate existing rows before enforcing the API contract. */
-IF EXISTS
-(
-    SELECT 1
-    FROM dbo.RestaurantTables
-    WHERE Seats < 1 OR Seats > 100
-)
-BEGIN
-    THROW 51024, 'One or more tables have Seats outside the supported range 1-100. Correct those rows, then rerun this script.', 1;
-END;
-
-IF EXISTS
-(
-    SELECT 1
-    FROM dbo.RestaurantTables
-    WHERE Status NOT IN
-    (
-        N'Available', N'Occupied', N'Reserved', N'Cleaning', N'OutOfService',
-        N'Order Placed', N'Preparing', N'Ready', N'Served', N'Dining', N'Bill Pending'
-    )
-)
-BEGIN
-    THROW 51025, 'One or more tables have an unsupported Status. Review those rows, then rerun this script.', 1;
-END;
+SELECT v.TableName,v.ColumnName,
+       CASE WHEN COL_LENGTH(N'dbo.'+v.TableName,v.ColumnName) IS NULL THEN N'MISSING' ELSE N'OK' END AS Status
+FROM (VALUES
+    (N'Floors',N'FloorId'),(N'Floors',N'RestaurantId'),(N'Floors',N'FloorName'),
+    (N'RestaurantTables',N'RestaurantTableId'),(N'RestaurantTables',N'RestaurantId'),
+    (N'RestaurantTables',N'FloorId'),(N'RestaurantTables',N'TableName'),
+    (N'RestaurantTables',N'Capacity'),(N'RestaurantTables',N'TableStatus')
+) v(TableName,ColumnName)
+ORDER BY v.TableName,v.ColumnName;
 GO
-
-/* Keep the table-status values aligned with the UI workflow and API. */
-IF NOT EXISTS
-(
-    SELECT 1 FROM sys.check_constraints
-    WHERE parent_object_id = OBJECT_ID(N'dbo.RestaurantTables')
-      AND name = N'CK_RestaurantTables_Seats_Range'
-)
-BEGIN
-    ALTER TABLE dbo.RestaurantTables WITH CHECK
-    ADD CONSTRAINT CK_RestaurantTables_Seats_Range
-        CHECK (Seats >= 1 AND Seats <= 100);
-END;
-GO
-
-IF NOT EXISTS
-(
-    SELECT 1 FROM sys.check_constraints
-    WHERE parent_object_id = OBJECT_ID(N'dbo.RestaurantTables')
-      AND name = N'CK_RestaurantTables_Status_Allowed'
-)
-BEGIN
-    ALTER TABLE dbo.RestaurantTables WITH CHECK
-    ADD CONSTRAINT CK_RestaurantTables_Status_Allowed
-        CHECK
-        (
-            Status IN
-            (
-                N'Available', N'Occupied', N'Reserved', N'Cleaning', N'OutOfService',
-                N'Order Placed', N'Preparing', N'Ready', N'Served', N'Dining', N'Bill Pending'
-            )
-        );
-END;
-GO
-
-/* Query indexes for floor list and floor-wise table/status cards. */
-IF NOT EXISTS
-(
-    SELECT 1 FROM sys.indexes
-    WHERE object_id = OBJECT_ID(N'dbo.Floors')
-      AND name = N'IX_Floors_Restaurant_Active'
-)
-BEGIN
-    CREATE INDEX IX_Floors_Restaurant_Active
-        ON dbo.Floors(RestaurantId, IsActive, IsDeleted)
-        INCLUDE(FloorId, Name);
-END;
-GO
-
-IF NOT EXISTS
-(
-    SELECT 1 FROM sys.indexes
-    WHERE object_id = OBJECT_ID(N'dbo.RestaurantTables')
-      AND name = N'IX_RestaurantTables_Restaurant_Floor_Status'
-)
-BEGIN
-    CREATE INDEX IX_RestaurantTables_Restaurant_Floor_Status
-        ON dbo.RestaurantTables(RestaurantId, FloorId, IsDeleted, Status)
-        INCLUDE(TableId, Name, Seats, UpdatedAt);
-END;
-GO
-
-/* Ensure every active restaurant has a default floor without bypassing tenant RLS.
-   The block predicate requires a valid UserId + RestaurantId session context.
-   Seed one restaurant at a time using an active membership. */
-DECLARE @SeedRestaurantId UNIQUEIDENTIFIER;
-DECLARE @SeedUserId UNIQUEIDENTIFIER;
-
-DECLARE FloorSeedCursor CURSOR LOCAL FAST_FORWARD FOR
-SELECT r.RestaurantId, ur.UserId
-FROM dbo.Restaurants r
-CROSS APPLY
-(
-    SELECT TOP (1) m.UserId
-    FROM dbo.UserRestaurants m
-    INNER JOIN dbo.Users u ON u.UserId = m.UserId
-    WHERE m.RestaurantId = r.RestaurantId
-      AND m.IsActive = 1
-      AND u.IsActive = 1
-      AND u.IsDeleted = 0
-    ORDER BY CASE WHEN m.Role = N'Owner' THEN 0 ELSE 1 END, m.UserId
-) ur
-WHERE r.IsActive = 1
-  AND NOT EXISTS
-  (
-      SELECT 1
-      FROM dbo.Floors f
-      WHERE f.RestaurantId = r.RestaurantId
-        AND f.IsActive = 1
-        AND f.IsDeleted = 0
-  );
-
-OPEN FloorSeedCursor;
-FETCH NEXT FROM FloorSeedCursor INTO @SeedRestaurantId, @SeedUserId;
-
-WHILE @@FETCH_STATUS = 0
-BEGIN
-    EXEC sys.sp_set_session_context @key = N'UserId', @value = @SeedUserId;
-    EXEC sys.sp_set_session_context @key = N'RestaurantId', @value = @SeedRestaurantId;
-
-    INSERT dbo.Floors(FloorId, Name, IsActive, IsDeleted, RestaurantId)
-    SELECT NEWID(), N'Main Floor', 1, 0, @SeedRestaurantId
-    WHERE NOT EXISTS
-    (
-        SELECT 1
-        FROM dbo.Floors
-        WHERE RestaurantId = @SeedRestaurantId
-          AND IsActive = 1
-          AND IsDeleted = 0
-    );
-
-    FETCH NEXT FROM FloorSeedCursor INTO @SeedRestaurantId, @SeedUserId;
-END;
-
-CLOSE FloorSeedCursor;
-DEALLOCATE FloorSeedCursor;
-
-EXEC sys.sp_set_session_context @key = N'UserId', @value = NULL;
-EXEC sys.sp_set_session_context @key = N'RestaurantId', @value = NULL;
-GO
-
-/* Verification: these results should show the floor/table totals per restaurant. */
-SELECT
-    r.Name AS RestaurantName,
-    COUNT(DISTINCT f.FloorId) AS ActiveFloors,
-    COUNT(DISTINCT t.TableId) AS ActiveTables
-FROM dbo.Restaurants r
-LEFT JOIN dbo.Floors f
-    ON f.RestaurantId = r.RestaurantId
-   AND f.IsActive = 1
-   AND f.IsDeleted = 0
-LEFT JOIN dbo.RestaurantTables t
-    ON t.RestaurantId = r.RestaurantId
-   AND t.IsDeleted = 0
-WHERE r.IsActive = 1
-GROUP BY r.RestaurantId, r.Name
-ORDER BY r.Name;
-GO
-
-PRINT 'Floor & Table dynamic integration patch completed successfully.';
+PRINT 'Legacy Floor/Table patch was NOT applied. Use DatabaseScript01 only.';
 GO
