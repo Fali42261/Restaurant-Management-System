@@ -97,6 +97,8 @@ INSERT @ExpectedIndexes VALUES
 (N'IX_Products_Restaurant_Category',N'Products'),
 (N'IX_Floors_Restaurant',N'Floors'),
 (N'IX_RestaurantTables_Restaurant_Floor',N'RestaurantTables'),
+(N'UX_Floors_Restaurant_FloorName_Active',N'Floors'),
+(N'UX_RestaurantTables_Restaurant_TableName_Active',N'RestaurantTables'),
 (N'IX_Orders_Restaurant_Date',N'Orders'),
 (N'IX_OrderItems_OrderId',N'OrderItems'),
 (N'IX_Bills_Restaurant_Date',N'Bills'),
@@ -153,5 +155,20 @@ SELECT
   (SELECT COUNT(*) FROM @ExpectedIndexes e JOIN sys.indexes i ON i.object_id=OBJECT_ID(N'dbo.'+e.ParentTable) AND i.name=e.ObjectName AND i.is_disabled=0) AS FoundEnabledIndexes,
   (SELECT COUNT(*) FROM @ExpectedTriggers t WHERE OBJECT_ID(N'dbo.'+t.ObjectName,N'TR') IS NOT NULL AND OBJECTPROPERTY(OBJECT_ID(N'dbo.'+t.ObjectName),N'ExecIsTriggerDisabled')=0) AS FoundTriggers;
 GO
-PRINT 'DatabaseScript01 verification completed. Resolve any MISSING or DISABLED objects before API E2E testing.';
+
+/* Floor/Table API contract: these are the exact column names used by RestaurantController. */
+SELECT N'FLOOR_TABLE_COLUMN' AS ObjectType, v.TableName, v.ColumnName,
+       CASE WHEN COL_LENGTH(N'dbo.'+v.TableName,v.ColumnName) IS NULL THEN N'MISSING' ELSE N'OK' END AS Status
+FROM (VALUES
+    (N'Floors',N'FloorId'),(N'Floors',N'RestaurantId'),(N'Floors',N'FloorName'),
+    (N'Floors',N'SortOrder'),(N'Floors',N'IsActive'),(N'Floors',N'IsDeleted'),
+    (N'RestaurantTables',N'RestaurantTableId'),(N'RestaurantTables',N'RestaurantId'),
+    (N'RestaurantTables',N'FloorId'),(N'RestaurantTables',N'TableName'),
+    (N'RestaurantTables',N'Capacity'),(N'RestaurantTables',N'TableStatus'),
+    (N'RestaurantTables',N'IsDeleted')
+) v(TableName,ColumnName)
+ORDER BY v.TableName,v.ColumnName;
+
+GO
+PRINT 'DatabaseScript01 verification completed. Resolve any MISSING or DISABLED objects and review Floor/Table schema checks before API E2E testing.';
 GO
