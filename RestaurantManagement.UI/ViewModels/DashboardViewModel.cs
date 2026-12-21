@@ -559,7 +559,7 @@ public sealed class DashboardViewModel : BaseViewModel
         "Reservations" => "Reservation",
         "Sales / Bills" => "Sale/Billing",
         "Store / Godown" => "Stock & Inventory",
-        "Floors and Tables" => "Floor & Tables",
+        "Floors and Tables" => "Floor & Management",
         _ => SelectedSection
     };
     public string SectionDescription => Descriptions.TryGetValue(SelectedSection, out var value) ? value : "Restaurant workspace";
