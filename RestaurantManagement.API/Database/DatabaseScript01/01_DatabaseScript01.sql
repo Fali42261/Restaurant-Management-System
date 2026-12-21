@@ -355,8 +355,7 @@ BEGIN
     UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
     IsDeleted BIT NOT NULL CONSTRAINT DF_Floors_IsDeleted DEFAULT(0),
     DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
-    CONSTRAINT FK_Floors_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
-    CONSTRAINT UQ_Floors_Restaurant_Name UNIQUE(RestaurantId, FloorName)
+    CONSTRAINT FK_Floors_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId)
 );
 END;
 GO
@@ -377,8 +376,7 @@ BEGIN
     DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
     CONSTRAINT FK_RestaurantTables_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
     CONSTRAINT FK_RestaurantTables_Floors FOREIGN KEY(FloorId) REFERENCES dbo.Floors(FloorId),
-    CONSTRAINT CK_RestaurantTables_Capacity CHECK(Capacity>0),
-    CONSTRAINT UQ_RestaurantTables_Restaurant_Table UNIQUE(RestaurantId, TableName)
+    CONSTRAINT CK_RestaurantTables_Capacity CHECK(Capacity>0)
 );
 END;
 GO
@@ -3627,7 +3625,8 @@ END;
 GO
 
 /* ============================================================================
-   18. AUTH / RESTAURANT UNIQUE INDEXES (guarded; duplicate checks already ran)
+   18. AUTH / RESTAURANT / FLOOR & TABLE UNIQUE INDEXES
+   Soft-deleted names can be reused; active names remain unique per restaurant.
 ============================================================================ */
 IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Users') AND name=N'UX_Users_Email_Active')
  CREATE UNIQUE INDEX UX_Users_Email_Active ON dbo.Users(Email) WHERE IsDeleted=0;
@@ -3635,6 +3634,37 @@ IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Users') 
  CREATE UNIQUE INDEX UX_Users_Mobile_Active ON dbo.Users(MobileNumber) WHERE MobileNumber IS NOT NULL AND IsDeleted=0;
 IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Restaurants') AND name=N'UX_Restaurants_Name_Active')
  CREATE UNIQUE INDEX UX_Restaurants_Name_Active ON dbo.Restaurants(RestaurantNameNormalized) WHERE IsDeleted=0;
+
+IF EXISTS
+(
+    SELECT 1 FROM dbo.Floors
+    WHERE IsDeleted=0
+    GROUP BY RestaurantId,FloorName
+    HAVING COUNT_BIG(*)>1
+)
+    THROW 51026,'Duplicate active floor names exist within a restaurant. Resolve duplicates before applying floor uniqueness.',1;
+
+IF EXISTS
+(
+    SELECT 1 FROM dbo.RestaurantTables
+    WHERE IsDeleted=0
+    GROUP BY RestaurantId,TableName
+    HAVING COUNT_BIG(*)>1
+)
+    THROW 51027,'Duplicate active table names exist within a restaurant. Resolve duplicates before applying table uniqueness.',1;
+
+/* Remove the old unconditional unique constraints, if present. */
+IF EXISTS(SELECT 1 FROM sys.key_constraints WHERE parent_object_id=OBJECT_ID(N'dbo.Floors') AND name=N'UQ_Floors_Restaurant_Name')
+    ALTER TABLE dbo.Floors DROP CONSTRAINT UQ_Floors_Restaurant_Name;
+IF EXISTS(SELECT 1 FROM sys.key_constraints WHERE parent_object_id=OBJECT_ID(N'dbo.RestaurantTables') AND name=N'UQ_RestaurantTables_Restaurant_Table')
+    ALTER TABLE dbo.RestaurantTables DROP CONSTRAINT UQ_RestaurantTables_Restaurant_Table;
+
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Floors') AND name=N'UX_Floors_Restaurant_FloorName_Active')
+    CREATE UNIQUE INDEX UX_Floors_Restaurant_FloorName_Active
+        ON dbo.Floors(RestaurantId,FloorName) WHERE IsDeleted=0;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.RestaurantTables') AND name=N'UX_RestaurantTables_Restaurant_TableName_Active')
+    CREATE UNIQUE INDEX UX_RestaurantTables_Restaurant_TableName_Active
+        ON dbo.RestaurantTables(RestaurantId,TableName) WHERE IsDeleted=0;
 GO
 
 /* ============================================================================
