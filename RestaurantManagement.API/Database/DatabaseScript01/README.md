@@ -15,8 +15,15 @@
 
 - **33 tables** (including `Roles`, `Permissions`, `RolePermissions`, POS/KOT, reservations, inventory, support, audit and SQL-backed notifications).
 - **37 stored procedures** for Auth, dashboard/reports, reservations, restaurant membership, staff, KOT and inventory.
-- **30 distinct named indexes** for uniqueness, tenant filtering and common lookups.
+- **32 distinct named indexes** for uniqueness, tenant filtering and common lookups.
 - **5 SQL triggers** for order, KOT, reservation, payment and low-stock in-app notification events.
+
+## Floor & Table uniqueness fix
+
+- Floor names and table names are unique per restaurant only while `IsDeleted=0`.
+- Soft-deleted floor/table names can be reused, matching the API duplicate checks.
+- The installer checks for existing active duplicates and stops with a clear error before creating the filtered unique indexes.
+- The legacy `Database/Scripts/03_Floor_Table_Dynamic_Integration.txt` is now a read-only warning/inspection script. Do not use it as an installer.
 
 ## Recommended execution order
 
@@ -36,6 +43,6 @@
 - It reuses the existing `Roles`, `Permissions` and `RolePermissions` objects; it does not create duplicate versions.
 - It expects the current INT schema. If the database still has the old GUID structure or incompatible columns, it stops; it does not perform an automatic GUID-to-INT migration.
 - A tenant-aware role-index change removes the old `UQ_Roles_RoleName` constraint only when that exact constraint exists, then creates the filtered system/restaurant role indexes.
-- Do not run the legacy `FreshSetup` scripts or the old individual integration scripts as a second installation path. They are historical and can conflict with this consolidated installer.
+- Do not run the legacy `FreshSetup` scripts or old individual integration scripts as a second installation path. They are historical and can conflict with this consolidated installer. The old Floor/Table patch has been made read-only to prevent applying its incompatible GUID-era column names.
 - A successful script run does not by itself prove every API endpoint or physical device workflow works; those require separate API, database and UI E2E testing.
 
