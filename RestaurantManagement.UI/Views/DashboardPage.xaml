@@ -102,7 +102,7 @@
                     </Border>
                     <Border x:Name="NavFloorTables" StrokeThickness="0" StrokeShape="RoundRectangle 9" BackgroundColor="#142342" HeightRequest="42" Padding="10,0">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="Floors and Tables" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▦" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Floor &amp; Tables" FontSize="13" TextColor="#DCE6FF" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
+                        <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><Label Text="▦" FontSize="16" TextColor="#DCE6FF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" /><Label Grid.Column="1" Text="Floor &amp; Management" FontSize="13" TextColor="#DCE6FF" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" /></Grid>
                     </Border>
                 </VerticalStackLayout>
             </ScrollView>
@@ -143,7 +143,7 @@
                     <Button Text="Sale/Billing" Command="{Binding NavigateCommand}" CommandParameter="Sales / Bills" Style="{StaticResource NavChipStyle}" />
                     <Button Text="Store/Godown" Command="{Binding NavigateCommand}" CommandParameter="Store / Godown" Style="{StaticResource NavChipStyle}" />
                     <Button Text="Reports" Command="{Binding NavigateCommand}" CommandParameter="Reports" Style="{StaticResource NavChipStyle}" />
-                    <Button Text="Floor &amp; Tables" Command="{Binding NavigateCommand}" CommandParameter="Floors and Tables" Style="{StaticResource NavChipStyle}" />
+                    <Button Text="Floor &amp; Management" Command="{Binding NavigateCommand}" CommandParameter="Floors and Tables" Style="{StaticResource NavChipStyle}" />
                 </HorizontalStackLayout>
             </ScrollView>
 
