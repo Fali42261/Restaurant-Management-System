@@ -327,6 +327,7 @@ BEGIN
     Price DECIMAL(18,2) NOT NULL,
     ImageUrl NVARCHAR(1000) NULL,
     IsAvailable BIT NOT NULL CONSTRAINT DF_Products_IsAvailable DEFAULT(1),
+    IsVeg BIT NOT NULL CONSTRAINT DF_Products_IsVeg DEFAULT(1),
     CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Products_CreatedDate DEFAULT(SYSUTCDATETIME()),
     UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
     IsDeleted BIT NOT NULL CONSTRAINT DF_Products_IsDeleted DEFAULT(0),
