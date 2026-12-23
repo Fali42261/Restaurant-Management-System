@@ -180,6 +180,36 @@ public partial class DashboardPage : ContentPage
         if (FindByName("MenuDishesItemsLayout") is GridItemsLayout menuItemsLayout)
             menuItemsLayout.Span = width < 520 ? 1 : width < 900 ? 2 : 3;
 
+        if (FindByName("MenuSearchFilterGrid") is Grid menuFilters)
+        {
+            menuFilters.ColumnDefinitions.Clear();
+            menuFilters.RowDefinitions.Clear();
+            if (width < 520)
+            {
+                menuFilters.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+                menuFilters.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                menuFilters.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                Grid.SetColumn((BindableObject)menuFilters.Children[0], 0);
+                Grid.SetRow((BindableObject)menuFilters.Children[0], 0);
+                Grid.SetColumn((BindableObject)menuFilters.Children[1], 0);
+                Grid.SetRow((BindableObject)menuFilters.Children[1], 1);
+                if (menuFilters.Children[1] is Picker menuFilterPicker)
+                    menuFilterPicker.WidthRequest = -1;
+            }
+            else
+            {
+                menuFilters.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+                menuFilters.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+                menuFilters.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                Grid.SetColumn((BindableObject)menuFilters.Children[0], 0);
+                Grid.SetRow((BindableObject)menuFilters.Children[0], 0);
+                Grid.SetColumn((BindableObject)menuFilters.Children[1], 1);
+                Grid.SetRow((BindableObject)menuFilters.Children[1], 0);
+                if (menuFilters.Children[1] is Picker menuFilterPicker)
+                    menuFilterPicker.WidthRequest = width < 760 ? 110 : 125;
+            }
+        }
+
         var contentWidth = Math.Max(260, width - (compact ? 24 : 256));
         var columns = width < 650 ? 1 : width < 1050 ? 2 : 3;
         var cardWidth = Math.Max(220, (contentWidth - (columns - 1) * 12) / columns);
@@ -2167,16 +2197,17 @@ public partial class DashboardPage : ContentPage
                 var category = string.IsNullOrWhiteSpace(product.CategoryName)
                     ? (string.IsNullOrWhiteSpace(product.Category) ? "Uncategorised" : product.Category)
                     : product.CategoryName;
+                var isVeg = ReadFoodType(product);
                 menuItems.Add(new MenuProduct(product.Name, category, product.Price, product.Description ?? "",
-                    product.IsAvailable, productId: product.ProductId, imageUrl: product.ImageUrl));
+                    product.IsAvailable, isVeg, product.ProductId, product.ImageUrl));
                 if (product.IsAvailable)
                 {
-                    var posProduct = new MenuProduct(product.Name, category, product.Price, product.Description ?? "", productId: product.ProductId, imageUrl: product.ImageUrl);
+                    var posProduct = new MenuProduct(product.Name, category, product.Price, product.Description ?? "", isVeg: isVeg, productId: product.ProductId, imageUrl: product.ImageUrl);
                     vm.PosProducts.Add(posProduct);
                     vm.FilteredPosProducts.Add(posProduct);
                     _productIds[product.Name] = product.ProductId;
                     vm.SelfServiceProducts.Add(new MenuProduct(product.Name, category, product.Price,
-                        product.Description ?? "", productId: product.ProductId, imageUrl: product.ImageUrl));
+                        product.Description ?? "", isVeg: isVeg, productId: product.ProductId, imageUrl: product.ImageUrl));
                 }
             }
             vm.SetMenuProducts(menuItems);
@@ -2189,6 +2220,12 @@ public partial class DashboardPage : ContentPage
                 categoryTitle.Text = vm.SelectedMenuCategory == "All categories" ? "All Dishes" : vm.SelectedMenuCategory;
         }
         catch (Exception ex) { vm.SetMenuLoadStatus($"Unable to load menu data: {ex.Message}"); }
+    }
+
+    private static bool ReadFoodType(object product)
+    {
+        var property = product.GetType().GetProperty("IsVeg");
+        return property?.GetValue(product) is bool isVeg && isVeg;
     }
 
     private async void AddMenuCategoryClicked(object? sender, EventArgs e)
