@@ -1169,6 +1169,7 @@ public sealed class MenuProduct
     public bool IsVeg { get; }
     public string ImageUrl { get; }
     public string FoodTypeDotColor => IsVeg ? "#16A34A" : "#DC2626";
+    public string FoodTypeText => IsVeg ? "VEG" : "NON-VEG";
     public string AvailabilityText => IsAvailable ? "Available" : "Unavailable";
 }
 
