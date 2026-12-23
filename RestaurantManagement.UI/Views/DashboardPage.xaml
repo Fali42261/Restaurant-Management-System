@@ -684,7 +684,7 @@
                                             <Border Style="{StaticResource DashboardCardStyle}" Padding="9">
                                                 <VerticalStackLayout Spacing="6">
                                                     <Image Source="{Binding ImageUrl}" Aspect="AspectFill" HeightRequest="112" BackgroundColor="{AppThemeBinding Light=#EEF2FF, Dark=#172554}"/>
-                                                    <Label Text="{Binding Category}" FontSize="10" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6"><Label Text="{Binding Category}" FontSize="10" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/><Border Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#F0FDF4, Dark=#123B2B}" StrokeThickness="0" StrokeShape="RoundRectangle 5" Padding="6,2"><HorizontalStackLayout Spacing="4"><Ellipse WidthRequest="7" HeightRequest="7" Fill="{Binding FoodTypeDotColor}" VerticalOptions="Center"/><Label Text="{Binding FoodTypeText}" FontSize="9" FontAttributes="Bold" TextColor="{Binding FoodTypeDotColor}"/></HorizontalStackLayout></Border></Grid>
                                                     <Label Text="{Binding Name}" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" LineBreakMode="TailTruncation" MaxLines="2"/>
                                                     <Label Text="{Binding PriceText}" FontSize="13" FontAttributes="Bold" TextColor="#2563EB"/>
                                                     <Label Text="{Binding AvailabilityText}" FontSize="10" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
