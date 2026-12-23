@@ -1525,6 +1525,10 @@
                                 <Label Text="Price" FontSize="11" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
                                 <Entry x:Name="MenuItemPriceEntry" Placeholder="Enter price" Keyboard="Numeric" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#172554}"/>
                             </VerticalStackLayout>
+                            <VerticalStackLayout Spacing="5">
+                                <Label Text="Food Type" FontSize="11" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
+                                <Picker x:Name="MenuItemFoodTypePicker" Title="Select food type" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#172554}"><Picker.Items><x:String>Veg</x:String><x:String>Non-Veg</x:String></Picker.Items></Picker>
+                            </VerticalStackLayout>
                             <VerticalStackLayout Grid.Column="1" Spacing="5">
                                 <Label Text="Availability" FontSize="11" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
                                 <Picker x:Name="MenuItemAvailabilityPicker" Title="Select availability" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#172554}">
