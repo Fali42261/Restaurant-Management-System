@@ -351,6 +351,20 @@ END;
 GO
 
 /* ============================================================================
+   03A. MENU CATALOG FOOD TYPE COMPATIBILITY
+   Existing databases created before Veg/Non-Veg support may not have IsVeg.
+   CatalogController writes this column during product creation and update.
+   Add it idempotently without dropping or rewriting existing product data.
+============================================================================ */
+IF COL_LENGTH(N'dbo.Products', N'IsVeg') IS NULL
+BEGIN
+    ALTER TABLE dbo.Products
+    ADD IsVeg BIT NOT NULL
+        CONSTRAINT DF_Products_IsVeg DEFAULT(1) WITH VALUES;
+END;
+GO
+
+/* ============================================================================
    04. FLOOR & TABLE MANAGEMENT
 ============================================================================ */
 
