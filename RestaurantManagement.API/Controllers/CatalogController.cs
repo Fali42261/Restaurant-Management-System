@@ -76,7 +76,7 @@ ORDER BY p.ProductName OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY",
     [HttpGet("products/{id:int}")]
     public async Task<IActionResult> Product(int id)
     {
-        var rows=await Db.QueryAsync(@"SELECT p.ProductId,p.CategoryId,c.CategoryName AS Category,p.ProductName AS Name,p.Description,p.Price,p.ImageUrl,p.IsAvailable
+        var rows=await Db.QueryAsync(@"SELECT p.ProductId,p.CategoryId,c.CategoryName AS Category,p.ProductName AS Name,p.Description,p.Price,p.ImageUrl,p.IsAvailable,p.IsVeg
 FROM dbo.Products p LEFT JOIN dbo.Categories c ON c.CategoryId=p.CategoryId AND c.RestaurantId=p.RestaurantId
 WHERE p.ProductId=@Id AND p.RestaurantId=@RestaurantId AND p.IsDeleted=0",
             P("@Id",id),P("@RestaurantId",CurrentRestaurantId));
