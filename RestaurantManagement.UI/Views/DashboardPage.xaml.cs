@@ -2297,6 +2297,7 @@ public partial class DashboardPage : ContentPage
         MenuItemDescriptionEntry.Text = "";
         MenuItemImageUrlEntry.Text = "";
         MenuItemAvailabilityPicker.SelectedIndex = 0;
+        MenuItemFoodTypePicker.SelectedIndex = 0;
         ClearMenuItemImages();
         MenuItemPopup.IsVisible = true;
     }
@@ -2312,6 +2313,7 @@ public partial class DashboardPage : ContentPage
         MenuItemDescriptionEntry.Text = product.Description;
         MenuItemImageUrlEntry.Text = product.ImageUrl;
         MenuItemAvailabilityPicker.SelectedIndex = product.IsAvailable ? 0 : 1;
+        MenuItemFoodTypePicker.SelectedIndex = product.IsVeg ? 0 : 1;
         ClearMenuItemImages();
         MenuItemPopup.IsVisible = true;
     }
@@ -2354,10 +2356,11 @@ public partial class DashboardPage : ContentPage
             return;
         }
         var available = MenuItemAvailabilityPicker.SelectedIndex != 1;
+        var isVeg = MenuItemFoodTypePicker.SelectedIndex != 1;
         try
         {
             var service = new OrdersPosApiService();
-            var payload = new { Name = name, Category = category, Description = description, Price = price, ImageUrl = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl };
+            var payload = new { Name = name, Category = category, Description = description, Price = price, ImageUrl = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl, IsVeg = isVeg };
             if (_editingMenuProductId.HasValue)
             {
                 await service.SendMenuRequestAsync<object>(HttpMethod.Put, $"api/v1/products/{_editingMenuProductId.Value}", payload);
