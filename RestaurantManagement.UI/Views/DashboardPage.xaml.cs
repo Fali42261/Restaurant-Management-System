@@ -229,7 +229,8 @@ public partial class DashboardPage : ContentPage
     {
         if (FindByName("SubscriptionMainGrid") is not Grid mainGrid ||
             FindByName("SubscriptionPlansGrid") is not Grid plansGrid ||
-            FindByName("CurrentSubscriptionCard") is not Border currentCard)
+            FindByName("SubscriptionDetailsCard") is not Border detailsCard ||
+            FindByName("SubscriptionDetailsFieldsGrid") is not Grid detailsFields)
             return;
 
         var sideBySide = width >= 1180;
@@ -239,17 +240,18 @@ public partial class DashboardPage : ContentPage
         {
             mainGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(2, GridUnitType.Star)));
             mainGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1, GridUnitType.Star)));
-            Grid.SetColumn(currentCard, 1);
-            Grid.SetRow(currentCard, 0);
+            Grid.SetColumn(detailsCard, 1);
+            Grid.SetRow(detailsCard, 0);
+            detailsCard.Margin = new Thickness(0);
         }
         else
         {
             mainGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
             mainGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             mainGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            Grid.SetColumn(currentCard, 0);
-            Grid.SetRow(currentCard, 1);
-            currentCard.Margin = new Thickness(0, 4, 0, 0);
+            Grid.SetColumn(detailsCard, 0);
+            Grid.SetRow(detailsCard, 1);
+            detailsCard.Margin = new Thickness(0, 12, 0, 0);
         }
 
         var planColumns = width >= 560 ? 2 : 1;
@@ -267,6 +269,30 @@ public partial class DashboardPage : ContentPage
         var planRows = (int)Math.Ceiling(plansGrid.Children.Count / (double)planColumns);
         for (var row = 0; row < planRows; row++)
             plansGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+
+        detailsFields.ColumnDefinitions.Clear();
+        detailsFields.RowDefinitions.Clear();
+        detailsFields.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        detailsFields.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        for (var row = 0; row < 5; row++)
+            detailsFields.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+
+        for (var index = 0; index < detailsFields.Children.Count; index++)
+        {
+            var child = (BindableObject)detailsFields.Children[index];
+            if (index == 8)
+            {
+                Grid.SetRow(child, 4);
+                Grid.SetColumn(child, 0);
+                Grid.SetColumnSpan(child, 2);
+            }
+            else
+            {
+                Grid.SetRow(child, index / 2);
+                Grid.SetColumn(child, index % 2);
+                Grid.SetColumnSpan(child, 1);
+            }
+        }
     }
 
     private void ConfigureTableOrderWorkspaceLayout(double width)
