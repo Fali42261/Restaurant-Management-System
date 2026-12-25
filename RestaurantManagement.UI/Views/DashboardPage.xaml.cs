@@ -2477,16 +2477,38 @@ public partial class DashboardPage : ContentPage
                 })
                 .ToList();
 
-            vm.Floors.Clear();
+            // Synchronize by API IDs instead of clearing/rebuilding the collections.
+            // Keeping existing items prevents the table grid from collapsing during refresh.
+            var activeFloorIds = activeFloors.Select(f => f.FloorId).ToHashSet();
+            for (var index = vm.Floors.Count - 1; index >= 0; index--)
+                if (!activeFloorIds.Contains(vm.Floors[index].Id))
+                    vm.Floors.RemoveAt(index);
+
             foreach (var floor in activeFloors)
-                vm.Floors.Add(new FloorRecord(floor.FloorId, floor.Name.Trim()));
+            {
+                var existingFloor = vm.Floors.FirstOrDefault(x => x.Id == floor.FloorId);
+                if (existingFloor is null)
+                    vm.Floors.Add(new FloorRecord(floor.FloorId, floor.Name.Trim()));
+                else
+                    existingFloor.Name = floor.Name.Trim();
+            }
 
-            vm.Tables.Clear();
+            var activeTableIds = tableRecords.Select(t => t.Id).ToHashSet();
+            for (var index = vm.Tables.Count - 1; index >= 0; index--)
+                if (!activeTableIds.Contains(vm.Tables[index].Id))
+                    vm.Tables.RemoveAt(index);
+
             foreach (var table in tableRecords)
-                vm.Tables.Add(table);
+            {
+                var existingTable = vm.Tables.FirstOrDefault(x => x.Id == table.Id);
+                if (existingTable is null)
+                    vm.Tables.Add(table);
+                else
+                    existingTable.ApplyApiSnapshot(table.Name, table.Seats, table.Status,
+                        table.DetailText, table.FloorName);
+            }
 
-            // BindableLayout creates the card views after the collection changes.
-            // Recalculate against the FlexLayout's measured width, not the page width.
+            // Recalculate against the FlexLayout's measured width after API synchronization.
             Dispatcher.Dispatch(ApplyTableCardWidths);
 
             UiLog.Information("DashboardPage",
