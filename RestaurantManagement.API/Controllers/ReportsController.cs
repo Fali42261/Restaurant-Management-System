@@ -7,18 +7,6 @@ namespace RestaurantManagement.API.Controllers;
 [Authorize(Roles="Owner,Manager,Staff"), Route("api/v1/reports")]
 public sealed class ReportsController(SqlDataAccess db) : ApiControllerBase(db)
 {
-    [HttpGet("dashboard")]
-    public async Task<IActionResult> Dashboard()
-    {
-        if (CurrentRestaurantId <= 0)
-            return BadRequest(new { success = false, message = "Select a restaurant first." });
-
-        var rows = await Db.QueryProcedureAsync(
-            "dbo.usp_Dashboard_Summary",
-            P("@RestaurantId", CurrentRestaurantId));
-        return Success(rows.FirstOrDefault());
-    }
-
     // Revenue chart data for the selected restaurant and requested date range.
     [HttpGet("sales")]
     public async Task<IActionResult> Sales([FromQuery] DateTime from, [FromQuery] DateTime to)
