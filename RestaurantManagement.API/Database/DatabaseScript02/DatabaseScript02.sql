@@ -1,5 +1,23 @@
 /*
 ================================================================================
+SWAPDIGIT - DATABASE SCRIPT 02 (SINGLE CONSOLIDATED INSTALL / ALIGNMENT)
+Target: swapDigitDb | SQL Server | INT IDENTITY schema
+
+Run this ONE file in SSMS. It includes the additive schema installer,
+current API stored-procedure contracts, reference seeds, indexes, notification
+triggers, and post-install object verification.
+
+SAFETY:
+- Does not DROP DATABASE, DROP TABLE, or TRUNCATE TABLE.
+- Does not recreate existing tables or delete business data.
+- Creates swapDigitDb only when it does not already exist.
+- Stops on incompatible legacy/GUID schema or duplicate-data blockers.
+- Back up the database before execution. Review every result set and error.
+================================================================================
+*/
+
+/*
+================================================================================
 SWAPDIGIT - COMPLETE INT DATABASE INSTALL / ALIGNMENT
 Database: swapDigitDb
 Branch: DevApi
@@ -23,24 +41,12 @@ IMPORTANT:
 */
 /*
 ===============================================================================
-SWAPDIGIT - FRESH DATABASE TABLE STRUCTURE
-Database : swapDigitDb
-Phase    : 01 - Database + Tables + PK/FK + Constraints + Indexes
-Run      : SQL Server Management Studio (SSMS)
-WARNING  : DESTRUCTIVE. This script DROPS the existing swapDigitDb database.
-           Take/verify a backup before execution.
-===============================================================================
-
-DESIGN RULES
-1. Every table has its own <TableName>Id INT IDENTITY(1,1) primary key.
-2. Foreign-key columns use the referenced table's exact PK name and INT type.
-3. Every table has CreatedBy, CreatedDate, UpdatedBy, UpdatedDate,
-   IsDeleted, DeletedBy, DeletedDate.
-4. CreatedBy / UpdatedBy / DeletedBy are nullable INT FKs to Users.UserId.
-5. Restaurant-owned data carries RestaurantId; global catalog tables do not.
-6. Stored procedures are intentionally NOT included in this phase.
-7. RLS policies are intentionally deferred until tenant procedures/session
-   context are finalized and tested. RestaurantId + FK/index groundwork is here.
+SWAPDIGIT - COMPLETE INT DATABASE INSTALL / ALIGNMENT
+Database: swapDigitDb
+Execution: Run this single consolidated script in SSMS.
+This is the approved additive alignment script for the current INT schema.
+It does NOT drop the database, drop tables, truncate data, or recreate tables.
+Existing tables are validated; incompatible legacy/GUID schemas stop for review.
 ===============================================================================
 */
 
@@ -339,6 +345,7 @@ BEGIN
     Price DECIMAL(18,2) NOT NULL,
     ImageUrl NVARCHAR(1000) NULL,
     IsAvailable BIT NOT NULL CONSTRAINT DF_Products_IsAvailable DEFAULT(1),
+    IsVeg BIT NOT NULL CONSTRAINT DF_Products_IsVeg DEFAULT(1),
     CreatedBy INT NULL, CreatedDate DATETIME2(0) NOT NULL CONSTRAINT DF_Products_CreatedDate DEFAULT(SYSUTCDATETIME()),
     UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
     IsDeleted BIT NOT NULL CONSTRAINT DF_Products_IsDeleted DEFAULT(0),
@@ -347,20 +354,6 @@ BEGIN
     CONSTRAINT FK_Products_Categories FOREIGN KEY(CategoryId) REFERENCES dbo.Categories(CategoryId),
     CONSTRAINT CK_Products_Price CHECK(Price>=0)
 );
-END;
-GO
-
-/* ============================================================================
-   03A. MENU CATALOG FOOD TYPE COMPATIBILITY
-   Existing databases created before Veg/Non-Veg support may not have IsVeg.
-   CatalogController writes this column during product creation and update.
-   Add it idempotently without dropping or rewriting existing product data.
-============================================================================ */
-IF COL_LENGTH(N'dbo.Products', N'IsVeg') IS NULL
-BEGIN
-    ALTER TABLE dbo.Products
-    ADD IsVeg BIT NOT NULL
-        CONSTRAINT DF_Products_IsVeg DEFAULT(1) WITH VALUES;
 END;
 GO
 
@@ -381,8 +374,7 @@ BEGIN
     UpdatedBy INT NULL, UpdatedDate DATETIME2(0) NULL,
     IsDeleted BIT NOT NULL CONSTRAINT DF_Floors_IsDeleted DEFAULT(0),
     DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
-    CONSTRAINT FK_Floors_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
-    CONSTRAINT UQ_Floors_Restaurant_Name UNIQUE(RestaurantId, FloorName)
+    CONSTRAINT FK_Floors_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId)
 );
 END;
 GO
@@ -403,8 +395,7 @@ BEGIN
     DeletedBy INT NULL, DeletedDate DATETIME2(0) NULL,
     CONSTRAINT FK_RestaurantTables_Restaurants FOREIGN KEY(RestaurantId) REFERENCES dbo.Restaurants(RestaurantId),
     CONSTRAINT FK_RestaurantTables_Floors FOREIGN KEY(FloorId) REFERENCES dbo.Floors(FloorId),
-    CONSTRAINT CK_RestaurantTables_Capacity CHECK(Capacity>0),
-    CONSTRAINT UQ_RestaurantTables_Restaurant_Table UNIQUE(RestaurantId, TableName)
+    CONSTRAINT CK_RestaurantTables_Capacity CHECK(Capacity>0)
 );
 END;
 GO
@@ -1823,7 +1814,7 @@ GO
 /*
     swapDigit subscription plans - additive, schema-aligned setup
     Database: swapDigitDb
-    Run this script in SSMS after the main FreshSetup table script.
+    This module is included in DatabaseScript02; execute the consolidated script once.
 
     Safe to re-run:
       - Does not drop/recreate tables.
@@ -3653,7 +3644,8 @@ END;
 GO
 
 /* ============================================================================
-   18. AUTH / RESTAURANT UNIQUE INDEXES (guarded; duplicate checks already ran)
+   18. AUTH / RESTAURANT / FLOOR & TABLE UNIQUE INDEXES
+   Soft-deleted names can be reused; active names remain unique per restaurant.
 ============================================================================ */
 IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Users') AND name=N'UX_Users_Email_Active')
  CREATE UNIQUE INDEX UX_Users_Email_Active ON dbo.Users(Email) WHERE IsDeleted=0;
@@ -3661,6 +3653,37 @@ IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Users') 
  CREATE UNIQUE INDEX UX_Users_Mobile_Active ON dbo.Users(MobileNumber) WHERE MobileNumber IS NOT NULL AND IsDeleted=0;
 IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Restaurants') AND name=N'UX_Restaurants_Name_Active')
  CREATE UNIQUE INDEX UX_Restaurants_Name_Active ON dbo.Restaurants(RestaurantNameNormalized) WHERE IsDeleted=0;
+
+IF EXISTS
+(
+    SELECT 1 FROM dbo.Floors
+    WHERE IsDeleted=0
+    GROUP BY RestaurantId,FloorName
+    HAVING COUNT_BIG(*)>1
+)
+    THROW 51026,'Duplicate active floor names exist within a restaurant. Resolve duplicates before applying floor uniqueness.',1;
+
+IF EXISTS
+(
+    SELECT 1 FROM dbo.RestaurantTables
+    WHERE IsDeleted=0
+    GROUP BY RestaurantId,TableName
+    HAVING COUNT_BIG(*)>1
+)
+    THROW 51027,'Duplicate active table names exist within a restaurant. Resolve duplicates before applying table uniqueness.',1;
+
+/* Remove the old unconditional unique constraints, if present. */
+IF EXISTS(SELECT 1 FROM sys.key_constraints WHERE parent_object_id=OBJECT_ID(N'dbo.Floors') AND name=N'UQ_Floors_Restaurant_Name')
+    ALTER TABLE dbo.Floors DROP CONSTRAINT UQ_Floors_Restaurant_Name;
+IF EXISTS(SELECT 1 FROM sys.key_constraints WHERE parent_object_id=OBJECT_ID(N'dbo.RestaurantTables') AND name=N'UQ_RestaurantTables_Restaurant_Table')
+    ALTER TABLE dbo.RestaurantTables DROP CONSTRAINT UQ_RestaurantTables_Restaurant_Table;
+
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.Floors') AND name=N'UX_Floors_Restaurant_FloorName_Active')
+    CREATE UNIQUE INDEX UX_Floors_Restaurant_FloorName_Active
+        ON dbo.Floors(RestaurantId,FloorName) WHERE IsDeleted=0;
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.RestaurantTables') AND name=N'UX_RestaurantTables_Restaurant_TableName_Active')
+    CREATE UNIQUE INDEX UX_RestaurantTables_Restaurant_TableName_Active
+        ON dbo.RestaurantTables(RestaurantId,TableName) WHERE IsDeleted=0;
 GO
 
 /* ============================================================================
@@ -3676,18 +3699,7 @@ FROM @Modules m CROSS JOIN (VALUES(N'View'),(N'Add'),(N'Edit'),(N'Delete')) a(Ac
 WHERE NOT EXISTS(SELECT 1 FROM dbo.Permissions p WHERE p.PermissionCode=m.ModuleName+N'.'+a.ActionName AND p.IsDeleted=0);
 GO
 
-/* ============================================================================
-   20. FINAL VERIFICATION SUMMARY
-============================================================================ */
-SELECT DB_NAME() AS DatabaseName,
-       (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0) AS UserTableCount,
-       (SELECT COUNT(*) FROM sys.procedures WHERE is_ms_shipped=0) AS StoredProcedureCount;
-SELECT name AS TableName FROM sys.tables WHERE is_ms_shipped=0 ORDER BY name;
-SELECT name AS ProcedureName FROM sys.procedures WHERE is_ms_shipped=0 ORDER BY name;
-SELECT name AS IndexName,OBJECT_NAME(object_id) AS TableName,is_unique,is_disabled
-FROM sys.indexes WHERE index_id>0 AND is_hypothetical=0 ORDER BY TableName,IndexName;
-PRINT 'swapDigitDb complete INT alignment script finished. Review verification result sets before API testing.';
-GO
+
 
 /* ============================================================================
    21. IN-APP NOTIFICATIONS
@@ -3819,4 +3831,204 @@ BEGIN
             AND n.CreatedDate>=DATEADD(HOUR,-24,SYSUTCDATETIME()) AND n.IsDeleted=0
       );
 END;
+GO
+
+
+/* ============================================================================
+   22. FINAL VERIFICATION SUMMARY
+   This section intentionally runs after notification tables and triggers.
+============================================================================ */
+SELECT DB_NAME() AS DatabaseName,
+       (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped=0) AS UserTableCount,
+       (SELECT COUNT(*) FROM sys.procedures WHERE is_ms_shipped=0) AS StoredProcedureCount,
+       (SELECT COUNT(*) FROM sys.triggers WHERE parent_class=1 AND is_ms_shipped=0) AS DmlTriggerCount,
+       (SELECT COUNT(*) FROM sys.indexes WHERE index_id>0 AND is_hypothetical=0 AND name IS NOT NULL) AS NamedIndexCount;
+SELECT name AS TableName FROM sys.tables WHERE is_ms_shipped=0 ORDER BY name;
+SELECT name AS ProcedureName FROM sys.procedures WHERE is_ms_shipped=0 ORDER BY name;
+SELECT name AS IndexName,OBJECT_NAME(object_id) AS TableName,is_unique,is_disabled
+FROM sys.indexes WHERE index_id>0 AND is_hypothetical=0 ORDER BY TableName,IndexName;
+SELECT name AS TriggerName,OBJECT_NAME(parent_id) AS ParentTable,is_disabled
+FROM sys.triggers WHERE parent_class=1 AND is_ms_shipped=0 ORDER BY ParentTable,TriggerName;
+PRINT 'swapDigitDb complete INT alignment script finished. Review all verification result sets before API testing.';
+GO
+
+
+/* ============================================================================
+   FINAL POST-INSTALL VERIFICATION
+   All expected objects should report OK; investigate any MISSING/DISABLED row.
+============================================================================ */
+
+/*
+  DatabaseScript02 - post-install object verification
+  Read-only: reports missing tables, procedures, indexes and triggers.
+  Target: swapDigitDb
+*/
+USE [swapDigitDb];
+GO
+SET NOCOUNT ON;
+DECLARE @ExpectedTables TABLE(ObjectName SYSNAME PRIMARY KEY);
+INSERT @ExpectedTables VALUES
+(N'Users'),
+(N'Roles'),
+(N'Permissions'),
+(N'RolePermissions'),
+(N'Restaurants'),
+(N'UserRestaurants'),
+(N'SubscriptionPlans'),
+(N'Subscriptions'),
+(N'SubscriptionAudit'),
+(N'RestaurantSettings'),
+(N'Categories'),
+(N'Products'),
+(N'Floors'),
+(N'RestaurantTables'),
+(N'Orders'),
+(N'OrderItems'),
+(N'Bills'),
+(N'Payments'),
+(N'KitchenTickets'),
+(N'Reservations'),
+(N'InventoryCategories'),
+(N'InventoryItems'),
+(N'StockMovements'),
+(N'Suppliers'),
+(N'PurchaseOrders'),
+(N'PurchaseOrderItems'),
+(N'SupportTickets'),
+(N'SupportTicketMessages'),
+(N'AuditLogs'),
+(N'RefreshTokens'),
+(N'PasswordResetCodes'),
+(N'Notifications'),
+(N'NotificationReads');
+
+DECLARE @ExpectedProcedures TABLE(ObjectName SYSNAME PRIMARY KEY);
+INSERT @ExpectedProcedures VALUES
+(N'usp_Auth_RegisterOwner'),
+(N'usp_Auth_LoginUser'),
+(N'usp_Auth_GetUserRestaurants'),
+(N'usp_Auth_CreateRefreshToken'),
+(N'usp_Auth_GetPasswordRecord'),
+(N'usp_Auth_ChangePassword'),
+(N'usp_Auth_GetUserIdByEmail'),
+(N'usp_Auth_StartPasswordReset'),
+(N'usp_Auth_ResetPassword'),
+(N'usp_Auth_RotateRefreshToken'),
+(N'usp_Auth_GetMe'),
+(N'usp_Auth_Logout'),
+(N'usp_Dashboard_Summary'),
+(N'usp_Dashboard_Sales'),
+(N'usp_Dashboard_TopProducts'),
+(N'usp_Reservations_GetById'),
+(N'usp_Reservations_List'),
+(N'usp_Reservations_Create'),
+(N'usp_Reservations_Update'),
+(N'usp_Reservations_UpdateStatus'),
+(N'usp_Reservations_Delete'),
+(N'usp_Reports_Summary'),
+(N'usp_Reports_PaymentBreakdown'),
+(N'usp_Reports_OrderStatuses'),
+(N'usp_Reports_StaffPerformance'),
+(N'usp_UserRestaurants_List'),
+(N'usp_Restaurant_CreateForOwner'),
+(N'usp_Restaurant_Rename'),
+(N'usp_Restaurant_SelectForUser'),
+(N'usp_Staff_ListPaged'),
+(N'usp_Staff_Create'),
+(N'usp_Staff_Update'),
+(N'usp_Staff_Delete'),
+(N'usp_KitchenTickets_ListPaged'),
+(N'usp_KitchenTicket_UpdateStatus'),
+(N'usp_InventoryItems_ListPaged'),
+(N'usp_StockMovements_ListPaged');
+
+DECLARE @ExpectedIndexes TABLE(ObjectName SYSNAME, ParentTable SYSNAME, PRIMARY KEY(ObjectName,ParentTable));
+INSERT @ExpectedIndexes VALUES
+(N'UX_Restaurants_Name_Active',N'Restaurants'),
+(N'UX_Roles_System_RoleName',N'Roles'),
+(N'UX_Roles_Restaurant_RoleName',N'Roles'),
+(N'UX_Users_Email_Active',N'Users'),
+(N'UX_Restaurants_RestaurantCode_Active',N'Restaurants'),
+(N'UX_Users_Mobile_Active',N'Users'),
+(N'IX_UserRestaurants_UserId',N'UserRestaurants'),
+(N'IX_UserRestaurants_RestaurantId',N'UserRestaurants'),
+(N'IX_Subscriptions_Restaurant_Status',N'Subscriptions'),
+(N'IX_Categories_Restaurant',N'Categories'),
+(N'IX_Products_Restaurant_Category',N'Products'),
+(N'IX_Floors_Restaurant',N'Floors'),
+(N'IX_RestaurantTables_Restaurant_Floor',N'RestaurantTables'),
+(N'UX_Floors_Restaurant_FloorName_Active',N'Floors'),
+(N'UX_RestaurantTables_Restaurant_TableName_Active',N'RestaurantTables'),
+(N'IX_Orders_Restaurant_Date',N'Orders'),
+(N'IX_OrderItems_OrderId',N'OrderItems'),
+(N'IX_Bills_Restaurant_Date',N'Bills'),
+(N'IX_Payments_Restaurant_Date',N'Payments'),
+(N'IX_KitchenTickets_Restaurant_Status',N'KitchenTickets'),
+(N'IX_Reservations_Restaurant_Date',N'Reservations'),
+(N'IX_InventoryItems_Restaurant_Name',N'InventoryItems'),
+(N'IX_StockMovements_Restaurant_Item_Date',N'StockMovements'),
+(N'IX_Suppliers_Restaurant_Name',N'Suppliers'),
+(N'IX_PurchaseOrders_Restaurant_Date',N'PurchaseOrders'),
+(N'IX_SupportTickets_Restaurant_Status',N'SupportTickets'),
+(N'IX_RefreshTokens_User_Expiry',N'RefreshTokens'),
+(N'IX_AuditLogs_Restaurant_Date',N'AuditLogs'),
+(N'IX_Subscriptions_Restaurant_CreatedDate',N'Subscriptions'),
+(N'IX_SubscriptionAudit_Restaurant_ActionDate',N'SubscriptionAudit'),
+(N'IX_Subscriptions_Restaurant_History',N'Subscriptions'),
+(N'IX_Notifications_Restaurant_Created',N'Notifications');
+
+DECLARE @ExpectedTriggers TABLE(ObjectName SYSNAME PRIMARY KEY);
+INSERT @ExpectedTriggers VALUES
+(N'tr_Orders_Notifications_Insert'),
+(N'tr_KitchenTickets_Notifications'),
+(N'tr_Reservations_Notifications'),
+(N'tr_Payments_Notifications_Insert'),
+(N'tr_StockMovements_LowStock_Notification');
+
+SELECT N'TABLE' AS ObjectType,ObjectName,NULL AS ParentTable,
+       CASE WHEN OBJECT_ID(N'dbo.'+ObjectName,N'U') IS NULL THEN N'MISSING' ELSE N'OK' END AS Status
+FROM @ExpectedTables
+UNION ALL
+SELECT N'PROCEDURE',ObjectName,NULL,
+       CASE WHEN OBJECT_ID(N'dbo.'+ObjectName,N'P') IS NULL THEN N'MISSING' ELSE N'OK' END
+FROM @ExpectedProcedures
+UNION ALL
+SELECT N'INDEX',e.ObjectName,e.ParentTable,
+       CASE WHEN i.index_id IS NULL THEN N'MISSING' WHEN i.is_disabled=1 THEN N'DISABLED' ELSE N'OK' END
+FROM @ExpectedIndexes e
+LEFT JOIN sys.indexes i ON i.object_id=OBJECT_ID(N'dbo.'+e.ParentTable) AND i.name=e.ObjectName
+UNION ALL
+SELECT N'TRIGGER',ObjectName,NULL,
+       CASE WHEN OBJECT_ID(N'dbo.'+ObjectName,N'TR') IS NULL THEN N'MISSING'
+            WHEN OBJECTPROPERTY(OBJECT_ID(N'dbo.'+ObjectName),N'ExecIsTriggerDisabled')=1 THEN N'DISABLED'
+            ELSE N'OK' END
+FROM @ExpectedTriggers
+ORDER BY ObjectType,ObjectName;
+
+SELECT
+  (SELECT COUNT(*) FROM @ExpectedTables) AS ExpectedTables,
+  (SELECT COUNT(*) FROM @ExpectedProcedures) AS ExpectedStoredProcedures,
+  (SELECT COUNT(*) FROM @ExpectedIndexes) AS ExpectedNamedIndexes,
+  (SELECT COUNT(*) FROM @ExpectedTriggers) AS ExpectedTriggers,
+  (SELECT COUNT(*) FROM @ExpectedTables t WHERE OBJECT_ID(N'dbo.'+t.ObjectName,N'U') IS NOT NULL) AS FoundTables,
+  (SELECT COUNT(*) FROM @ExpectedProcedures p WHERE OBJECT_ID(N'dbo.'+p.ObjectName,N'P') IS NOT NULL) AS FoundStoredProcedures,
+  (SELECT COUNT(*) FROM @ExpectedIndexes e JOIN sys.indexes i ON i.object_id=OBJECT_ID(N'dbo.'+e.ParentTable) AND i.name=e.ObjectName AND i.is_disabled=0) AS FoundEnabledIndexes,
+  (SELECT COUNT(*) FROM @ExpectedTriggers t WHERE OBJECT_ID(N'dbo.'+t.ObjectName,N'TR') IS NOT NULL AND OBJECTPROPERTY(OBJECT_ID(N'dbo.'+t.ObjectName),N'ExecIsTriggerDisabled')=0) AS FoundTriggers;
+GO
+
+/* Floor/Table API contract: these are the exact column names used by RestaurantController. */
+SELECT N'FLOOR_TABLE_COLUMN' AS ObjectType, v.TableName, v.ColumnName,
+       CASE WHEN COL_LENGTH(N'dbo.'+v.TableName,v.ColumnName) IS NULL THEN N'MISSING' ELSE N'OK' END AS Status
+FROM (VALUES
+    (N'Floors',N'FloorId'),(N'Floors',N'RestaurantId'),(N'Floors',N'FloorName'),
+    (N'Floors',N'SortOrder'),(N'Floors',N'IsActive'),(N'Floors',N'IsDeleted'),
+    (N'RestaurantTables',N'RestaurantTableId'),(N'RestaurantTables',N'RestaurantId'),
+    (N'RestaurantTables',N'FloorId'),(N'RestaurantTables',N'TableName'),
+    (N'RestaurantTables',N'Capacity'),(N'RestaurantTables',N'TableStatus'),
+    (N'RestaurantTables',N'IsDeleted')
+) v(TableName,ColumnName)
+ORDER BY v.TableName,v.ColumnName;
+
+GO
+PRINT 'DatabaseScript02 verification completed. Resolve any MISSING or DISABLED objects and review Floor/Table schema checks before API E2E testing.';
 GO
