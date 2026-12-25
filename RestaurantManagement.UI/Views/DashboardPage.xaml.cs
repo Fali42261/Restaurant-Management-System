@@ -1667,7 +1667,7 @@ public partial class DashboardPage : ContentPage
                     Content = content,
                     Padding = 14,
                     Stroke = isCurrent
-                        ? Color.FromArgb("#16A34A")
+                        ? Color.FromArgb("#2563EB")
                         : Application.Current?.RequestedTheme == AppTheme.Dark
                             ? Color.FromArgb("#34445F") : Color.FromArgb("#DCE5F5"),
                     StrokeThickness = isCurrent ? 1.5 : 1,
