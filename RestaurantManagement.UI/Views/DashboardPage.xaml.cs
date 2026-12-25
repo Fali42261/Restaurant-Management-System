@@ -1539,7 +1539,7 @@ public partial class DashboardPage : ContentPage
             SubscriptionPlansGrid.RowDefinitions.Clear();
 
             // The subscription page intentionally shows only the four public plans.
-            var planOrder = new[] { "FREE", "BASIC", "PROFESSIONAL", "BUSINESS" };
+            var planOrder = new[] { "FREE", "BASIC", "PRO", "BUSINESS" };
             var availablePlans = (plans ?? [])
                 .Where(plan => planOrder.Contains(plan.PlanCode, StringComparer.OrdinalIgnoreCase))
                 .OrderBy(plan => Array.FindIndex(planOrder,
