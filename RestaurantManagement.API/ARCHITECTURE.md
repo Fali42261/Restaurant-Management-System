@@ -64,7 +64,7 @@ RestaurantManagement.API/
 - Dashboard: summary endpoint moved to `Modules/Dashboard`; its existing HTTP route `GET /api/v1/reports/dashboard` is intentionally preserved for current UI compatibility.
 - Reports: stored-procedure calls moved into `Modules/Reports/Services/ReportsService.cs`; controller now delegates to that service.
 - Floor/Table: moved into `Modules/FloorTable` with a dedicated controller and service. Floor/table validation, SQL operations and status rules now live in `FloorTableService`; legacy `RestaurantController` no longer owns the floor/table endpoints. Orders, Reservations, KOT and Billing still remain in that mixed legacy controller and must be split into their own modules.
-- Subscription: no dedicated SubscriptionController/module has been identified in the current controller set; its endpoints and ownership must be traced from existing Settings/Restaurant endpoints before moving them.
+- Subscription: subscription endpoints (`current`, `history`, `plans`, `request`) are currently embedded in `SettingsController`; they have been identified but are not yet extracted into `Modules/Subscription`.
 
 ## Verification gate
 
