@@ -870,7 +870,7 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <VerticalStackLayout Spacing="4" VerticalOptions="Center">
                                 <Label Text="Subscription Plans" FontSize="27" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />
-                                <Label Text="Compare available plans and manage the subscription for your selected restaurant." FontSize="13" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+
                             </VerticalStackLayout>
                             <Button x:Name="RefreshSubscriptionButton" Grid.Column="1" Text="⟳" FontSize="24" WidthRequest="46" HeightRequest="46" Padding="0" CornerRadius="12"
                                     BackgroundColor="{AppThemeBinding Light=#EAF0FF, Dark=#1A2B4A}" TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}"
