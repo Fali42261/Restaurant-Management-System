@@ -11,7 +11,6 @@ using RestaurantManagement.API.Modules.Reports.Services;
 using RestaurantManagement.API.Modules.Auth.DataAccess;
 using RestaurantManagement.API.Infrastructure;
 using RestaurantManagement.API.Models;
-using RestaurantManagement.API.Modules.Auth.Services;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
