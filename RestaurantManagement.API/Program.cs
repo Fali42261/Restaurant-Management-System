@@ -5,11 +5,11 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using RestaurantManagement.API.Configuration;
-using RestaurantManagement.API.BusinessLogic;
-using RestaurantManagement.API.DataAccess;
+using RestaurantManagement.API.Modules.Auth.Services;
+using RestaurantManagement.API.Modules.Auth.DataAccess;
 using RestaurantManagement.API.Infrastructure;
 using RestaurantManagement.API.Models;
-using RestaurantManagement.API.Services;
+using RestaurantManagement.API.Modules.Auth.Services;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
