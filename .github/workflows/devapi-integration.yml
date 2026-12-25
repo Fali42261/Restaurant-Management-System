@@ -189,6 +189,23 @@ jobs:
           echo "$ACTIVATED" | jq -e '.success == true and ((.data.status // .data.Status) == "Active") and ((.data.planCode // .data.PlanCode) == "PRO")' >/dev/null
           CURRENT=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/current -H "Authorization: Bearer $SCOPED_TOKEN")
           echo "$CURRENT" | jq -e '.success == true and ((.data.status // .data.Status) == "Active") and ((.data.planCode // .data.PlanCode) == "PRO")' >/dev/null
+
+          # Verify the UI history endpoint returns the newly activated plan.
+          SUBSCRIPTION_HISTORY=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/history -H "Authorization: Bearer $SCOPED_TOKEN")
+          echo "$SUBSCRIPTION_HISTORY" | jq -e '.success == true and any(.data[]; ((.planCode // .PlanCode) == "PRO") and ((.status // .Status) == "Active"))' >/dev/null
+
+          # Invalid selections must be rejected without replacing the active subscription.
+          FREE_REJECT_STATUS=$(curl -sS -o /tmp/free-subscription-rejected.json -w '%{http_code}' -X POST http://127.0.0.1:5080/api/v1/subscriptions/request \
+            -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"planCode":"FREE","billingCycle":"Monthly"}')
+          test "$FREE_REJECT_STATUS" = "400"
+          INVALID_CYCLE_STATUS=$(curl -sS -o /tmp/invalid-cycle-rejected.json -w '%{http_code}' -X POST http://127.0.0.1:5080/api/v1/subscriptions/request \
+            -H "Authorization: Bearer $SCOPED_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"planCode":"BASIC","billingCycle":"Weekly"}')
+          test "$INVALID_CYCLE_STATUS" = "400"
+          CURRENT_AFTER_REJECT=$(curl -fsS http://127.0.0.1:5080/api/v1/subscriptions/current -H "Authorization: Bearer $SCOPED_TOKEN")
+          echo "$CURRENT_AFTER_REJECT" | jq -e '.success == true and ((.data.status // .data.Status) == "Active") and ((.data.planCode // .data.PlanCode) == "PRO")' >/dev/null
+
           AUDIT_COUNT=$(sqlcmd -S localhost,1433 -d swapDigitDb -U sa -P "$SA_PASSWORD" -C -b -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.SubscriptionAudit WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0 AND ActionType IN (N'Created',N'Replaced',N'Activated');")
           echo "Subscription audit count for restaurant $RESTAURANT_ID: [$AUDIT_COUNT]"
           sqlcmd -S localhost,1433 -d swapDigitDb -U sa -P "$SA_PASSWORD" -C -b -Q "SELECT ActionType, COUNT(*) AS EventCount FROM dbo.SubscriptionAudit WHERE RestaurantId=$RESTAURANT_ID AND IsDeleted=0 GROUP BY ActionType ORDER BY ActionType;"
