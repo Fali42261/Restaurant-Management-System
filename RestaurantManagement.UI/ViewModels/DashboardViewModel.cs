@@ -511,10 +511,47 @@ public sealed class DashboardViewModel : BaseViewModel
     private void RefreshVisibleTables()
     {
         if (VisibleTables == null) return;
+
         var selected = _selectedFloorFilter;
-        var filtered = selected == "All Floors" ? Tables.ToList() : Tables.Where(t => t.FloorName == selected).ToList();
-        VisibleTables.Clear();
-        foreach (var table in filtered) VisibleTables.Add(table);
+        var filtered = selected == "All Floors"
+            ? Tables.ToList()
+            : Tables.Where(t => t.FloorName == selected).ToList();
+
+        // Diff by stable table ID. Avoid Clear()+re-add because BindableLayout
+        // would recreate every card and visibly resize/reflow during API refresh.
+        for (var targetIndex = 0; targetIndex < filtered.Count; targetIndex++)
+        {
+            var target = filtered[targetIndex];
+
+            if (targetIndex < VisibleTables.Count &&
+                VisibleTables[targetIndex].Id == target.Id)
+                continue;
+
+            var existingIndex = -1;
+            for (var searchIndex = targetIndex + 1; searchIndex < VisibleTables.Count; searchIndex++)
+            {
+                if (VisibleTables[searchIndex].Id == target.Id)
+                {
+                    existingIndex = searchIndex;
+                    break;
+                }
+            }
+
+            if (existingIndex >= 0)
+            {
+                var existing = VisibleTables[existingIndex];
+                VisibleTables.RemoveAt(existingIndex);
+                VisibleTables.Insert(targetIndex, existing);
+            }
+            else
+            {
+                VisibleTables.Insert(targetIndex, target);
+            }
+        }
+
+        while (VisibleTables.Count > filtered.Count)
+            VisibleTables.RemoveAt(VisibleTables.Count - 1);
+
         OnPropertyChanged(nameof(IsTableListEmpty));
     }
     public ObservableCollection<OrderRecord> Orders { get; }
