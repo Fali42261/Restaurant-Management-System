@@ -1075,6 +1075,17 @@ public sealed class TableRecord : BaseViewModel
     public string AmountText { get; }
     public string SeatsText => $"{Seats} seats";
     public void UpdateDetails(string name, int seats, string floor) { Name = name; Seats = seats; FloorName = floor; OnPropertyChanged(nameof(SeatsText)); }
+    public void ApplyApiSnapshot(string name, int seats, string status, string detail, string floor)
+    {
+        UpdateDetails(name, seats, floor);
+        DetailText = detail;
+        if (!Status.Equals(status, StringComparison.OrdinalIgnoreCase))
+        {
+            Status = status;
+            _startedAt = DateTime.Now;
+        }
+        RefreshElapsed();
+    }
     public string Status { get => _status; private set { if (SetProperty(ref _status, value)) { OnPropertyChanged(nameof(StatusColor)); OnPropertyChanged(nameof(CardColor)); OnPropertyChanged(nameof(BorderBrush)); OnPropertyChanged(nameof(ActionText)); } } }
     public string TimerText { get => _timerText; private set => SetProperty(ref _timerText, value); }
     public string DetailText { get => _detailText; private set => SetProperty(ref _detailText, value); }
