@@ -41,6 +41,7 @@ public partial class DashboardPage : ContentPage
     public DashboardPage()
     {
         InitializeComponent();
+        TableCardsFlex.SizeChanged += (_, _) => ApplyTableCardWidths();
         var vm = new DashboardViewModel();
         BindingContext = vm;
         vm.TableActionRequested = ExecuteTableActionAsync;
@@ -326,7 +327,7 @@ public partial class DashboardPage : ContentPage
     {
         foreach (var flexName in new[]
         {
-            "TableCardsFlex", "FloorManagedTablesFlex",
+            "FloorManagedTablesFlex",
             "SelfServiceMenuFlexOne", "SelfServiceMenuFlexTwo", "SelfServiceMenuFlexThree"
         })
         {
@@ -335,6 +336,24 @@ public partial class DashboardPage : ContentPage
                 if (child is Border card && card.WidthRequest > 150)
                     card.WidthRequest = cardWidth;
         }
+    }
+
+    private void ApplyTableCardWidths()
+    {
+        if (TableCardsFlex.Width <= 0 || TableCardsFlex.Children.Count == 0)
+            return;
+
+        const double itemSpacing = 10;
+        const double minimumCardWidth = 230;
+        const double maximumCardWidth = 300;
+        var availableWidth = TableCardsFlex.Width;
+        var columns = Math.Max(1, (int)Math.Floor((availableWidth + itemSpacing) / (minimumCardWidth + itemSpacing)));
+        var cardWidth = Math.Clamp((availableWidth - (columns * itemSpacing)) / columns,
+            minimumCardWidth, maximumCardWidth);
+
+        foreach (var child in TableCardsFlex.Children)
+            if (child is Border card)
+                card.WidthRequest = cardWidth;
     }
 
     private static void ConfigureSummaryGrid(Grid grid, int columns)
@@ -2465,6 +2484,10 @@ public partial class DashboardPage : ContentPage
             vm.Tables.Clear();
             foreach (var table in tableRecords)
                 vm.Tables.Add(table);
+
+            // BindableLayout creates the card views after the collection changes.
+            // Recalculate against the FlexLayout's measured width, not the page width.
+            Dispatcher.Dispatch(ApplyTableCardWidths);
 
             UiLog.Information("DashboardPage",
                 "Floor/table data refreshed. Floors: {FloorCount}, Tables: {TableCount}",
