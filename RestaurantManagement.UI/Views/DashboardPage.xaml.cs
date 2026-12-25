@@ -1808,8 +1808,8 @@ public partial class DashboardPage : ContentPage
 
         try
         {
-            var service = new OrdersPosApiService();
-            await service.SendMenuRequestAsync<object>(HttpMethod.Delete, $"api/v1/floors/{floor.Id}");
+            var service = new FloorManagementService();
+            await service.DeleteFloorAsync(floor.Id);
             await LoadTableDashboardDataAsync(vm);
         }
         catch (Exception ex) { await DisplayAlertAsync("Unable to delete floor", ex.Message, "OK"); }
@@ -1849,8 +1849,8 @@ public partial class DashboardPage : ContentPage
 
         try
         {
-            var service = new OrdersPosApiService();
-            await service.SendMenuRequestAsync<object>(HttpMethod.Delete, $"api/v1/tables/{table.Id}");
+            var service = new FloorManagementService();
+            await service.DeleteTableAsync(table.Id);
             if (BindingContext is DashboardViewModel vm) await LoadTableDashboardDataAsync(vm);
         }
         catch (Exception ex) { await DisplayAlertAsync("Unable to delete table", ex.Message, "OK"); }
@@ -2417,23 +2417,19 @@ public partial class DashboardPage : ContentPage
     {
         try
         {
-            var service = new OrdersPosApiService();
+            var service = new FloorManagementService();
 
-            // Fetch both resources before touching the observable collections. A failed
-            // request must never clear already displayed floor/table data.
-            var floors = await service.GetFloorsAsync()
-                ?? throw new InvalidOperationException("Floors API returned no data.");
-            var tables = await service.GetTablesAsync()
-                ?? throw new InvalidOperationException("Tables API returned no data.");
-
-            var activeFloors = floors
+            // The feature service fetches both API resources before the UI collections
+            // are synchronized, so a failed request never clears visible data.
+            var snapshot = await service.GetSnapshotAsync();
+            var activeFloors = snapshot.Floors
                 .Where(f => f.IsActive && f.FloorId > 0 && !string.IsNullOrWhiteSpace(f.Name))
                 .GroupBy(f => f.FloorId)
                 .Select(g => g.First())
                 .ToList();
 
             var floorNames = activeFloors.ToDictionary(f => f.FloorId, f => f.Name.Trim());
-            var tableRecords = tables
+            var tableRecords = snapshot.Tables
                 .Where(t => t.TableId > 0 && !string.IsNullOrWhiteSpace(t.Name))
                 .GroupBy(t => t.TableId)
                 .Select(g => g.First())
@@ -2457,8 +2453,7 @@ public partial class DashboardPage : ContentPage
                 })
                 .ToList();
 
-            // Synchronize by API IDs instead of clearing/rebuilding the collections.
-            // Keeping existing items prevents the table grid from collapsing during refresh.
+            // Synchronize by stable API IDs and retain existing observable items.
             var activeFloorIds = activeFloors.Select(f => f.FloorId).ToHashSet();
             for (var index = vm.Floors.Count - 1; index >= 0; index--)
                 if (!activeFloorIds.Contains(vm.Floors[index].Id))
@@ -2488,13 +2483,13 @@ public partial class DashboardPage : ContentPage
                         table.DetailText, table.FloorName);
             }
 
-            UiLog.Information("DashboardPage",
+            UiLog.Information("FloorManagement",
                 "Floor/table data refreshed. Floors: {FloorCount}, Tables: {TableCount}",
                 activeFloors.Count, tableRecords.Count);
         }
         catch (Exception ex)
         {
-            UiLog.Error("DashboardPage", ex, "Failed to load floor and table management data");
+            UiLog.Error("FloorManagement", ex, "Failed to load floor and table management data");
             if (showErrors)
                 await DisplayAlertAsync("Floor & Tables unavailable",
                     $"Could not refresh floor/table data. Existing data has been kept. {ex.Message}", "OK");
