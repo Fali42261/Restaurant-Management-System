@@ -254,7 +254,8 @@ public partial class DashboardPage : ContentPage
             detailsCard.Margin = new Thickness(0, 12, 0, 0);
         }
 
-        var planColumns = width >= 560 ? 2 : 1;
+        // Keep plan cards in a 2x2 grid on desktop/tablet; stack one per row on mobile.
+        var planColumns = width >= 768 ? 2 : 1;
         plansGrid.ColumnDefinitions.Clear();
         plansGrid.RowDefinitions.Clear();
         for (var column = 0; column < planColumns; column++)
