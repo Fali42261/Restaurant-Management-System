@@ -1,5 +1,8 @@
 name: DevApi Build
 on:
+  push:
+    branches:
+      - refactor/api-modular-architecture
   workflow_dispatch:
 jobs:
   build:
