@@ -878,12 +878,8 @@
                                     Clicked="RefreshSubscriptionClicked" SemanticProperties.Description="Refresh subscription information" />
                         </Grid>
 
-                        <Grid x:Name="SubscriptionMainGrid" ColumnDefinitions="*" ColumnSpacing="0">
+                        <Grid x:Name="SubscriptionMainGrid" ColumnDefinitions="2*,*" ColumnSpacing="16">
                             <VerticalStackLayout Grid.Column="0" Spacing="12">
-                                <VerticalStackLayout Spacing="3">
-                                    <Label Text="Available Plans" FontSize="20" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
-                                    <Label Text="Choose the plan that fits your restaurant." FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
-                                </VerticalStackLayout>
                                 <Picker x:Name="BillingCyclePicker" IsVisible="False" SelectedIndexChanged="BillingCycleChanged" />
                                 <Grid x:Name="SubscriptionPlansGrid" ColumnDefinitions="*,*" RowSpacing="12" ColumnSpacing="12" />
                             </VerticalStackLayout>
@@ -895,7 +891,53 @@
                                         <Border x:Name="CurrentSubscriptionStatusBadge" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#EAF7EF, Dark=#183326}" StrokeThickness="0" StrokeShape="RoundRectangle 20" Padding="9,5">
                                             <Label x:Name="CurrentSubscriptionStatusLabel" Text="Loading" FontSize="10" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#15803D, Dark=#86EFAC}" />
                                         </Border>
-                                    </Grid>
+                                    <Border x:Name="SubscriptionDetailsCard" Grid.Column="1" Grid.Row="0" BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34466B}" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="16">
+                            <VerticalStackLayout Spacing="12">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="Subscription Details" FontSize="19" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                    <Label Text="Complete information for the current restaurant subscription." FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                                </VerticalStackLayout>
+                                <Grid x:Name="SubscriptionDetailsFieldsGrid" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+                                    <VerticalStackLayout Spacing="3">
+                                        <Label Text="Plan" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                                        <Label x:Name="SubscriptionDetailPlanLabel" Text="—" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                        <Label Text="Plan Code" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                                        <Label x:Name="SubscriptionDetailCodeLabel" Text="—" FontSize="13" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="0" Spacing="3">
+                                        <Label Text="Amount" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                                        <Label x:Name="SubscriptionDetailAmountLabel" Text="—" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                        <Label Text="Billing Cycle" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                                        <Label x:Name="SubscriptionDetailCycleLabel" Text="—" FontSize="13" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Row="1" Spacing="3">
+                                        <Label Text="Start Date" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                                        <Label x:Name="SubscriptionDetailStartLabel" Text="—" FontSize="13" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="3">
+                                        <Label Text="Expiry Date" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                                        <Label x:Name="SubscriptionDetailEndLabel" Text="—" FontSize="13" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Row="1" Grid.Column="2" Spacing="3">
+                                        <Label Text="Status" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                                        <Label x:Name="SubscriptionDetailStatusLabel" Text="—" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Row="1" Grid.Column="3" Spacing="3">
+                                        <Label Text="Created On" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                                        <Label x:Name="SubscriptionDetailCreatedLabel" Text="—" FontSize="13" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Row="4" Grid.ColumnSpan="2" Spacing="3">
+                                        <Label Text="Restaurant" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                                        <Label x:Name="SubscriptionDetailRestaurantLabel" Text="—" FontSize="13" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+                        </Grid>
                                     <Label x:Name="CurrentSubscriptionPlanLabel" Text="Loading subscription..." FontSize="23" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
                                     <Label x:Name="CurrentSubscriptionAmountLabel" Text="—" FontSize="30" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#F1F5F9}" />
                                     <BoxView HeightRequest="1" BackgroundColor="{AppThemeBinding Light=#E2E8F0, Dark=#34445F}" />
@@ -924,53 +966,6 @@
                                 </VerticalStackLayout>
                             </Border>
                         </Grid>
-
-                        <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34466B}" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="16">
-                            <VerticalStackLayout Spacing="12">
-                                <VerticalStackLayout Spacing="3">
-                                    <Label Text="Subscription Details" FontSize="19" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
-                                    <Label Text="Complete information for the current restaurant subscription." FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
-                                </VerticalStackLayout>
-                                <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="14" RowSpacing="14">
-                                    <VerticalStackLayout Spacing="3">
-                                        <Label Text="Plan" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
-                                        <Label x:Name="SubscriptionDetailPlanLabel" Text="—" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
-                                    </VerticalStackLayout>
-                                    <VerticalStackLayout Grid.Column="1" Spacing="3">
-                                        <Label Text="Plan Code" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
-                                        <Label x:Name="SubscriptionDetailCodeLabel" Text="—" FontSize="13" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
-                                    </VerticalStackLayout>
-                                    <VerticalStackLayout Grid.Column="2" Spacing="3">
-                                        <Label Text="Amount" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
-                                        <Label x:Name="SubscriptionDetailAmountLabel" Text="—" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
-                                    </VerticalStackLayout>
-                                    <VerticalStackLayout Grid.Column="3" Spacing="3">
-                                        <Label Text="Billing Cycle" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
-                                        <Label x:Name="SubscriptionDetailCycleLabel" Text="—" FontSize="13" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
-                                    </VerticalStackLayout>
-                                    <VerticalStackLayout Grid.Row="1" Spacing="3">
-                                        <Label Text="Start Date" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
-                                        <Label x:Name="SubscriptionDetailStartLabel" Text="—" FontSize="13" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
-                                    </VerticalStackLayout>
-                                    <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="3">
-                                        <Label Text="Expiry Date" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
-                                        <Label x:Name="SubscriptionDetailEndLabel" Text="—" FontSize="13" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
-                                    </VerticalStackLayout>
-                                    <VerticalStackLayout Grid.Row="1" Grid.Column="2" Spacing="3">
-                                        <Label Text="Status" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
-                                        <Label x:Name="SubscriptionDetailStatusLabel" Text="—" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
-                                    </VerticalStackLayout>
-                                    <VerticalStackLayout Grid.Row="1" Grid.Column="3" Spacing="3">
-                                        <Label Text="Created On" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
-                                        <Label x:Name="SubscriptionDetailCreatedLabel" Text="—" FontSize="13" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
-                                    </VerticalStackLayout>
-                                    <VerticalStackLayout Grid.Row="2" Grid.ColumnSpan="4" Spacing="3">
-                                        <Label Text="Restaurant" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
-                                        <Label x:Name="SubscriptionDetailRestaurantLabel" Text="—" FontSize="13" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" />
-                                    </VerticalStackLayout>
-                                </Grid>
-                            </VerticalStackLayout>
-                        </Border>
 
                         <Border BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34466B}" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="16">
                             <VerticalStackLayout Spacing="12">
