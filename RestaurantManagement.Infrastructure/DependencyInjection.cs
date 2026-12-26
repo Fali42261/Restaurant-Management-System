@@ -12,6 +12,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IUnitOfWork, SqlUnitOfWork>();
         services.AddScoped<ISyncRepository, SqlSyncRepository>();
+        services.AddScoped<IOwnerAccountRepository, SqlOwnerAccountRepository>();
         return services;
     }
 }
