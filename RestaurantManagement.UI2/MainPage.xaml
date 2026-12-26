@@ -6,16 +6,16 @@
              x:Class="RestaurantManagement.UI2.MainPage"
              x:DataType="vm:DashboardViewModel"
              BackgroundColor="{StaticResource AppBackground}"
-             Shell.NavBarIsVisible="False">
+             Shell.NavBarIsVisible="True">
 
     <Grid ColumnSpacing="0" RowSpacing="0">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="{OnIdiom Phone=0, Tablet=210, Desktop=230}" />
+            <ColumnDefinition Width="0" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- Navigation sidebar -->
-        <Grid Grid.Column="0" IsVisible="{OnIdiom Phone=False, Tablet=True, Desktop=True}"
+        <Grid Grid.Column="0" IsVisible="False"
               BackgroundColor="White" Padding="18,24" RowDefinitions="Auto,Auto,*,Auto">
             <HorizontalStackLayout Spacing="10">
                 <Border BackgroundColor="{StaticResource Primary}" StrokeThickness="0"
