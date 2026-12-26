@@ -41,7 +41,11 @@ public sealed class DashboardViewModel : BaseViewModel
     public string OwnerEmail { get => _ownerEmail; private set => SetProperty(ref _ownerEmail, value); }
     public string OwnerMobile { get => _ownerMobile; private set => SetProperty(ref _ownerMobile, value); }
     public string OwnerInitials { get => _ownerInitials; private set => SetProperty(ref _ownerInitials, value); }
-    public ImageSource? ProfileImage { get => _profileImage; private set => SetProperty(ref _profileImage, value); }
+    public ImageSource? ProfileImage { get => _profileImage; private set { if (SetProperty(ref _profileImage, value)) { OnPropertyChanged(nameof(HasProfileImage)); OnPropertyChanged(nameof(ShowInitials)); } } }
+    public bool HasProfileImage => ProfileImage is not null;
+    public bool ShowInitials => !HasProfileImage;
+
+    public Task ReloadProfileAsync() => LoadProfileAsync();
 
     private async Task LoadProfileAsync()
     {
