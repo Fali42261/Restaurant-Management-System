@@ -1,40 +1,32 @@
 using System.Net.Http.Json;
+using RestaurantManagement.UI2.Core;
 
 namespace RestaurantManagement.UI2.Services;
 
 public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticationService
 {
-    private static string BaseAddress =>
-#if ANDROID
-        "http://10.0.2.2:5078/";
-#else
-        "http://localhost:5078/";
-#endif
-
-    public async Task<bool> LoginAsync(string email, string password, CancellationToken cancellationToken = default)
+    public async Task<bool> LoginAsync(string identifier, string password, CancellationToken cancellationToken = default)
     {
-        httpClient.BaseAddress = new Uri(BaseAddress);
-        using var response = await httpClient.PostAsJsonAsync("api/auth/login",
-            new { email, password }, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-            return false;
+        using var response = await httpClient.PostAsJsonAsync(ApiClientConfiguration.Routes.Login,
+            new { identifier, password }, cancellationToken);
+        if (!response.IsSuccessStatusCode) return false;
 
         var result = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
-        if (string.IsNullOrWhiteSpace(result?.AccessToken))
-            return false;
+        if (string.IsNullOrWhiteSpace(result?.AccessToken)) return false;
 
-        await SecureStorage.Default.SetAsync("swapdigit_access_token", result.AccessToken);
+        await SecureStorage.Default.SetAsync(ApiClientConfiguration.AccessTokenStorageKey, result.AccessToken);
         return true;
     }
 
-    public Task<string?> GetTokenAsync() => SecureStorage.Default.GetAsync("swapdigit_access_token");
+    public Task<string?> GetTokenAsync() =>
+        SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
 
     public Task LogoutAsync()
     {
-        SecureStorage.Default.Remove("swapdigit_access_token");
+        SecureStorage.Default.Remove(ApiClientConfiguration.AccessTokenStorageKey);
         return Task.CompletedTask;
     }
 
-    private sealed record LoginResponse(string AccessToken, string TokenType, DateTimeOffset ExpiresAtUtc,
-        string Email, string Role);
+    private sealed record LoginResponse(string AccessToken, string TokenType, DateTimeOffset ExpiresAtUtc, OwnerProfile User);
+    private sealed record OwnerProfile(Guid OwnerId, string FullName, string Email, string MobileNumber, string Initials, string? ProfileImageBase64);
 }
