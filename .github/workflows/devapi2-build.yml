@@ -2,10 +2,10 @@ name: DEVAPI2 Fresh API Build
 on:
   push:
     branches: [ "DEVAPI2" ]
-    paths: [ "RestaurantManagement.API/**", "RestaurantManagement.Application/**", "RestaurantManagement.Domain/**", "RestaurantManagement.Infrastructure/**", "Database/DEVAPI2/**", ".github/workflows/devapi2-build.yml" ]
+    paths: [ "RestaurantManagement.API/**", "RestaurantManagement.Application/**", "RestaurantManagement.Domain/**", "RestaurantManagement.Infrastructure/**", ".github/workflows/devapi2-build.yml" ]
   pull_request:
     branches: [ "DEVAPI2" ]
-    paths: [ "RestaurantManagement.API/**", "RestaurantManagement.Application/**", "RestaurantManagement.Domain/**", "RestaurantManagement.Infrastructure/**", "Database/DEVAPI2/**", ".github/workflows/devapi2-build.yml" ]
+    paths: [ "RestaurantManagement.API/**", "RestaurantManagement.Application/**", "RestaurantManagement.Domain/**", "RestaurantManagement.Infrastructure/**", ".github/workflows/devapi2-build.yml" ]
   workflow_dispatch:
 jobs:
   build:
@@ -15,8 +15,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - name: Verify sync schema is present
-        run: test -s Database/DEVAPI2/001_SyncInbox.sql
+      - name: Verify API database scripts are present
+        run: |
+          test -s RestaurantManagement.API/DatabaseScripts/001_CreateDatabaseAndOwnerSchema.sql
+          test -s RestaurantManagement.API/DatabaseScripts/002_OwnerIndexes.sql
+          test -s RestaurantManagement.API/DatabaseScripts/003_OwnerStoredProcedures.sql
+          test -s RestaurantManagement.API/DatabaseScripts/004_SyncInbox.sql
       - name: Restore API and project references
         run: dotnet restore RestaurantManagement.API/RestaurantManagement.API.csproj
       - name: Build API and all referenced layers
