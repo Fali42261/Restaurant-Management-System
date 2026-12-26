@@ -19,6 +19,7 @@
 - **Reports:** `ReportsController` delegates to `ReportsService`; `IReportsRepository/ReportsRepository` owns stored-procedure access.
 - **Catalog:** Migrated to `CatalogController -> CatalogService -> ICatalogRepository/CatalogRepository -> ISqlRepository`. Controller now handles HTTP mapping only; validation and catalog workflows are in the service; SQL is in the repository.
 - **Notifications:** Migrated to `NotificationsController -> NotificationService -> INotificationRepository/NotificationRepository -> ISqlRepository`. Controller handles HTTP mapping; read/unread workflows are in the service; SQL is in the repository.
+- **Inventory:** Migrated to `InventoryController -> InventoryService -> IInventoryRepository/InventoryRepository -> ISqlRepository`. Stock validation and movement orchestration are in the service; SQL and stock transactions are in the repository.
 - **Remaining modules to migrate:** Inventory, POS/Billing, Orders, Reservations, KOT, Restaurants, Roles, Settings/Subscriptions, Support and Users.
 
 ## Target folder layout
