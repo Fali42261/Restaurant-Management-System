@@ -109,3 +109,7 @@ GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_PosOrders_Owner_Created' AND object_id = OBJECT_ID(N'dbo.PosOrders'))
     CREATE INDEX IX_PosOrders_Owner_Created ON dbo.PosOrders(OwnerId, CreatedUtc DESC);
 GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_SyncInbox_Owner_Cursor' AND object_id = OBJECT_ID(N'dbo.SyncInbox'))
+    CREATE INDEX IX_SyncInbox_Owner_Cursor ON dbo.SyncInbox(OwnerId, SyncInboxId);
+GO
