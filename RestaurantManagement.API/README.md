@@ -15,7 +15,7 @@ The API does not auto-run SQL scripts. Configure the connection string after run
 
 ### Menu item units
 
-The Menu Management API stores serving/measurement units in dbo.Products.Unit. Run the additive Unit migration immediately after the dbo.Products table definition in Database/DatabaseScript02/DatabaseScript02.sql against the target database before using the updated API. Existing products are preserved and receive the default value 1 Piece.
+The Menu Management API stores serving/measurement units in dbo.Products.Unit. After the base database is installed, run Database/DatabaseScript03_MenuItemUnit.sql once in SSMS against swapDigitDb before using the updated API. This standalone migration is safe to re-run, preserves existing products, and assigns the default value 1 Piece to existing rows. The same additive migration is also included in Database/DatabaseScript02/DatabaseScript02.sql for fresh/alignment installs.
 
 ## Local configuration
 
