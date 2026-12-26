@@ -1,4 +1,5 @@
 using SwapDigit.Application.Abstractions.Persistence;
+using SwapDigit.Application.Configuration;
 
 namespace SwapDigit.Application.Sync;
 
@@ -7,7 +8,7 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
     public async Task<SyncPushResponse> PushAsync(SyncPushRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Operations is null || request.Operations.Count is < 1 or > 100)
+        if (request.Operations is null || request.Operations.Count < 1 || request.Operations.Count > ApiConfiguration.Defaults.MaximumSyncBatchSize)
             throw new ArgumentException("A sync batch must contain between 1 and 100 operations.", nameof(request));
 
         Validate(request.Operations);
