@@ -110,6 +110,31 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
     }
 
 
+
+    public async Task ApplyKotStatusAsync(SyncOperation operation, Guid ownerId, CancellationToken cancellationToken = default)
+    {
+        var payload = operation.Payload;
+        var kotId = payload.GetProperty("kotId").GetString();
+        var status = payload.GetProperty("status").GetString();
+        var updatedAtUtc = payload.GetProperty("updatedAtUtc").GetDateTime();
+        if (string.IsNullOrWhiteSpace(kotId) || kotId.Length > 32 ||
+            status is not ("Pending" or "Preparing" or "Ready" or "Served"))
+            throw new ArgumentException("Invalid KOT status update.");
+
+        await using var command = unitOfWork.Connection.CreateCommand();
+        command.Transaction = unitOfWork.CurrentTransaction;
+        command.CommandText = """
+            UPDATE dbo.PosKotTickets
+            SET Status = @Status, UpdatedAtUtc = @UpdatedAtUtc
+            WHERE OwnerId = @OwnerId AND LocalKotId = @KotId AND UpdatedAtUtc < @UpdatedAtUtc;
+            """;
+        AddParameter(command, "@Status", DbType.String, status, 30);
+        AddParameter(command, "@UpdatedAtUtc", DbType.DateTime2, updatedAtUtc);
+        AddParameter(command, "@OwnerId", DbType.Guid, ownerId);
+        AddParameter(command, "@KotId", DbType.String, kotId, 32);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<SyncPullChange>> GetChangesAsync(Guid ownerId, long afterCursor, int take, CancellationToken cancellationToken = default)
     {
         await using var command = unitOfWork.Connection.CreateCommand();
