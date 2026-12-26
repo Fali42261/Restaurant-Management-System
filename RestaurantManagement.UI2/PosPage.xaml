@@ -16,6 +16,13 @@
                 <Entry x:Name="ItemPriceEntry" Grid.Column="1" Placeholder="Price (₹)" Keyboard="Numeric" />
                 <Button Grid.Column="2" Text="Add" Clicked="OnAddItemClicked" />
             </Grid>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Picker x:Name="FoodTypePicker" Title="Food type" />
+                <Entry x:Name="QuantityEntry" Grid.Column="1" Placeholder="Quantity" Keyboard="Numeric" Text="1" />
+            </Grid>
+            <Entry x:Name="VariantEntry" Placeholder="Variant (optional)" />
+            <Entry x:Name="AddOnsEntry" Placeholder="Add-ons, comma separated (optional)" />
+            <Entry x:Name="NotesEntry" Placeholder="Kitchen notes (optional)" />
             <CollectionView x:Name="CartList" HeightRequest="150" SelectionMode="None">
                 <CollectionView.ItemTemplate>
                     <DataTemplate>
