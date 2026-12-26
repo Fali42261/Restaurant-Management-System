@@ -6,7 +6,7 @@ namespace RestaurantManagement.UI2.Models;
 public sealed class PosOrder
 {
     [PrimaryKey] public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    [Indexed] public string OwnerId { get; set; } = string.Empty;
+    public string OwnerId { get; set; } = string.Empty;
     [Indexed] public string OrderNumber { get; set; } = string.Empty;
     [Indexed] public string OrderType { get; set; } = "DineIn";
     public string? TableId { get; set; }
