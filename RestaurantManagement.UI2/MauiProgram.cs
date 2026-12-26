@@ -26,6 +26,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<AppShell>();
 
         builder.Services.AddSingleton<ILocalDatabase, LocalDatabase>();
+        builder.Services.AddSingleton<IPosOrderService, PosOrderService>();
         builder.Services.AddSingleton<IOfflineQueue, OfflineQueue>();
         builder.Services.AddSingleton<INetworkStatusService, NetworkStatusService>();
         builder.Services.AddSingleton<IOutboxSyncService, OutboxSyncService>();
