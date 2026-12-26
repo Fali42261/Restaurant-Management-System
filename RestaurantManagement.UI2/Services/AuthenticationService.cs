@@ -38,6 +38,23 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         return await response.Content.ReadFromJsonAsync<OwnerProfile>(cancellationToken: cancellationToken);
     }
 
+    public async Task ChangePasswordAsync(string identifier, string currentPassword, string newPassword, string confirmPassword, CancellationToken cancellationToken = default)
+    {
+        var token = await GetTokenAsync();
+        if (string.IsNullOrWhiteSpace(token)) throw new UnauthorizedAccessException("Sign in before changing the password.");
+        using var request = new HttpRequestMessage(HttpMethod.Post, ApiClientConfiguration.Routes.ChangePassword)
+        {
+            Content = JsonContent.Create(new { identifier, currentPassword, newPassword, confirmPassword })
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var message = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(message) ? "Password change failed." : message);
+        }
+    }
+
     public async Task UploadProfileImageAsync(Stream imageStream, string fileName, string contentType, CancellationToken cancellationToken = default)
     {
         var token = await GetTokenAsync();
