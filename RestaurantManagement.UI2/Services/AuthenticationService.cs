@@ -30,7 +30,11 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
             throw new InvalidOperationException("Internet connection is required to create an owner account. Registration is never queued as an offline operation.");
         using var response = await httpClient.PostAsJsonAsync(ApiClientConfiguration.Routes.RegisterOwner, input, cancellationToken);
-        if (!response.IsSuccessStatusCode) return false;
+        if (!response.IsSuccessStatusCode)
+        {
+            var message = await ReadApiErrorMessageAsync(response, cancellationToken);
+            throw new InvalidOperationException(message);
+        }
         var result = await response.Content.ReadFromJsonAsync<LoginResponse>(JsonOptions, cancellationToken);
         if (string.IsNullOrWhiteSpace(result?.AccessToken) || result.User is null) return false;
         await StoreAuthenticatedSessionAsync(result);
@@ -120,6 +124,34 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         SecureStorage.Default.Remove(CachedProfileKey);
         SecureStorage.Default.Remove(OfflineSessionExpiresKey);
         SecureStorage.Default.Remove(OfflineSessionKey);
+    }
+
+    private static async Task<string> ReadApiErrorMessageAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(body))
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(body);
+                foreach (var propertyName in new[] { "message", "detail", "title" })
+                {
+                    if (document.RootElement.TryGetProperty(propertyName, out var value) &&
+                        value.ValueKind == JsonValueKind.String &&
+                        !string.IsNullOrWhiteSpace(value.GetString()))
+                        return value.GetString()!;
+                }
+            }
+            catch (JsonException) { }
+        }
+
+        return response.StatusCode switch
+        {
+            System.Net.HttpStatusCode.Conflict => "An account with this email or mobile number already exists.",
+            System.Net.HttpStatusCode.BadRequest => "The registration details are invalid. Please check the fields.",
+            System.Net.HttpStatusCode.ServiceUnavailable => "Registration service is temporarily unavailable. Please try again.",
+            _ => "Registration failed. Please try again or contact support if the issue continues."
+        };
     }
 
     private static async Task StoreAuthenticatedSessionAsync(LoginResponse result)
