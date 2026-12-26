@@ -87,7 +87,7 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
         {
             // Only mark the exact batch that was sent; leave unrelated queued records untouched.
-            foreach (var item in pending)
+            foreach (var item in pending.Where(x => x.Status != "Synced"))
             {
                 item.RetryCount++;
                 item.LastAttemptUtc = DateTime.UtcNow;
