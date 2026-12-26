@@ -1,9 +1,7 @@
-# swapDigit Restaurant Management System
+# SwapDigit Universal Restaurant POS
 
-Repository branches:
-- `DevUI`: restaurant-management user interface (MAUI).
-- `DevApi`: ASP.NET Core Web API using ADO.NET and SQL Server.
+- DEVUI2: fresh .NET MAUI client branch.
+- DEVAPI2: fresh ASP.NET Core API foundation with separate API, Application, Domain and Infrastructure projects.
+- DevUI and DevApi remain legacy branches and are not the source of the new foundations.
 
-Backend setup instructions are in `RestaurantManagement.API/README.md`. Run the database setup script at `RestaurantManagement.API/Database/SwapDigit_Database_Setup.txt` before starting the API.
-
-Keep production credentials out of source control. Use .NET User Secrets locally and environment variables in hosted environments.
+Keep UI and API development separate. Never commit credentials; use User Secrets locally and environment variables when hosted.
