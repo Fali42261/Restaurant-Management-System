@@ -43,6 +43,30 @@ public partial class ThemeSettingsPage : ContentPage
         }
     }
 
+
+    private async void OnChangePasswordClicked(object sender, EventArgs e)
+    {
+        PasswordStatus.IsVisible = false;
+        if (string.IsNullOrWhiteSpace(PasswordIdentifierEntry.Text) ||
+            string.IsNullOrWhiteSpace(CurrentPasswordEntry.Text) ||
+            string.IsNullOrWhiteSpace(NewPasswordEntry.Text) ||
+            string.IsNullOrWhiteSpace(ConfirmPasswordEntry.Text))
+        {
+            PasswordStatus.Text = "Complete all password fields.";
+            PasswordStatus.IsVisible = true;
+            return;
+        }
+        try
+        {
+            await _authenticationService.ChangePasswordAsync(PasswordIdentifierEntry.Text.Trim(),
+                CurrentPasswordEntry.Text, NewPasswordEntry.Text, ConfirmPasswordEntry.Text);
+            CurrentPasswordEntry.Text = NewPasswordEntry.Text = ConfirmPasswordEntry.Text = string.Empty;
+            PasswordStatus.Text = "Password updated successfully.";
+        }
+        catch (Exception ex) { PasswordStatus.Text = ex.Message; }
+        PasswordStatus.IsVisible = true;
+    }
+
     private void OnThemeChanged(object sender, EventArgs e)
     {
         var theme = ThemePicker.SelectedIndex switch
