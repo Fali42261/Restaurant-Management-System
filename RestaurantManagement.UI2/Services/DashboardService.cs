@@ -1,3 +1,5 @@
+using Microsoft.Maui.Graphics;
+
 using RestaurantManagement.UI2.Models;
 
 namespace RestaurantManagement.UI2.Services;
