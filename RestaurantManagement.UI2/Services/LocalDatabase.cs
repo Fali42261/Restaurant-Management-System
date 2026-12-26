@@ -59,6 +59,16 @@ public sealed class LocalDatabase : ILocalDatabase
         await InitializeAsync(cancellationToken); cancellationToken.ThrowIfCancellationRequested();
         return await _connection.Table<PosOrder>().OrderByDescending(x => x.CreatedUtc).ToListAsync();
     }
+
+    public async Task MarkOrderSyncedAsync(string orderId, CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var order = await _connection.FindAsync<PosOrder>(orderId);
+        if (order is null) return;
+        order.SyncStatus = "Synced";
+        await _connection.UpdateAsync(order);
+    }
     public async Task ApplyRemoteOrderAsync(PosOrder order, IReadOnlyList<PosOrderItem> items, PosPayment? payment, PosKotTicket kot, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
@@ -66,6 +76,7 @@ public sealed class LocalDatabase : ILocalDatabase
         await _connection.RunInTransactionAsync(connection =>
         {
             if (connection.Find<PosOrder>(order.Id) is not null) return;
+            order.SyncStatus = "Synced";
             connection.Insert(order);
             foreach (var item in items) connection.Insert(item);
             if (payment is not null) connection.Insert(payment);
