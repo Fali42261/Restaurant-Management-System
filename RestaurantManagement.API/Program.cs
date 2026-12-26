@@ -10,10 +10,11 @@ using RestaurantManagement.API.DataAccess;
 using RestaurantManagement.API.Infrastructure;
 using RestaurantManagement.API.Models;
 using RestaurantManagement.API.Services;
-using RestaurantManagement.API.Modules.FloorTable.Services;
-using RestaurantManagement.API.Modules.Reports.Services;
-using RestaurantManagement.API.Modules.FloorTable.Repositories;
-using RestaurantManagement.API.Modules.Reports.Repositories;
+using RestaurantManagement.API.Repositories;
+
+
+
+
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);

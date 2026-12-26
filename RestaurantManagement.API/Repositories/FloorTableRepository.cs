@@ -1,7 +1,7 @@
 using RestaurantManagement.API.Infrastructure;
 using RestaurantManagement.API.Models;
 
-namespace RestaurantManagement.API.Modules.FloorTable.Repositories;
+namespace RestaurantManagement.API.Repositories;
 
 public interface IFloorTableRepository
 {
