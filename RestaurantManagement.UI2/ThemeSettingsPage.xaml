@@ -4,8 +4,12 @@
              x:Class="RestaurantManagement.UI2.ThemeSettingsPage"
              Title="Settings"
              BackgroundColor="{DynamicResource AppBackground}">
+    <ScrollView>
     <VerticalStackLayout Padding="24" Spacing="16">
         <Label Text="Profile" FontSize="24" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
+        <Label Text="Owner account" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
+        <Label x:Name="OwnerEmailLabel" TextColor="{DynamicResource TextMuted}" />
+        <Label x:Name="OwnerMobileLabel" TextColor="{DynamicResource TextMuted}" />
         <Label Text="Add or update your owner profile photo. JPEG, PNG and WebP up to 2 MB." TextColor="{DynamicResource TextMuted}" />
         <Button Text="Choose profile image" Clicked="OnChooseProfileImageClicked"
                 BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="10" />
@@ -30,4 +34,5 @@
         <Button Text="Sign out" Clicked="OnSignOutClicked" BackgroundColor="{DynamicResource Primary}"
                 TextColor="White" CornerRadius="10" />
     </VerticalStackLayout>
+    </ScrollView>
 </ContentPage>
