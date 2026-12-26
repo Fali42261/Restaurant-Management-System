@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using SwapDigit.Api.Services;
 using SwapDigit.Application.Abstractions.Persistence;
+using Xunit;
 
 namespace RestaurantManagement.Tests;
 
@@ -21,7 +22,7 @@ public sealed class AuthenticationServiceTests
         Assert.NotEqual(Guid.Empty, result.User.OwnerId);
         Assert.Equal("Faizan Ali", result.User.FullName);
         Assert.Equal("faizan@example.com", result.User.Email);
-        Assert.Equal("9876543210", result.User.MobileNumber);
+        Assert.Equal("+91 9876543210", result.User.MobileNumber);
         Assert.StartsWith("eyJ", result.AccessToken);
         Assert.Single(repository.Owners);
     }
