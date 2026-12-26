@@ -37,7 +37,7 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
                 deviceId,
                 entityType = item.AggregateType,
                 entityId = item.AggregateId,
-                payload = JsonDocument.Parse(item.PayloadJson).RootElement,
+                payload = JsonSerializer.Deserialize<JsonElement>(item.PayloadJson),
                 occurredAtUtc = new DateTimeOffset(DateTime.SpecifyKind(item.CreatedUtc, DateTimeKind.Utc))
             }).ToArray();
 
