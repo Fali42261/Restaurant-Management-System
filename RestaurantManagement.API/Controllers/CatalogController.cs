@@ -66,5 +66,3 @@ public sealed class CatalogController(SqlDataAccess db, CatalogService catalog) 
     private async Task<IActionResult> ExecuteCoreAsync(Task<CatalogOperation> operation) => Map(await operation);
 }
 
-public sealed record CategoryRequest(string Name,int SortOrder=0,bool IsActive=true);
-public sealed record ProductAvailabilityRequest(bool IsAvailable);
