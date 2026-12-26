@@ -11,7 +11,18 @@ public sealed class LocalDatabase : ILocalDatabase
     {
         if (_initialized) return;
         await _initializeLock.WaitAsync(cancellationToken);
-        try { if (!_initialized) { await _connection.CreateTableAsync<OutboxMessage>(); _initialized = true; } }
+        try
+        {
+            if (!_initialized)
+            {
+                await _connection.CreateTableAsync<OutboxMessage>();
+                await _connection.CreateTableAsync<PosOrder>();
+                await _connection.CreateTableAsync<PosOrderItem>();
+                await _connection.CreateTableAsync<PosPayment>();
+                await _connection.CreateTableAsync<PosKotTicket>();
+                _initialized = true;
+            }
+        }
         finally { _initializeLock.Release(); }
     }
     public async Task<int> InsertOutboxAsync(OutboxMessage message, CancellationToken cancellationToken = default)
@@ -29,5 +40,28 @@ public sealed class LocalDatabase : ILocalDatabase
     {
         await InitializeAsync(cancellationToken); cancellationToken.ThrowIfCancellationRequested();
         await _connection.UpdateAsync(message);
+    }
+    public async Task SaveOrderAggregateAsync(PosOrder order, IReadOnlyList<PosOrderItem> items, PosPayment? payment, PosKotTicket kot, OutboxMessage outbox, CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        await _connection.RunInTransactionAsync(connection =>
+        {
+            connection.Insert(order);
+            foreach (var item in items) connection.Insert(item);
+            if (payment is not null) connection.Insert(payment);
+            connection.Insert(kot);
+            connection.Insert(outbox);
+        });
+    }
+    public async Task<IReadOnlyList<PosOrder>> GetOrdersAsync(CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken); cancellationToken.ThrowIfCancellationRequested();
+        return await _connection.Table<PosOrder>().OrderByDescending(x => x.CreatedUtc).ToListAsync();
+    }
+    public async Task<IReadOnlyList<PosOrderItem>> GetOrderItemsAsync(string orderId, CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken); cancellationToken.ThrowIfCancellationRequested();
+        return await _connection.Table<PosOrderItem>().Where(x => x.OrderId == orderId).ToListAsync();
     }
 }
