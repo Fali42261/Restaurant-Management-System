@@ -1,0 +1,54 @@
+@baseUrl = http://localhost:5078
+@accessToken = REPLACE_AFTER_REGISTER_OR_LOGIN
+
+### Health
+GET {{baseUrl}}/health
+
+### Owner registration (run once)
+POST {{baseUrl}}/api/auth/owner/register
+Content-Type: application/json
+
+{
+  "fullName": "Faizan Ali",
+  "email": "owner@example.com",
+  "mobileNumber": "9876543210",
+  "password": "Replace-With-Strong-Password1!"
+}
+
+### Login with email
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "owner@example.com",
+  "password": "Replace-With-Strong-Password1!"
+}
+
+### Login with mobile
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "9876543210",
+  "password": "Replace-With-Strong-Password1!"
+}
+
+### Profile
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{accessToken}}
+
+### Change password (requires current password and valid access token)
+POST {{baseUrl}}/api/auth/change-password
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "identifier": "owner@example.com",
+  "currentPassword": "Replace-With-Strong-Password1!",
+  "newPassword": "Replace-With-Another-Strong2!",
+  "confirmPassword": "Replace-With-Another-Strong2!"
+}
+
+### Logout
+POST {{baseUrl}}/api/auth/logout
+Authorization: Bearer {{accessToken}}
