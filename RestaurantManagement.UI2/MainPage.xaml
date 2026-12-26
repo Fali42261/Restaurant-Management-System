@@ -78,12 +78,7 @@
                                    HorizontalOptions="Center" VerticalOptions="Center" />
                         </Grid>
                     </Border>
-                    <VerticalStackLayout Spacing="0" VerticalOptions="Center">
-                        <Label Text="{Binding OwnerName}" FontSize="11" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
-                        <Label Text="{Binding OwnerEmail}" FontSize="9" TextColor="{DynamicResource TextMuted}" />
-                    </VerticalStackLayout>
-                    <Button Text="Photo" Clicked="OnChangePhotoClicked" FontSize="9" Padding="5,2" HeightRequest="30"
-                            VerticalOptions="Center" BackgroundColor="{DynamicResource Primary}" TextColor="White" />
+
                 </HorizontalStackLayout>
                 <Border Grid.Column="2" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 9" Padding="10,8" VerticalOptions="Center">
                     <HorizontalStackLayout Spacing="6">
