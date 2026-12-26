@@ -11,10 +11,15 @@ public static class MauiProgram
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
 
-        // Dependency injection keeps Views, ViewModels and data services separate.
         builder.Services.AddSingleton<IDashboardService, DashboardService>();
         builder.Services.AddTransient<DashboardViewModel>();
         builder.Services.AddTransient<MainPage>();
+        builder.Services.AddSingleton<AppShell>();
+
+        // Local-first persistence and connectivity abstractions.
+        builder.Services.AddSingleton<ILocalDatabase, LocalDatabase>();
+        builder.Services.AddSingleton<IOfflineQueue, OfflineQueue>();
+        builder.Services.AddSingleton<INetworkStatusService, NetworkStatusService>();
 
 #if DEBUG
         builder.Logging.AddDebug();
