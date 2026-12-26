@@ -119,16 +119,27 @@ public sealed class AuthenticationService(
     {
         if (string.IsNullOrWhiteSpace(request.FullName) || request.FullName.Trim().Length is < 2 or > 150)
             throw new ArgumentException("Full name must contain between 2 and 150 characters.");
-        if (!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(request.Email))
-            throw new ArgumentException("A valid email address is required.");
-        if (NormalizeMobile(request.MobileNumber).Length is < 10 or > 15)
-            throw new ArgumentException("A valid mobile number with 10 to 15 digits is required.");
+
+        var email = request.Email?.Trim() ?? string.Empty;
+        if (email.Length > 256 || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
+            throw new ArgumentException("A valid email address is required (maximum 256 characters).");
+
+        var mobile = request.MobileNumber?.Trim() ?? string.Empty;
+        var hasOnlyAllowedCharacters = mobile.All(ch =>
+            char.IsDigit(ch) || ch is '+' or '-' or '(' or ')' or ' ' );
+        var plusIsValid = mobile.Count(ch => ch == '+') <= 1 &&
+            (mobile.IndexOf('+') < 0 || mobile.IndexOf('+') == 0);
+        var mobileDigits = NormalizeMobile(mobile);
+        if (!hasOnlyAllowedCharacters || !plusIsValid || mobileDigits.Length is < 10 or > 15)
+            throw new ArgumentException("Enter a valid mobile number with 10 to 15 digits.");
+
         ValidatePassword(request.Password);
     }
 
     private static void ValidatePassword(string password)
     {
-        if (password.Length < 10 || !password.Any(char.IsUpper) || !password.Any(char.IsLower) ||
+        if (string.IsNullOrEmpty(password) || password.Length < 10 ||
+            !password.Any(char.IsUpper) || !password.Any(char.IsLower) ||
             !password.Any(char.IsDigit) || !password.Any(ch => !char.IsLetterOrDigit(ch)))
             throw new ArgumentException("Password must be at least 10 characters and include uppercase, lowercase, number and special character.");
     }
