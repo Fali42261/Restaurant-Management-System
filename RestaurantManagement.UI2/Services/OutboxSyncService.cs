@@ -6,7 +6,7 @@ using RestaurantManagement.UI2.Models;
 
 namespace RestaurantManagement.UI2.Services;
 
-public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue) : IOutboxSyncService
+public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue, ILocalDatabase queueDatabase) : IOutboxSyncService
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly SemaphoreSlim _syncLock = new(1, 1);
@@ -34,7 +34,11 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
             pending = candidates.Where(item => item.LastAttemptUtc is null ||
                     now - item.LastAttemptUtc.Value >= TimeSpan.FromSeconds(Math.Min(300, Math.Pow(2, Math.Clamp(item.RetryCount, 0, 8)))))
                 .Take(ApiClientConfiguration.SyncBatchSize).ToList();
-            if (pending.Count == 0) return;
+            if (pending.Count == 0)
+            {
+                await PullChangesAsync(token, cancellationToken);
+                return;
+            }
 
             var operations = pending.Select(item => new
             {
@@ -78,6 +82,7 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
                 }
                 await queue.UpdateAsync(item, cancellationToken);
             }
+            await PullChangesAsync(token, cancellationToken);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
         {
@@ -97,7 +102,46 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
         }
     }
 
-    private sealed record SyncPushResponse(int Received, int Accepted, int AlreadyProcessed,
+
+    private async Task PullChangesAsync(string token, CancellationToken cancellationToken)
+    {
+        var cursor = Preferences.Default.Get(ApiClientConfiguration.SyncPullCursorStorageKey, 0L);
+        while (true)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get,
+                $"{ApiClientConfiguration.Routes.SyncPull}?cursor={cursor}&take=100");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            response.EnsureSuccessStatusCode();
+            var page = await response.Content.ReadFromJsonAsync<SyncPullResponse>(JsonOptions, cancellationToken);
+            if (page is null) throw new InvalidOperationException("The sync pull API returned an empty response.");
+
+            foreach (var change in page.Changes)
+            {
+                if (change.EntityType != "PosOrder" || change.Operation != "CreateOrder" ||
+                    change.Payload.ValueKind != JsonValueKind.Object) continue;
+                if (!change.Payload.TryGetProperty("order", out var orderElement) ||
+                    !change.Payload.TryGetProperty("items", out var itemsElement) ||
+                    !change.Payload.TryGetProperty("kot", out var kotElement)) continue;
+
+                var order = JsonSerializer.Deserialize<PosOrder>(orderElement.GetRawText(), JsonOptions);
+                var items = JsonSerializer.Deserialize<List<PosOrderItem>>(itemsElement.GetRawText(), JsonOptions);
+                var kot = JsonSerializer.Deserialize<PosKotTicket>(kotElement.GetRawText(), JsonOptions);
+                PosPayment? payment = null;
+                if (change.Payload.TryGetProperty("payment", out var paymentElement) &&
+                    paymentElement.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
+                    payment = JsonSerializer.Deserialize<PosPayment>(paymentElement.GetRawText(), JsonOptions);
+                if (order is not null && items is not null && kot is not null)
+                    await queueDatabase.ApplyRemoteOrderAsync(order, items, payment, kot, cancellationToken);
+            }
+
+            cursor = page.NextCursor;
+            Preferences.Default.Set(ApiClientConfiguration.SyncPullCursorStorageKey, cursor);
+            if (!page.HasMore || page.Changes.Count == 0) break;
+        }
+    }
+
+    private sealed record SyncPullResponse(IReadOnlyList<SyncPullChange> Changes, long NextCursor, bool HasMore);\n    private sealed record SyncPullChange(long Cursor, Guid OperationId, string DeviceId, string EntityType, string EntityId, string Operation, JsonElement Payload, DateTimeOffset OccurredAtUtc);\n    private sealed record SyncPushResponse(int Received, int Accepted, int AlreadyProcessed,
         IReadOnlyList<SyncOperationResult> Results, DateTimeOffset ProcessedAtUtc);
     private sealed record SyncOperationResult(Guid OperationId, string Status);
 }
