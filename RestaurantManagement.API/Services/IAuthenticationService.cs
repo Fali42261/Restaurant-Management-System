@@ -6,6 +6,7 @@ public interface IAuthenticationService
     Task<AuthenticationResult?> LoginAsync(string identifier, string password, CancellationToken cancellationToken);
     Task<OwnerProfile?> GetProfileAsync(Guid ownerId, CancellationToken cancellationToken);
     Task ChangePasswordAsync(Guid ownerId, ChangePasswordRequest request, CancellationToken cancellationToken);
+    Task RevokeSessionsAsync(Guid ownerId, CancellationToken cancellationToken);
 }
 
 public sealed record RegisterOwnerRequest(string FullName, string Email, string MobileNumber, string Password);
