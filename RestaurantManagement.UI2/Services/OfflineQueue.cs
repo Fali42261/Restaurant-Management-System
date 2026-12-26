@@ -4,8 +4,8 @@ namespace RestaurantManagement.UI2.Services;
 public sealed class OfflineQueue(ILocalDatabase database) : IOfflineQueue
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    public Task<IReadOnlyList<OutboxMessage>> GetPendingAsync(int take = 100, CancellationToken cancellationToken = default) =>
-        database.GetPendingOutboxAsync(take, cancellationToken);
+    public Task<IReadOnlyList<OutboxMessage>> GetPendingAsync(string ownerId, int take = 100, CancellationToken cancellationToken = default) =>
+        database.GetPendingOutboxAsync(ownerId, take, cancellationToken);
     public async Task QueueAsync(string aggregateType, string aggregateId, string operation, object payload, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(aggregateType);
