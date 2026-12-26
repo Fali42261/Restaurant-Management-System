@@ -1,6 +1,8 @@
 /*
   SwapDigit DEVAPI2 - Script 007
   Run after script 006.
+  Defines the owner lookup procedures. Profile-image storage is not part
+  of this schema, so this procedure returns only columns present in 001.
 */
 USE [SwapDigitClone];
 GO
@@ -22,7 +24,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SELECT TOP (1) OwnerId, FullName, Email, NormalizedEmail, MobileNumber,
-        NormalizedMobileNumber, PasswordHash, IsActive, ProfileImage
+        NormalizedMobileNumber, PasswordHash, IsActive
     FROM dbo.OwnerAccounts
     WHERE OwnerId = @OwnerId;
 END
