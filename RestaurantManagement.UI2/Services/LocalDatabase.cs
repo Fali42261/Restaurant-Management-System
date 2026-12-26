@@ -99,6 +99,12 @@ public sealed class LocalDatabase : ILocalDatabase
         if (order is null) return;
         order.SyncStatus = "Synced";
         await _connection.UpdateAsync(order);
+        var bill = await _connection.Table<PosBill>().Where(x => x.OrderId == orderId).FirstOrDefaultAsync();
+        if (bill is not null)
+        {
+            bill.SyncStatus = "Synced";
+            await _connection.UpdateAsync(bill);
+        }
     }
     public async Task ApplyRemoteOrderAsync(PosOrder order, IReadOnlyList<PosOrderItem> items, PosBill bill, PosPayment? payment, PosKotTicket kot, CancellationToken cancellationToken = default)
     {
