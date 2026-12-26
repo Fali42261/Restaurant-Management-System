@@ -73,6 +73,18 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
                     COALESCE(JSON_VALUE(@Payload, '$.order.currency'), N'INR'),
                     TRY_CONVERT(DATETIME2(7), JSON_VALUE(@Payload, '$.order.createdUtc'), 127);
 
+
+                INSERT dbo.PosBills
+                    (OwnerId, LocalBillId, LocalOrderId, BillNumber, SubtotalMinor, TaxMinor, DiscountMinor, TotalMinor, Status, CreatedUtc)
+                SELECT @OwnerId, JSON_VALUE(@Payload, '$.bill.id'), @LocalOrderId,
+                    JSON_VALUE(@Payload, '$.bill.billNumber'),
+                    TRY_CONVERT(BIGINT, JSON_VALUE(@Payload, '$.bill.subtotalMinor')),
+                    TRY_CONVERT(BIGINT, JSON_VALUE(@Payload, '$.bill.taxMinor')),
+                    TRY_CONVERT(BIGINT, JSON_VALUE(@Payload, '$.bill.discountMinor')),
+                    TRY_CONVERT(BIGINT, JSON_VALUE(@Payload, '$.bill.totalMinor')),
+                    COALESCE(JSON_VALUE(@Payload, '$.bill.status'), N'Issued'),
+                    TRY_CONVERT(DATETIME2(7), JSON_VALUE(@Payload, '$.bill.createdUtc'), 127);
+
                 INSERT dbo.PosOrderItems
                     (OwnerId, LocalItemId, LocalOrderId, MenuItemId, Name, FoodType, Quantity,
                      UnitPriceMinor, LineTotalMinor, Variant, AddOnsJson, Notes)
