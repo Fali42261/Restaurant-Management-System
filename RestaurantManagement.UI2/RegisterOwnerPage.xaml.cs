@@ -66,6 +66,10 @@ public partial class RegisterOwnerPage : ContentPage
         {
             ShowMessage("Cannot reach the API. Registration requires an internet connection. No account was created on this device.");
         }
+        catch (InvalidOperationException ex)
+        {
+            ShowMessage(ex.Message);
+        }
         catch (Exception ex)
         {
             ShowMessage($"Registration failed: {ex.Message}");
