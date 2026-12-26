@@ -104,7 +104,7 @@ public sealed class AuthenticationService(
     {
         if (string.IsNullOrWhiteSpace(request.FullName) || request.FullName.Trim().Length is < 2 or > 150)
             throw new ArgumentException("Full name must contain between 2 and 150 characters.");
-        if (!System.ComponentModel.DataAnnotations.EmailAddressAttribute.IsValid(request.Email))
+        if (!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(request.Email))
             throw new ArgumentException("A valid email address is required.");
         if (NormalizeMobile(request.MobileNumber).Length is < 10 or > 15)
             throw new ArgumentException("A valid mobile number with 10 to 15 digits is required.");
