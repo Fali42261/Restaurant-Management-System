@@ -16,6 +16,7 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
         if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet) return;
         if (!await _syncLock.WaitAsync(0, cancellationToken)) return;
 
+        List<OutboxMessage> pending = [];
         try
         {
             var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
@@ -30,7 +31,7 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
 
             var candidates = await queue.GetPendingAsync(500, cancellationToken);
             var now = DateTime.UtcNow;
-            var pending = candidates.Where(item => item.LastAttemptUtc is null ||
+            pending = candidates.Where(item => item.LastAttemptUtc is null ||
                     now - item.LastAttemptUtc.Value >= TimeSpan.FromSeconds(Math.Min(300, Math.Pow(2, Math.Clamp(item.RetryCount, 0, 8)))))
                 .Take(ApiClientConfiguration.SyncBatchSize).ToList();
             if (pending.Count == 0) return;
@@ -41,6 +42,7 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
                 deviceId,
                 entityType = item.AggregateType,
                 entityId = item.AggregateId,
+                operation = item.Operation,
                 payload = JsonSerializer.Deserialize<JsonElement>(item.PayloadJson),
                 occurredAtUtc = new DateTimeOffset(DateTime.SpecifyKind(item.CreatedUtc, DateTimeKind.Utc))
             }).ToArray();
@@ -77,10 +79,9 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
                 await queue.UpdateAsync(item, cancellationToken);
             }
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
         {
-            // Keep the outbox durable. A later reconnect or app launch retries the same OperationId.
-            var pending = await queue.GetPendingAsync(ApiClientConfiguration.SyncBatchSize, CancellationToken.None);
+            // Only mark the exact batch that was sent; leave unrelated queued records untouched.
             foreach (var item in pending)
             {
                 item.RetryCount++;
