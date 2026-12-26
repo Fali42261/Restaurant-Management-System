@@ -1201,11 +1201,11 @@ public sealed class FloorRecord : BaseViewModel
 
 public sealed class MenuProduct
 {
-    public MenuProduct(string name, string category, decimal price, string description, bool isAvailable = true, bool isVeg = true, int productId = default, string? imageUrl = null)
+    public MenuProduct(string name, string category, decimal price, string description, bool isAvailable = true, bool isVeg = true, int productId = default, string? imageUrl = null, string? unit = null)
     {
         ProductId = productId; Name = name; Category = category; Price = price;
         Description = description; IsAvailable = isAvailable; IsVeg = isVeg;
-        ImageUrl = imageUrl ?? string.Empty;
+        ImageUrl = imageUrl ?? string.Empty; Unit = unit ?? string.Empty;
     }
     public int ProductId { get; }
     public string Name { get; }
@@ -1216,9 +1216,12 @@ public sealed class MenuProduct
     public bool IsAvailable { get; }
     public bool IsVeg { get; }
     public string ImageUrl { get; }
+    public string Unit { get; }
     public string FoodTypeDotColor => IsVeg ? "#16A34A" : "#DC2626";
     public string FoodTypeText => IsVeg ? "VEG" : "NON-VEG";
-    public string AvailabilityText => IsAvailable ? "Available" : "Unavailable";
+    public string AvailabilityText => IsAvailable ? "Active" : "Inactive";
+    public string AvailabilityTagColor => IsAvailable ? "#DCFCE7" : "#FEE2E2";
+    public string AvailabilityTextColor => IsAvailable ? "#166534" : "#991B1B";
 }
 
 public sealed class CartLine : BaseViewModel
