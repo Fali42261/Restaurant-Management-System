@@ -39,5 +39,6 @@ public static class ApiConfiguration
         public const string DashboardSummary = "summary";
         public const string Sync = "api/sync";
         public const string SyncPush = "push";
+        public const string SyncPull = "pull";
     }
 }
