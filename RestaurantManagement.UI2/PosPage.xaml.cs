@@ -20,7 +20,7 @@ public partial class PosPage : ContentPage
         FoodTypePicker.ItemsSource = new[] { "Veg", "Non-Veg" };
         FoodTypePicker.SelectedIndex = 0;
         PaymentPicker.ItemsSource = new[] { "Cash", "Card", "UPI", "Online" };
-        CartList.ItemsSource = _cart.Select(x => new CartDisplayItem(x.Name, $"₹{x.UnitPrice * x.Quantity:0.00}")).ToList();
+        CartList.ItemsSource = _cart.Select(ToCartDisplay).ToList();
         OrdersList.ItemsSource = _recent;
         _ = LoadOrdersAsync();
     }
@@ -91,6 +91,7 @@ public partial class PosPage : ContentPage
         MessageLabel.IsVisible = true;
     }
 
-    private sealed record CartDisplayItem(string Name, string DisplayPrice);
+    private static CartDisplayItem ToCartDisplay(PosOrderLineInput item) => new(item.Name, $"₹{item.UnitPrice * item.Quantity:0.00}", item.FoodType, item.FoodType == "Veg" ? "#16865B" : "#C43D3D");
+    private sealed record CartDisplayItem(string Name, string DisplayPrice, string FoodType, string FoodTypeColor);
     private sealed record PosOrderListItem(string OrderNumber, string OrderType, string TotalDisplay);
 }
