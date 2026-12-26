@@ -164,6 +164,7 @@ public sealed class ProductDto
     public bool IsAvailable { get; set; } = true;
     public bool IsVeg { get; set; } = true;
     public string? ImageUrl { get; set; }
+    public string? Unit { get; set; }
 }
 
 public sealed class CategoryDto
