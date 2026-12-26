@@ -61,7 +61,7 @@ WHERE CategoryId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",
     public async Task<IActionResult> Products([FromQuery]string? search,[FromQuery]int? categoryId,[FromQuery]int pageNumber=1,[FromQuery]int pageSize=25)
     {
         var page=Math.Max(1,pageNumber); var size=Math.Clamp(pageSize,1,100);
-        var rows=await Db.QueryAsync(@"SELECT p.ProductId,p.CategoryId,c.CategoryName AS Category,p.ProductName AS Name,p.Description,p.Price,p.ImageUrl,p.IsAvailable,p.IsVeg
+        var rows=await Db.QueryAsync(@"SELECT p.ProductId,p.CategoryId,c.CategoryName AS Category,p.ProductName AS Name,p.Description,p.Price,p.ImageUrl,p.Unit,p.IsAvailable,p.IsVeg
 FROM dbo.Products p LEFT JOIN dbo.Categories c ON c.CategoryId=p.CategoryId AND c.RestaurantId=p.RestaurantId
 WHERE p.RestaurantId=@RestaurantId AND p.IsDeleted=0
 AND (@CategoryId IS NULL OR p.CategoryId=@CategoryId)
@@ -76,7 +76,7 @@ ORDER BY p.ProductName OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY",
     [HttpGet("products/{id:int}")]
     public async Task<IActionResult> Product(int id)
     {
-        var rows=await Db.QueryAsync(@"SELECT p.ProductId,p.CategoryId,c.CategoryName AS Category,p.ProductName AS Name,p.Description,p.Price,p.ImageUrl,p.IsAvailable,p.IsVeg
+        var rows=await Db.QueryAsync(@"SELECT p.ProductId,p.CategoryId,c.CategoryName AS Category,p.ProductName AS Name,p.Description,p.Price,p.ImageUrl,p.Unit,p.IsAvailable,p.IsVeg
 FROM dbo.Products p LEFT JOIN dbo.Categories c ON c.CategoryId=p.CategoryId AND c.RestaurantId=p.RestaurantId
 WHERE p.ProductId=@Id AND p.RestaurantId=@RestaurantId AND p.IsDeleted=0",
             P("@Id",id),P("@RestaurantId",CurrentRestaurantId));
@@ -91,10 +91,10 @@ WHERE p.ProductId=@Id AND p.RestaurantId=@RestaurantId AND p.IsDeleted=0",
         var duplicate=await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.Products WHERE RestaurantId=@RestaurantId AND ProductName=@Name AND IsDeleted=0",
             P("@RestaurantId",CurrentRestaurantId),P("@Name",request.Name.Trim()));
         if(Convert.ToInt32(duplicate)>0)return Conflict(new {success=false,message="A product with this name already exists in this restaurant."});
-        var id=Convert.ToInt32(await Db.ScalarAsync(@"INSERT dbo.Products(RestaurantId,CategoryId,ProductName,Description,Price,ImageUrl,IsAvailable,IsVeg,CreatedBy,CreatedDate,IsDeleted)
-OUTPUT INSERTED.ProductId VALUES(@RestaurantId,@CategoryId,@Name,@Description,@Price,@Image,1,@IsVeg,@UserId,SYSUTCDATETIME(),0)",
+        var id=Convert.ToInt32(await Db.ScalarAsync(@"INSERT dbo.Products(RestaurantId,CategoryId,ProductName,Description,Price,ImageUrl,Unit,IsAvailable,IsVeg,CreatedBy,CreatedDate,IsDeleted)
+OUTPUT INSERTED.ProductId VALUES(@RestaurantId,@CategoryId,@Name,@Description,@Price,@Image,@Unit,1,@IsVeg,@UserId,SYSUTCDATETIME(),0)",
             P("@RestaurantId",CurrentRestaurantId),P("@CategoryId",validation.CategoryId),P("@Name",request.Name.Trim()),
-            P("@Description",request.Description?.Trim()),P("@Price",request.Price),P("@Image",request.ImageUrl?.Trim()),P("@IsVeg",request.IsVeg),P("@UserId",CurrentUserId)));
+            P("@Description",request.Description?.Trim()),P("@Price",request.Price),P("@Image",request.ImageUrl?.Trim()),P("@Unit",request.Unit.Trim()),P("@IsVeg",request.IsVeg),P("@UserId",CurrentUserId)));
         return CreatedResult(new {productId=id});
     }
 
@@ -106,10 +106,10 @@ OUTPUT INSERTED.ProductId VALUES(@RestaurantId,@CategoryId,@Name,@Description,@P
         var duplicate=await Db.ScalarAsync("SELECT COUNT(1) FROM dbo.Products WHERE RestaurantId=@RestaurantId AND ProductName=@Name AND ProductId<>@Id AND IsDeleted=0",
             P("@RestaurantId",CurrentRestaurantId),P("@Name",request.Name.Trim()),P("@Id",id));
         if(Convert.ToInt32(duplicate)>0)return Conflict(new {success=false,message="A product with this name already exists in this restaurant."});
-        var count=await Db.ExecuteAsync(@"UPDATE dbo.Products SET CategoryId=@CategoryId,ProductName=@Name,Description=@Description,Price=@Price,ImageUrl=@Image,IsVeg=@IsVeg,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
+        var count=await Db.ExecuteAsync(@"UPDATE dbo.Products SET CategoryId=@CategoryId,ProductName=@Name,Description=@Description,Price=@Price,ImageUrl=@Image,Unit=@Unit,IsVeg=@IsVeg,UpdatedBy=@UserId,UpdatedDate=SYSUTCDATETIME()
 WHERE ProductId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",
             P("@Id",id),P("@RestaurantId",CurrentRestaurantId),P("@CategoryId",validation.CategoryId),P("@Name",request.Name.Trim()),
-            P("@Description",request.Description?.Trim()),P("@Price",request.Price),P("@Image",request.ImageUrl?.Trim()),P("@IsVeg",request.IsVeg),P("@UserId",CurrentUserId));
+            P("@Description",request.Description?.Trim()),P("@Price",request.Price),P("@Image",request.ImageUrl?.Trim()),P("@Unit",request.Unit.Trim()),P("@IsVeg",request.IsVeg),P("@UserId",CurrentUserId));
         return count==0?NotFound():Success(null,"Product updated.");
     }
 
@@ -136,6 +136,7 @@ WHERE ProductId=@Id AND RestaurantId=@RestaurantId AND IsDeleted=0",
         if(string.IsNullOrWhiteSpace(r.Name)||r.Name.Trim().Length>160)return(null,"Product name is required and must be 160 characters or fewer.");
         if(r.Price<=0||r.Price>999999999999m)return(null,"Product price must be greater than zero and within the supported range.");
         if(r.Description?.Length>1000)return(null,"Product description cannot exceed 1000 characters.");
+        if(string.IsNullOrWhiteSpace(r.Unit)||r.Unit.Trim().Length>40)return(null,"Product unit is required and must be 40 characters or fewer.");
         if(r.ImageUrl?.Length>1000||(!string.IsNullOrWhiteSpace(r.ImageUrl)&&(!Uri.TryCreate(r.ImageUrl,UriKind.Absolute,out var uri)||(uri.Scheme!="https"&&uri.Scheme!="http"))))
             return(null,"Image URL must be a valid HTTP or HTTPS URL.");
         if(string.IsNullOrWhiteSpace(r.Category))return(null,"Select a category.");
