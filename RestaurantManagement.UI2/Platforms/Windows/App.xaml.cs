@@ -1,5 +1,4 @@
-using Microsoft.Maui;
-using Microsoft.Maui.Hosting;
+using Microsoft.UI.Xaml;
 namespace RestaurantManagement.UI2.WinUI;
 public partial class App : MauiWinUIApplication
 {

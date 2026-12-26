@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8" ?>
-<ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
-  <Color x:Key="BrandTeal">#0F766E</Color><Color x:Key="BrandTealSoft">#D9F2EF</Color><Color x:Key="BrandNavy">#142342</Color>
-  <Color x:Key="PageBackground">#F5F8FC</Color><Color x:Key="PageBackgroundDark">#0B1220</Color>
-  <Color x:Key="Surface">#FFFFFF</Color><Color x:Key="SurfaceDark">#111C35</Color><Color x:Key="BorderColor">#DFE7F1</Color>
-  <Color x:Key="TextPrimary">#172B4D</Color><Color x:Key="TextMuted">#718096</Color><Color x:Key="SuccessColor">#16845B</Color>
-</ResourceDictionary>

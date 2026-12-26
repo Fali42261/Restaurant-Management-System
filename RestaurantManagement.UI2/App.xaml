@@ -1,7 +1,18 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<Application x:Class="RestaurantManagement.UI2.App" xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
-  <Application.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries>
-    <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
-    <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
-  </ResourceDictionary.MergedDictionaries></ResourceDictionary></Application.Resources>
+<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="RestaurantManagement.UI2.App">
+    <Application.Resources>
+        <ResourceDictionary>
+            <Color x:Key="AppBackground">#F5F5F8</Color>
+            <Color x:Key="Surface">#FFFFFF</Color>
+            <Color x:Key="Primary">#6264A7</Color>
+            <Color x:Key="PrimaryDark">#464775</Color>
+            <Color x:Key="TextPrimary">#242424</Color>
+            <Color x:Key="TextMuted">#707078</Color>
+            <Color x:Key="Border">#E7E7ED</Color>
+            <Color x:Key="Success">#16865B</Color>
+            <Color x:Key="Warning">#C47A16</Color>
+        </ResourceDictionary>
+    </Application.Resources>
 </Application>
