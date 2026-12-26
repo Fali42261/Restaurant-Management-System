@@ -52,8 +52,11 @@ public sealed class AuthController(IAuthenticationService authenticationService)
 
     [Authorize]
     [HttpPost(ApiConfiguration.Routes.Logout)]
-    public IActionResult Logout() =>
-        Ok(new { message = "Signed out. The client must clear its locally stored access token." });
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+    {
+        await authenticationService.RevokeSessionsAsync(GetOwnerId(), cancellationToken);
+        return Ok(new { message = "All active sessions have been signed out." });
+    }
 
     private Guid GetOwnerId()
     {
