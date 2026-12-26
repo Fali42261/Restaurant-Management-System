@@ -67,8 +67,12 @@ public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
     }
 
 
-    public Task<IReadOnlyList<PosKotTicket>> GetKitchenTicketsAsync(CancellationToken cancellationToken = default) =>
-        database.GetKotTicketsAsync(cancellationToken);
+    public async Task<IReadOnlyList<PosKotTicket>> GetKitchenTicketsAsync(CancellationToken cancellationToken = default)
+    {
+        var ownerId = await SecureStorage.Default.GetAsync(ApiClientConfiguration.OwnerIdStorageKey);
+        if (string.IsNullOrWhiteSpace(ownerId)) return [];
+        return await database.GetKotTicketsAsync(ownerId, cancellationToken);
+    }
 
     public async Task UpdateKotStatusAsync(string kotId, string status, CancellationToken cancellationToken = default)
     {
