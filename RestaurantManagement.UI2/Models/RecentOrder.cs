@@ -7,5 +7,5 @@ public sealed class RecentOrder
     public string OrderType { get; init; } = string.Empty;
     public string Amount { get; init; } = string.Empty;
     public string Status { get; init; } = string.Empty;
-    public string StatusColor { get; init; } = "#16865B";
+    public Color StatusColor { get; init; } = Color.FromArgb("#16865B");
 }
