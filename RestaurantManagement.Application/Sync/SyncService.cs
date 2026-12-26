@@ -9,6 +9,7 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
     public async Task<SyncPushResponse> PushAsync(SyncPushRequest request, Guid ownerId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (ownerId == Guid.Empty) throw new ArgumentException("A valid authenticated owner is required.", nameof(ownerId));
         if (request.Operations is null || request.Operations.Count < 1 || request.Operations.Count > ApiConfiguration.Defaults.MaximumSyncBatchSize)
             throw new ArgumentException($"A sync batch must contain between 1 and {ApiConfiguration.Defaults.MaximumSyncBatchSize} operations.", nameof(request));
 
@@ -60,6 +61,27 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
 
         if (operations.Select(x => x.OperationId).Distinct().Count() != operations.Count)
             throw new ArgumentException("A batch cannot contain duplicate operation IDs.");
+
+        foreach (var operation in operations.Where(x => x.EntityType == "PosOrder" && x.Operation == "CreateOrder"))
+        {
+            if (operation.Payload.ValueKind != JsonValueKind.Object ||
+                !operation.Payload.TryGetProperty("order", out var order) ||
+                !operation.Payload.TryGetProperty("items", out var items) ||
+                items.ValueKind != JsonValueKind.Array || items.GetArrayLength() == 0)
+                throw new ArgumentException("A POS order must contain an order object and at least one item.");
+            if (!order.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(id.GetString()) || id.GetString()!.Length > 32 ||
+                !order.TryGetProperty("orderNumber", out var number) || string.IsNullOrWhiteSpace(number.GetString()) ||
+                !order.TryGetProperty("totalMinor", out var total) || !total.TryGetInt64(out var totalMinor) || totalMinor < 0)
+                throw new ArgumentException("The POS order header contains invalid identifiers or totals.");
+            foreach (var item in items.EnumerateArray())
+            {
+                if (!item.TryGetProperty("quantity", out var quantity) || !quantity.TryGetInt32(out var count) || count < 1 ||
+                    !item.TryGetProperty("lineTotalMinor", out var lineTotal) || !lineTotal.TryGetInt64(out var lineAmount) || lineAmount < 0 ||
+                    !item.TryGetProperty("name", out var itemName) || string.IsNullOrWhiteSpace(itemName.GetString()))
+                    throw new ArgumentException("A POS order line contains invalid quantity, amount or name.");
+            }
+        }
     }
 }
 
