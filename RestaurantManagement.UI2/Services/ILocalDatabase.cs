@@ -9,4 +9,5 @@ public interface ILocalDatabase
     Task SaveOrderAggregateAsync(PosOrder order, IReadOnlyList<PosOrderItem> items, PosPayment? payment, PosKotTicket kot, OutboxMessage outbox, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PosOrder>> GetOrdersAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PosOrderItem>> GetOrderItemsAsync(string orderId, CancellationToken cancellationToken = default);
+    Task ApplyRemoteOrderAsync(PosOrder order, IReadOnlyList<PosOrderItem> items, PosPayment? payment, PosKotTicket kot, CancellationToken cancellationToken = default);
 }
