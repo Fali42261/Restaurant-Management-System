@@ -20,6 +20,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<IDashboardService, DashboardService>();
         builder.Services.AddTransient<DashboardViewModel>();
         builder.Services.AddTransient<MainPage>();
+        builder.Services.AddTransient<PosPage>();
         builder.Services.AddTransient<LoginPage>();
         builder.Services.AddTransient<RegisterOwnerPage>();
         builder.Services.AddTransient<ThemeSettingsPage>();
