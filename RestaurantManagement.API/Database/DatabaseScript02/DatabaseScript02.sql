@@ -357,6 +357,14 @@ BEGIN
 END;
 GO
 
+/* Additive menu-unit migration; preserves existing product records. */
+IF COL_LENGTH(N'dbo.Products',N'Unit') IS NULL
+BEGIN
+    ALTER TABLE dbo.Products ADD Unit NVARCHAR(40) NOT NULL
+        CONSTRAINT DF_Products_Unit DEFAULT(N'1 Piece') WITH VALUES;
+END;
+GO
+
 /* ============================================================================
    04. FLOOR & TABLE MANAGEMENT
 ============================================================================ */
