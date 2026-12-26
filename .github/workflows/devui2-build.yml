@@ -1,4 +1,5 @@
 name: DEVUI2 MAUI Build
+# CI validation for Windows and Android targets.
 
 on:
   push:
