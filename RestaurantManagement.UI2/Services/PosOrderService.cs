@@ -18,7 +18,7 @@ public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
     {
         ArgumentNullException.ThrowIfNull(input);
         if (input.Items is null || input.Items.Count == 0) throw new ArgumentException("An order must contain at least one item.");
-        if (input.Items.Any(x => string.IsNullOrWhiteSpace(x.Name) || x.Quantity < 1 || x.UnitPrice < 0 || x.FoodType is not (\"Veg\" or \"Non-Veg\") || (x.AddOnsJson is not null && !IsJson(x.AddOnsJson))))
+        if (input.Items.Any(x => string.IsNullOrWhiteSpace(x.Name) || x.Quantity < 1 || x.UnitPrice < 0 || x.FoodType is not ("Veg" or "Non-Veg") || (x.AddOnsJson is not null && !IsJson(x.AddOnsJson))))
             throw new ArgumentException("Each order item requires a name, positive quantity and non-negative price.");
         if (input.TaxPercent is < 0 or > 100 || input.Discount < 0) throw new ArgumentException("Tax or discount is invalid.");
         if (input.OrderType is not ("DineIn" or "Takeaway" or "Delivery" or "Online")) throw new ArgumentException("Unsupported order type.");
