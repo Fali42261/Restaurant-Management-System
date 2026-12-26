@@ -1,16 +1,18 @@
 # UI architecture
 
-This project uses the Model-View-ViewModel (MVVM) pattern.
+The MAUI client follows an MVVM-oriented structure.
 
-- **Models** contain application data structures.
-- **Views** contain MAUI XAML pages and their code-behind.
+- **Views** contain MAUI XAML pages and code-behind.
 - **ViewModels** expose bindable state and commands to Views.
-- **Services/Interfaces** define application use cases and external dependencies.
-- **Services/Implementations** contain concrete service implementations.
-- **Repositories/Interfaces** define data-access contracts.
-- **Repositories/Implementations** contain data-access implementations.
-- **Constants**, **Helpers**, and **Converters** contain shared UI support code.
+- **Models** contain request, response, and application data types.
+- **Services** contain API clients and application services.
+- **Services/Interfaces** contains service contracts used by the application.
+- **Configuration** contains centralized application configuration.
+- **Constants** contains shared constant values.
+- **Validation** contains request validation.
+- **Resources** contains images, fonts, styles, app icons, and splash assets.
+- **Platforms** contains platform-specific startup and configuration.
 
-Keep business and data-access logic out of Views. Inject services into ViewModels through dependency injection in MauiProgram.cs.
+Only create a Helpers, Converters, or Repositories folder when the project has real code that belongs there. Empty placeholder folders are intentionally not kept in source control.
 
-The initial structure intentionally adds contracts and base types only. Concrete authentication, persistence, navigation, and API implementations should be added after the existing application flow and data layer are reviewed.
+Keep business and data-access logic out of Views. Prefer services for API and application operations, and keep ViewModels focused on presentation state and commands. Register dependencies in MauiProgram.cs when dependency injection is introduced.
