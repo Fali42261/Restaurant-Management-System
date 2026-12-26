@@ -36,6 +36,22 @@ public sealed class PosOrderItem
     public string? Notes { get; set; }
 }
 
+
+[Table("PosBills")]
+public sealed class PosBill
+{
+    [PrimaryKey] public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    [Indexed] public string OrderId { get; set; } = string.Empty;
+    [Indexed] public string BillNumber { get; set; } = string.Empty;
+    public long SubtotalMinor { get; set; }
+    public long TaxMinor { get; set; }
+    public long DiscountMinor { get; set; }
+    public long TotalMinor { get; set; }
+    public string Status { get; set; } = "Issued";
+    public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
+    public string SyncStatus { get; set; } = "Pending";
+}
+
 [Table("PosPayments")]
 public sealed class PosPayment
 {
