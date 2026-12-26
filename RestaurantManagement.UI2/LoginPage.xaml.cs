@@ -15,6 +15,17 @@ public partial class LoginPage : ContentPage
         _authenticationService = authenticationService;
         _outboxSyncService = outboxSyncService;
         _services = services;
+        OfflineButton.IsVisible = Connectivity.Current.NetworkAccess != NetworkAccess.Internet;
+        Connectivity.Current.ConnectivityChanged += OnConnectivityChanged;
+    }
+
+    private void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs e) =>
+        MainThread.BeginInvokeOnMainThread(() => OfflineButton.IsVisible = e.NetworkAccess != NetworkAccess.Internet);
+
+    protected override void OnDisappearing()
+    {
+        Connectivity.Current.ConnectivityChanged -= OnConnectivityChanged;
+        base.OnDisappearing();
     }
 
     private async void OnRegisterClicked(object sender, EventArgs e)
@@ -22,12 +33,35 @@ public partial class LoginPage : ContentPage
         await Navigation.PushAsync(_services.GetRequiredService<RegisterOwnerPage>());
     }
 
+    private async void OnContinueOfflineClicked(object sender, EventArgs e)
+    {
+        ErrorLabel.IsVisible = false;
+        OfflineButton.IsEnabled = false;
+        try
+        {
+            if (!await _authenticationService.ContinueOfflineAsync())
+            {
+                ErrorLabel.Text = "No valid previous sign-in was found on this device, or the 7-day offline access window has expired. Connect to the internet and sign in.";
+                ErrorLabel.IsVisible = true;
+                return;
+            }
+
+            await ((AppShell)Shell.Current).ShowWorkspaceAsync();
+        }
+        catch (Exception ex)
+        {
+            ErrorLabel.Text = $"Offline access could not start: {ex.Message}";
+            ErrorLabel.IsVisible = true;
+        }
+        finally { OfflineButton.IsEnabled = true; }
+    }
+
     private async void OnSignInClicked(object sender, EventArgs e)
     {
         ErrorLabel.IsVisible = false;
         if (string.IsNullOrWhiteSpace(EmailEntry.Text) || string.IsNullOrWhiteSpace(PasswordEntry.Text))
         {
-            ErrorLabel.Text = "Enter both email and password.";
+            ErrorLabel.Text = "Enter both email/mobile and password.";
             ErrorLabel.IsVisible = true;
             return;
         }
@@ -39,7 +73,7 @@ public partial class LoginPage : ContentPage
             var success = await _authenticationService.LoginAsync(EmailEntry.Text.Trim(), PasswordEntry.Text);
             if (!success)
             {
-                ErrorLabel.Text = "Sign-in failed. Check your credentials and API connection.";
+                ErrorLabel.Text = "Sign-in failed. Check your credentials or confirm your account details.";
                 ErrorLabel.IsVisible = true;
                 return;
             }
@@ -47,14 +81,9 @@ public partial class LoginPage : ContentPage
             await _outboxSyncService.SyncPendingAsync();
             await ((AppShell)Shell.Current).ShowWorkspaceAsync();
         }
-        catch (HttpRequestException)
-        {
-            ErrorLabel.Text = "Cannot reach the API. Start the DEVAPI2 service and try again.";
-            ErrorLabel.IsVisible = true;
-        }
         catch (Exception ex)
         {
-            ErrorLabel.Text = $"Sign-in failed: {ex.Message}";
+            ErrorLabel.Text = ex.Message;
             ErrorLabel.IsVisible = true;
         }
         finally

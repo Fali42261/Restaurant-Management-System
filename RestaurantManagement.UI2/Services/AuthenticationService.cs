@@ -1,47 +1,91 @@
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using RestaurantManagement.UI2.Core;
 
 namespace RestaurantManagement.UI2.Services;
 
 public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticationService
 {
+    private const string CachedProfileKey = "swapdigit_cached_owner_profile";
+    private const string OfflineSessionExpiresKey = "swapdigit_offline_session_expires_utc";
+    private const string OfflineSessionKey = "swapdigit_offline_session_active";
+    private static readonly TimeSpan OfflineSessionLifetime = TimeSpan.FromDays(7);
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     public async Task<bool> LoginAsync(string identifier, string password, CancellationToken cancellationToken = default)
     {
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+            throw new InvalidOperationException("Internet is required for a new sign-in. If you have signed in on this device before, choose Continue offline.");
+
         using var response = await httpClient.PostAsJsonAsync(ApiClientConfiguration.Routes.Login,
             new { identifier, password }, cancellationToken);
         if (!response.IsSuccessStatusCode) return false;
-        var result = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
-        if (string.IsNullOrWhiteSpace(result?.AccessToken)) return false;
-        await SecureStorage.Default.SetAsync(ApiClientConfiguration.AccessTokenStorageKey, result.AccessToken);
-        await SecureStorage.Default.SetAsync(ApiClientConfiguration.OwnerIdStorageKey, result.User.OwnerId.ToString());
+        var result = await response.Content.ReadFromJsonAsync<LoginResponse>(JsonOptions, cancellationToken);
+        if (string.IsNullOrWhiteSpace(result?.AccessToken) || result.User is null) return false;
+        await StoreAuthenticatedSessionAsync(result);
         return true;
     }
 
     public async Task<bool> RegisterOwnerAsync(RegisterOwnerInput input, CancellationToken cancellationToken = default)
     {
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+            throw new InvalidOperationException("Internet connection is required to create an owner account. Registration is never queued as an offline operation.");
+
         using var response = await httpClient.PostAsJsonAsync(ApiClientConfiguration.Routes.RegisterOwner, input, cancellationToken);
         if (!response.IsSuccessStatusCode) return false;
-        var result = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
-        if (string.IsNullOrWhiteSpace(result?.AccessToken)) return false;
-        await SecureStorage.Default.SetAsync(ApiClientConfiguration.AccessTokenStorageKey, result.AccessToken);
-        await SecureStorage.Default.SetAsync(ApiClientConfiguration.OwnerIdStorageKey, result.User.OwnerId.ToString());
+        var result = await response.Content.ReadFromJsonAsync<LoginResponse>(JsonOptions, cancellationToken);
+        if (string.IsNullOrWhiteSpace(result?.AccessToken) || result.User is null) return false;
+        await StoreAuthenticatedSessionAsync(result);
+        return true;
+    }
+
+    public async Task<bool> ContinueOfflineAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet) return false;
+
+        var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
+        var ownerId = await SecureStorage.Default.GetAsync(ApiClientConfiguration.OwnerIdStorageKey);
+        var cachedProfile = await SecureStorage.Default.GetAsync(CachedProfileKey);
+        var expiresText = await SecureStorage.Default.GetAsync(OfflineSessionExpiresKey);
+        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(ownerId) ||
+            string.IsNullOrWhiteSpace(cachedProfile) ||
+            !DateTimeOffset.TryParse(expiresText, out var expiresAt) || expiresAt <= DateTimeOffset.UtcNow)
+            return false;
+
+        var profile = JsonSerializer.Deserialize<OwnerProfile>(cachedProfile, JsonOptions);
+        if (profile is null || profile.OwnerId.ToString() != ownerId) return false;
+
+        await SecureStorage.Default.SetAsync(OfflineSessionKey, "true");
         return true;
     }
 
     public async Task<OwnerProfile?> GetProfileAsync(CancellationToken cancellationToken = default)
     {
+        if (await SecureStorage.Default.GetAsync(OfflineSessionKey) == "true")
+        {
+            var cached = await SecureStorage.Default.GetAsync(CachedProfileKey);
+            return string.IsNullOrWhiteSpace(cached) ? null : JsonSerializer.Deserialize<OwnerProfile>(cached, JsonOptions);
+        }
+
         var token = await GetTokenAsync();
         if (string.IsNullOrWhiteSpace(token)) return null;
         using var request = new HttpRequestMessage(HttpMethod.Get, ApiClientConfiguration.Routes.Profile);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await httpClient.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode) return null;
-        return await response.Content.ReadFromJsonAsync<OwnerProfile>(cancellationToken: cancellationToken);
+        var profile = await response.Content.ReadFromJsonAsync<OwnerProfile>(JsonOptions, cancellationToken);
+        if (profile is not null)
+            await SecureStorage.Default.SetAsync(CachedProfileKey, JsonSerializer.Serialize(profile, JsonOptions));
+        return profile;
     }
 
     public async Task ChangePasswordAsync(string identifier, string currentPassword, string newPassword, string confirmPassword, CancellationToken cancellationToken = default)
     {
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+            throw new InvalidOperationException("Password cannot be changed offline. Connect to the internet and try again. No password change has been queued.");
+
         var token = await GetTokenAsync();
         if (string.IsNullOrWhiteSpace(token)) throw new UnauthorizedAccessException("Sign in before changing the password.");
         using var request = new HttpRequestMessage(HttpMethod.Post, ApiClientConfiguration.Routes.ChangePassword)
@@ -58,11 +102,24 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     }
 
     public Task<string?> GetTokenAsync() => SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
-    public Task LogoutAsync()
+
+    public async Task LogoutAsync()
     {
         SecureStorage.Default.Remove(ApiClientConfiguration.AccessTokenStorageKey);
         SecureStorage.Default.Remove(ApiClientConfiguration.OwnerIdStorageKey);
-        return Task.CompletedTask;
+        SecureStorage.Default.Remove(CachedProfileKey);
+        SecureStorage.Default.Remove(OfflineSessionExpiresKey);
+        SecureStorage.Default.Remove(OfflineSessionKey);
+        await Task.CompletedTask;
+    }
+
+    private static async Task StoreAuthenticatedSessionAsync(LoginResponse result)
+    {
+        await SecureStorage.Default.SetAsync(ApiClientConfiguration.AccessTokenStorageKey, result.AccessToken);
+        await SecureStorage.Default.SetAsync(ApiClientConfiguration.OwnerIdStorageKey, result.User.OwnerId.ToString());
+        await SecureStorage.Default.SetAsync(CachedProfileKey, JsonSerializer.Serialize(result.User, JsonOptions));
+        await SecureStorage.Default.SetAsync(OfflineSessionExpiresKey, DateTimeOffset.UtcNow.Add(OfflineSessionLifetime).ToString("O"));
+        SecureStorage.Default.Remove(OfflineSessionKey);
     }
 
     private sealed record LoginResponse(string AccessToken, string TokenType, DateTimeOffset ExpiresAtUtc, OwnerProfile User);

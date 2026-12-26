@@ -29,6 +29,9 @@
                 <Button x:Name="SignInButton" Text="Sign in" Clicked="OnSignInClicked"
                         BackgroundColor="{DynamicResource Primary}" TextColor="White"
                         CornerRadius="10" HeightRequest="48" />
+                <Button x:Name="OfflineButton" Text="Continue offline (previously signed in)"
+                        Clicked="OnContinueOfflineClicked" BackgroundColor="Transparent"
+                        TextColor="{DynamicResource Primary}" />
             </VerticalStackLayout>
         </Border>
     </Grid>

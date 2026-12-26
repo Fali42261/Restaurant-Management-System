@@ -18,7 +18,6 @@ public partial class ThemeSettingsPage : ContentPage
         };
     }
 
-
     private async void OnChangePasswordClicked(object sender, EventArgs e)
     {
         PasswordStatus.IsVisible = false;
@@ -31,15 +30,22 @@ public partial class ThemeSettingsPage : ContentPage
             PasswordStatus.IsVisible = true;
             return;
         }
+
         try
         {
             await _authenticationService.ChangePasswordAsync(PasswordIdentifierEntry.Text.Trim(),
                 CurrentPasswordEntry.Text, NewPasswordEntry.Text, ConfirmPasswordEntry.Text);
             CurrentPasswordEntry.Text = NewPasswordEntry.Text = ConfirmPasswordEntry.Text = string.Empty;
-            PasswordStatus.Text = "Password updated successfully.";
+            await _authenticationService.LogoutAsync();
+            PasswordStatus.Text = "Password updated. Please sign in again with your new password.";
+            PasswordStatus.IsVisible = true;
+            await ((AppShell)Shell.Current).ShowLoginAsync();
         }
-        catch (Exception ex) { PasswordStatus.Text = ex.Message; }
-        PasswordStatus.IsVisible = true;
+        catch (Exception ex)
+        {
+            PasswordStatus.Text = ex.Message;
+            PasswordStatus.IsVisible = true;
+        }
     }
 
     private void OnThemeChanged(object sender, EventArgs e)
