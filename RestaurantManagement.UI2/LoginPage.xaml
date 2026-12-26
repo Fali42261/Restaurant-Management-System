@@ -21,15 +21,13 @@
                     <Label Text="Sign in to your restaurant workspace" FontSize="13"
                            TextColor="{DynamicResource TextMuted}" />
                 </VerticalStackLayout>
-                <Entry x:Name="EmailEntry" Placeholder="Admin email" Keyboard="Email"
-                       ClearButtonVisibility="WhileEditing" />
+                <Entry x:Name="EmailEntry" Placeholder="Email or mobile number"
+                       Keyboard="Text" ClearButtonVisibility="WhileEditing" />
                 <Entry x:Name="PasswordEntry" Placeholder="Password" IsPassword="True" />
                 <Label x:Name="ErrorLabel" IsVisible="False" TextColor="#C43D3D" FontSize="12" />
                 <Button x:Name="SignInButton" Text="Sign in" Clicked="OnSignInClicked"
                         BackgroundColor="{DynamicResource Primary}" TextColor="White"
                         CornerRadius="10" HeightRequest="48" />
-                <Label Text="Use the bootstrap credentials configured on the API server."
-                       FontSize="11" TextColor="{DynamicResource TextMuted}" />
             </VerticalStackLayout>
         </Border>
     </Grid>
