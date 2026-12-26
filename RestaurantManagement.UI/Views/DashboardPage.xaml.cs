@@ -172,7 +172,7 @@ public partial class DashboardPage : ContentPage
         ApplyResponsiveCardWidths(cardWidth);
 
         ConfigureMenuItemPopupLayout(width);
-        SetPopupBounds("MenuItemPopupCard", width, height, 900);
+        SetPopupBounds("MenuItemPopupCard", width, height, 660);
         SetPopupBounds("ReservationPopupCard", width, height, 520);
         SetPopupBounds("ManagementPopupCard", width, height, 360);
         SetPopupBounds("NotificationPopup", width, height, 320);
@@ -293,21 +293,39 @@ public partial class DashboardPage : ContentPage
     {
         if (FindByName("MenuItemDetailsGrid") is not Grid detailsGrid) return;
 
+        // Use one column on narrow windows and a predictable two-column
+        // form on wider screens. Position named fields explicitly so layout
+        // never depends on the order MAUI returns Grid.Children.
+        var twoColumns = width >= 620;
         detailsGrid.ColumnDefinitions.Clear();
         detailsGrid.RowDefinitions.Clear();
-        var columns = width < 520 ? 1 : 2;
-        for (var column = 0; column < columns; column++)
+        detailsGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        if (twoColumns)
             detailsGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
 
-        var fields = detailsGrid.Children.ToList();
-        var rows = (int)Math.Ceiling(fields.Count / (double)columns);
-        for (var row = 0; row < rows; row++)
-            detailsGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        for (var index = 0; index < fields.Count; index++)
+        var fields = new[]
         {
-            Grid.SetRow((BindableObject)fields[index], index / columns);
-            Grid.SetColumn((BindableObject)fields[index], index % columns);
+            (Name: "MenuItemNameField", Row: 0, Column: 0),
+            (Name: "MenuItemQuantityField", Row: 0, Column: 1),
+            (Name: "MenuItemUnitField", Row: 1, Column: 0),
+            (Name: "MenuItemPriceField", Row: 1, Column: 1)
+        };
+
+        var rowCount = twoColumns ? 2 : fields.Length;
+        for (var row = 0; row < rowCount; row++)
+            detailsGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+
+        for (var index = 0; index < fields.Length; index++)
+        {
+            var field = fields[index];
+            if (FindByName(field.Name) is not BindableObject element) continue;
+            Grid.SetRow(element, twoColumns ? field.Row : index);
+            Grid.SetColumn(element, twoColumns ? field.Column : 0);
+            Grid.SetColumnSpan(element, 1);
         }
+
+        detailsGrid.ColumnSpacing = twoColumns ? 12 : 0;
+        detailsGrid.RowSpacing = 12;
     }
 
     private void ApplyResponsiveCardWidths(double cardWidth)
