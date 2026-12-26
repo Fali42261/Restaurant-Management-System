@@ -14,29 +14,25 @@ builder.Services.AddHealthChecks();
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
 
 var signingKey = builder.Configuration["Authentication:JwtSigningKey"];
-if (!string.IsNullOrWhiteSpace(signingKey))
-{
-    builder.Services
-        .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-        .AddJwtBearer(options =>
+var validationKey = string.IsNullOrWhiteSpace(signingKey)
+    ? System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)
+    : Encoding.UTF8.GetBytes(signingKey);
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
         {
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidIssuer = builder.Configuration["Authentication:Issuer"],
-                ValidateAudience = true,
-                ValidAudience = builder.Configuration["Authentication:Audience"],
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
-                ValidateLifetime = true,
-                ClockSkew = TimeSpan.FromMinutes(1)
-            };
-        });
-}
-else
-{
-    builder.Services.AddAuthentication();
-}
+            ValidateIssuer = true,
+            ValidIssuer = builder.Configuration["Authentication:Issuer"] ?? "SwapDigit",
+            ValidateAudience = true,
+            ValidAudience = builder.Configuration["Authentication:Audience"] ?? "SwapDigit.UI",
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(validationKey),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1)
+        };
+    });
 
 builder.Services.AddAuthorization();
 
