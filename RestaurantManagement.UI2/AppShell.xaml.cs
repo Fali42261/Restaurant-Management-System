@@ -12,6 +12,8 @@ public partial class AppShell : Shell
 
         LoginShellContent.ContentTemplate =
             new DataTemplate(() => services.GetRequiredService<LoginPage>());
+        KitchenShellContent.ContentTemplate =
+            new DataTemplate(() => services.GetRequiredService<KitchenPage>());
         PosShellContent.ContentTemplate =
             new DataTemplate(() => services.GetRequiredService<PosPage>());
         DashboardShellContent.ContentTemplate =
