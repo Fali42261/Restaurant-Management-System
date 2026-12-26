@@ -6,7 +6,7 @@ namespace SwapDigit.Infrastructure.Repositories;
 
 public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
 {
-    public async Task<bool> StoreIfNewAsync(SyncOperation operation, CancellationToken cancellationToken = default)
+    public async Task<bool> StoreIfNewAsync(SyncOperation operation, Guid ownerId, CancellationToken cancellationToken = default)
     {
         await using var command = unitOfWork.Connection.CreateCommand();
         command.Transaction = unitOfWork.CurrentTransaction;
@@ -19,14 +19,15 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
             ELSE
             BEGIN
                 INSERT INTO dbo.SyncInbox
-                    (OperationId, DeviceId, EntityType, EntityId, Operation, PayloadJson, OccurredAtUtc, ReceivedAtUtc)
+                    (OperationId, OwnerId, DeviceId, EntityType, EntityId, Operation, PayloadJson, OccurredAtUtc, ReceivedAtUtc)
                 VALUES
-                    (@OperationId, @DeviceId, @EntityType, @EntityId, @Operation, @PayloadJson, @OccurredAtUtc, SYSUTCDATETIME());
+                    (@OperationId, @OwnerId, @DeviceId, @EntityType, @EntityId, @Operation, @PayloadJson, @OccurredAtUtc, SYSUTCDATETIME());
                 SELECT CAST(1 AS bit);
             END
             """;
 
         AddParameter(command, "@OperationId", DbType.Guid, operation.OperationId);
+        AddParameter(command, "@OwnerId", DbType.Guid, ownerId);
         AddParameter(command, "@DeviceId", DbType.String, operation.DeviceId, 100);
         AddParameter(command, "@EntityType", DbType.String, operation.EntityType, 100);
         AddParameter(command, "@EntityId", DbType.String, operation.EntityId, 100);
@@ -36,6 +37,76 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
 
         var result = await command.ExecuteScalarAsync(cancellationToken);
         return Convert.ToBoolean(result);
+    }
+
+
+    public async Task ApplyPosOrderAsync(SyncOperation operation, Guid ownerId, CancellationToken cancellationToken = default)
+    {
+        if (operation.Payload.ValueKind != System.Text.Json.JsonValueKind.Object ||
+            !operation.Payload.TryGetProperty("order", out var order) ||
+            !operation.Payload.TryGetProperty("items", out var items) ||
+            items.ValueKind != System.Text.Json.JsonValueKind.Array)
+            throw new ArgumentException("A POS order payload must contain an order object and items array.");
+
+        var orderId = order.TryGetProperty("id", out var id) ? id.GetString() : null;
+        if (string.IsNullOrWhiteSpace(orderId) || orderId.Length > 32)
+            throw new ArgumentException("The POS order identifier is invalid.");
+
+        await using var command = unitOfWork.Connection.CreateCommand();
+        command.Transaction = unitOfWork.CurrentTransaction;
+        command.CommandText = """
+            IF NOT EXISTS (SELECT 1 FROM dbo.PosOrders WHERE OwnerId = @OwnerId AND LocalOrderId = @LocalOrderId)
+            BEGIN
+                INSERT dbo.PosOrders
+                    (OwnerId, LocalOrderId, OrderNumber, OrderType, TableId, CustomerName,
+                     Status, SubtotalMinor, TaxMinor, DiscountMinor, TotalMinor, Currency, CreatedUtc)
+                SELECT @OwnerId, @LocalOrderId,
+                    JSON_VALUE(@Payload, '$.order.orderNumber'),
+                    JSON_VALUE(@Payload, '$.order.orderType'),
+                    JSON_VALUE(@Payload, '$.order.tableId'),
+                    JSON_VALUE(@Payload, '$.order.customerName'),
+                    COALESCE(JSON_VALUE(@Payload, '$.order.status'), N'Placed'),
+                    TRY_CONVERT(BIGINT, JSON_VALUE(@Payload, '$.order.subtotalMinor')),
+                    TRY_CONVERT(BIGINT, JSON_VALUE(@Payload, '$.order.taxMinor')),
+                    TRY_CONVERT(BIGINT, JSON_VALUE(@Payload, '$.order.discountMinor')),
+                    TRY_CONVERT(BIGINT, JSON_VALUE(@Payload, '$.order.totalMinor')),
+                    COALESCE(JSON_VALUE(@Payload, '$.order.currency'), N'INR'),
+                    TRY_CONVERT(DATETIME2(7), JSON_VALUE(@Payload, '$.order.createdUtc'), 127);
+
+                INSERT dbo.PosOrderItems
+                    (OwnerId, LocalItemId, LocalOrderId, MenuItemId, Name, FoodType, Quantity,
+                     UnitPriceMinor, LineTotalMinor, Variant, AddOnsJson, Notes)
+                SELECT @OwnerId, JSON_VALUE(value, '$.id'), @LocalOrderId,
+                    JSON_VALUE(value, '$.menuItemId'), JSON_VALUE(value, '$.name'),
+                    JSON_VALUE(value, '$.foodType'), TRY_CONVERT(INT, JSON_VALUE(value, '$.quantity')),
+                    TRY_CONVERT(BIGINT, JSON_VALUE(value, '$.unitPriceMinor')),
+                    TRY_CONVERT(BIGINT, JSON_VALUE(value, '$.lineTotalMinor')),
+                    JSON_VALUE(value, '$.variant'), JSON_QUERY(value, '$.addOnsJson'), JSON_VALUE(value, '$.notes')
+                FROM OPENJSON(@Payload, '$.items');
+
+                IF JSON_QUERY(@Payload, '$.payment') IS NOT NULL
+                    INSERT dbo.PosPayments
+                        (OwnerId, LocalPaymentId, LocalOrderId, Method, AmountMinor, Status, IdempotencyKey, CreatedUtc)
+                    SELECT @OwnerId, JSON_VALUE(@Payload, '$.payment.id'), @LocalOrderId,
+                        JSON_VALUE(@Payload, '$.payment.method'),
+                        TRY_CONVERT(BIGINT, JSON_VALUE(@Payload, '$.payment.amountMinor')),
+                        JSON_VALUE(@Payload, '$.payment.status'),
+                        JSON_VALUE(@Payload, '$.payment.idempotencyKey'),
+                        TRY_CONVERT(DATETIME2(7), JSON_VALUE(@Payload, '$.payment.createdUtc'), 127);
+
+                INSERT dbo.PosKotTickets
+                    (OwnerId, LocalKotId, LocalOrderId, TicketNumber, KitchenStation, Status, CreatedUtc)
+                SELECT @OwnerId, JSON_VALUE(@Payload, '$.kot.id'), @LocalOrderId,
+                    JSON_VALUE(@Payload, '$.kot.ticketNumber'),
+                    COALESCE(JSON_VALUE(@Payload, '$.kot.kitchenStation'), N'Main'),
+                    COALESCE(JSON_VALUE(@Payload, '$.kot.status'), N'Pending'),
+                    TRY_CONVERT(DATETIME2(7), JSON_VALUE(@Payload, '$.kot.createdUtc'), 127);
+            END
+            """;
+        AddParameter(command, "@OwnerId", DbType.Guid, ownerId);
+        AddParameter(command, "@LocalOrderId", DbType.String, orderId, 32);
+        AddParameter(command, "@Payload", DbType.String, operation.Payload.GetRawText(), -1);
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     private static void AddParameter(System.Data.Common.DbCommand command, string name, DbType type, object value, int size = 0)
