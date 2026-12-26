@@ -1,9 +1,10 @@
+using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using SwapDigit.Api.Configuration;
+using SwapDigit.Api.Services;
 using SwapDigit.Application;
 using SwapDigit.Infrastructure;
-using SwapDigit.Api.Services;
-using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,10 +14,18 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddHealthChecks();
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
 
-var signingKey = builder.Configuration["Authentication:JwtSigningKey"];
-var validationKey = string.IsNullOrWhiteSpace(signingKey)
-    ? System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)
-    : Encoding.UTF8.GetBytes(signingKey);
+var signingKey = builder.Configuration[ApiConfiguration.Keys.JwtSigningKey];
+if (string.IsNullOrWhiteSpace(signingKey) ||
+    Encoding.UTF8.GetByteCount(signingKey) < ApiConfiguration.Defaults.MinimumSigningKeyLength)
+{
+    throw new InvalidOperationException(
+        $"Configure {ApiConfiguration.Keys.JwtSigningKey} with a secret of at least {ApiConfiguration.Defaults.MinimumSigningKeyLength} bytes using User Secrets or environment variables.");
+}
+
+var issuer = builder.Configuration[ApiConfiguration.Keys.Issuer] ?? ApiConfiguration.Defaults.Issuer;
+var audience = builder.Configuration[ApiConfiguration.Keys.Audience] ?? ApiConfiguration.Defaults.Audience;
+var validationKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey));
+
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -24,24 +33,25 @@ builder.Services
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
-            ValidIssuer = builder.Configuration["Authentication:Issuer"] ?? "SwapDigit",
+            ValidIssuer = issuer,
             ValidateAudience = true,
-            ValidAudience = builder.Configuration["Authentication:Audience"] ?? "SwapDigit.UI",
+            ValidAudience = audience,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(validationKey),
+            IssuerSigningKey = validationKey,
             ValidateLifetime = true,
-            ClockSkew = TimeSpan.FromMinutes(1)
+            ClockSkew = TimeSpan.FromMinutes(ApiConfiguration.Defaults.JwtClockSkewMinutes)
         };
     });
 
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-app.MapHealthChecks("/health");
+app.MapHealthChecks(ApiConfiguration.Routes.HealthCheck);
 app.Run();
 
 public partial class Program { }
