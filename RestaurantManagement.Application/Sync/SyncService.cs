@@ -27,6 +27,8 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
                 var isNew = await repository.StoreIfNewAsync(operation, ownerId, cancellationToken);
                 if (isNew && operation.EntityType == "PosOrder" && operation.Operation == "CreateOrder")
                     await repository.ApplyPosOrderAsync(operation, ownerId, cancellationToken);
+                if (isNew && operation.EntityType == "PosKotTicket" && operation.Operation == "UpdateStatus")
+                    await repository.ApplyKotStatusAsync(operation, ownerId, cancellationToken);
                 if (isNew)
                 {
                     accepted++;
@@ -73,6 +75,17 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
 
         if (operations.Select(x => x.OperationId).Distinct().Count() != operations.Count)
             throw new ArgumentException("A batch cannot contain duplicate operation IDs.");
+
+
+        foreach (var operation in operations.Where(x => x.EntityType == "PosKotTicket" && x.Operation == "UpdateStatus"))
+        {
+            if (operation.Payload.ValueKind != JsonValueKind.Object ||
+                !operation.Payload.TryGetProperty("kotId", out var kotId) || string.IsNullOrWhiteSpace(kotId.GetString()) ||
+                !operation.Payload.TryGetProperty("status", out var status) ||
+                status.GetString() is not ("Pending" or "Preparing" or "Ready" or "Served") ||
+                !operation.Payload.TryGetProperty("updatedAtUtc", out var updated) || !updated.TryGetDateTime(out _))
+                throw new ArgumentException("A KOT status operation contains invalid fields.");
+        }
 
         foreach (var operation in operations.Where(x => x.EntityType == "PosOrder" && x.Operation == "CreateOrder"))
         {
