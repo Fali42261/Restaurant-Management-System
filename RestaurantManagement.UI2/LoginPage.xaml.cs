@@ -15,23 +15,11 @@ public partial class LoginPage : ContentPage
         _authenticationService = authenticationService;
         _outboxSyncService = outboxSyncService;
         _services = services;
-        OfflineButton.IsVisible = Connectivity.Current.NetworkAccess != NetworkAccess.Internet;
-        Connectivity.Current.ConnectivityChanged += OnConnectivityChanged;
+        OfflineButton.IsVisible = true;
     }
 
-    private void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs e) =>
-        MainThread.BeginInvokeOnMainThread(() => OfflineButton.IsVisible = e.NetworkAccess != NetworkAccess.Internet);
-
-    protected override void OnDisappearing()
-    {
-        Connectivity.Current.ConnectivityChanged -= OnConnectivityChanged;
-        base.OnDisappearing();
-    }
-
-    private async void OnRegisterClicked(object sender, EventArgs e)
-    {
+    private async void OnRegisterClicked(object sender, EventArgs e) =>
         await Navigation.PushAsync(_services.GetRequiredService<RegisterOwnerPage>());
-    }
 
     private async void OnContinueOfflineClicked(object sender, EventArgs e)
     {
@@ -45,7 +33,6 @@ public partial class LoginPage : ContentPage
                 ErrorLabel.IsVisible = true;
                 return;
             }
-
             await ((AppShell)Shell.Current).ShowWorkspaceAsync();
         }
         catch (Exception ex)
@@ -65,7 +52,6 @@ public partial class LoginPage : ContentPage
             ErrorLabel.IsVisible = true;
             return;
         }
-
         SignInButton.IsEnabled = false;
         SignInButton.Text = "Signing in...";
         try
@@ -77,7 +63,6 @@ public partial class LoginPage : ContentPage
                 ErrorLabel.IsVisible = true;
                 return;
             }
-
             await _outboxSyncService.SyncPendingAsync();
             await ((AppShell)Shell.Current).ShowWorkspaceAsync();
         }
