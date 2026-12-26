@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
+using SwapDigit.Api.Configuration;
 
 namespace SwapDigit.Api.Services;
 
@@ -11,16 +12,16 @@ public sealed class AuthenticationService(IConfiguration configuration) : IAuthe
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var configuredEmail = configuration["Authentication:BootstrapEmail"];
-        var configuredPassword = configuration["Authentication:BootstrapPassword"];
-        var signingKey = configuration["Authentication:JwtSigningKey"];
+        var configuredEmail = configuration[ApiConfiguration.Keys.BootstrapEmail];
+        var configuredPassword = configuration[ApiConfiguration.Keys.BootstrapPassword];
+        var signingKey = configuration[ApiConfiguration.Keys.JwtSigningKey];
 
         if (string.IsNullOrWhiteSpace(configuredEmail) ||
             string.IsNullOrWhiteSpace(configuredPassword) ||
             string.IsNullOrWhiteSpace(signingKey))
         {
             throw new InvalidOperationException(
-                "Authentication is not configured. Set Authentication__BootstrapEmail, Authentication__BootstrapPassword and Authentication__JwtSigningKey.");
+                "Authentication is not configured. Supply bootstrap credentials and the JWT signing secret through User Secrets or environment variables.");
         }
 
         if (!string.Equals(email?.Trim(), configuredEmail.Trim(), StringComparison.OrdinalIgnoreCase) ||
@@ -29,9 +30,9 @@ public sealed class AuthenticationService(IConfiguration configuration) : IAuthe
             return Task.FromResult<LoginResult?>(null);
         }
 
-        var issuer = configuration["Authentication:Issuer"] ?? "SwapDigit";
-        var audience = configuration["Authentication:Audience"] ?? "SwapDigit.UI";
-        var expires = DateTimeOffset.UtcNow.AddHours(8);
+        var issuer = configuration[ApiConfiguration.Keys.Issuer] ?? ApiConfiguration.Defaults.Issuer;
+        var audience = configuration[ApiConfiguration.Keys.Audience] ?? ApiConfiguration.Defaults.Audience;
+        var expires = DateTimeOffset.UtcNow.AddHours(ApiConfiguration.Defaults.JwtLifetimeHours);
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
         var claims = new[]
