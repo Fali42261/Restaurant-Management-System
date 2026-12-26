@@ -85,8 +85,7 @@ public sealed class AuthenticationService(
     }
 
     private static OwnerProfile ToProfile(OwnerAccount owner) =>
-        new(owner.OwnerId, owner.FullName, owner.Email, owner.MobileNumber, CreateInitials(owner.FullName),
-            );
+        new(owner.OwnerId, owner.FullName, owner.Email, owner.MobileNumber, CreateInitials(owner.FullName));
 
     private static string CreateInitials(string fullName)
     {
