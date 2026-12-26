@@ -81,7 +81,7 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
                     JSON_VALUE(value, '$.foodType'), TRY_CONVERT(INT, JSON_VALUE(value, '$.quantity')),
                     TRY_CONVERT(BIGINT, JSON_VALUE(value, '$.unitPriceMinor')),
                     TRY_CONVERT(BIGINT, JSON_VALUE(value, '$.lineTotalMinor')),
-                    JSON_VALUE(value, '$.variant'), JSON_QUERY(value, '$.addOnsJson'), JSON_VALUE(value, '$.notes')
+                    JSON_VALUE(value, '$.variant'), JSON_VALUE(value, '$.addOnsJson'), JSON_VALUE(value, '$.notes')
                 FROM OPENJSON(@Payload, '$.items');
 
                 IF JSON_QUERY(@Payload, '$.payment') IS NOT NULL
