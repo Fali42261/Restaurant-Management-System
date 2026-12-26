@@ -32,7 +32,6 @@ public static class ApiConfiguration
         public const string RegisterOwner = "owner/register";
         public const string Login = "login";
         public const string Profile = "me";
-        public const string ProfileImage = "profile-image";
         public const string ChangePassword = "change-password";
         public const string Logout = "logout";
         public const string Dashboard = "api/dashboard";
