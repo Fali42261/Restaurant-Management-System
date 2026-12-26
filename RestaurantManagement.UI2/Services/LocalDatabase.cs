@@ -60,6 +60,35 @@ public sealed class LocalDatabase : ILocalDatabase
         return await _connection.Table<PosOrder>().OrderByDescending(x => x.CreatedUtc).ToListAsync();
     }
 
+
+    public async Task<IReadOnlyList<PosKotTicket>> GetKotTicketsAsync(CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return await _connection.Table<PosKotTicket>().OrderBy(x => x.CreatedUtc).ToListAsync();
+    }
+
+    public async Task SaveKotStatusAsync(PosKotTicket ticket, OutboxMessage outbox, CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        await _connection.RunInTransactionAsync(connection =>
+        {
+            connection.Update(ticket);
+            connection.Insert(outbox);
+        });
+    }
+
+    public async Task ApplyRemoteKotStatusAsync(string kotId, string status, DateTime updatedUtc, CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var ticket = await _connection.FindAsync<PosKotTicket>(kotId);
+        if (ticket is null || ticket.UpdatedUtc >= updatedUtc) return;
+        ticket.Status = status;
+        ticket.UpdatedUtc = updatedUtc;
+        await _connection.UpdateAsync(ticket);
+    }
     public async Task MarkOrderSyncedAsync(string orderId, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
