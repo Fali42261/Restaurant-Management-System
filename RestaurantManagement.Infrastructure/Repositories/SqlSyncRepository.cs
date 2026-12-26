@@ -117,9 +117,11 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
         var payload = operation.Payload;
         var kotId = payload.GetProperty("kotId").GetString();
         var status = payload.GetProperty("status").GetString();
+        var previousStatus = payload.GetProperty("previousStatus").GetString();
         var updatedAtUtc = payload.GetProperty("updatedAtUtc").GetDateTime();
         if (string.IsNullOrWhiteSpace(kotId) || kotId.Length > 32 ||
-            status is not ("Pending" or "Preparing" or "Ready" or "Served"))
+            status is not ("Pending" or "Preparing" or "Ready" or "Served") ||
+            previousStatus is not ("Pending" or "Preparing" or "Ready" or "Served"))
             throw new ArgumentException("Invalid KOT status update.");
 
         await using var command = unitOfWork.Connection.CreateCommand();
@@ -127,11 +129,17 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
         command.CommandText = """
             IF NOT EXISTS (SELECT 1 FROM dbo.PosKotTickets WHERE OwnerId = @OwnerId AND LocalKotId = @KotId)
                 THROW 50001, 'Kitchen ticket does not exist for this owner.', 1;
+            IF EXISTS (SELECT 1 FROM dbo.PosKotTickets
+                       WHERE OwnerId = @OwnerId AND LocalKotId = @KotId
+                         AND UpdatedAtUtc < @UpdatedAtUtc AND Status <> @PreviousStatus)
+                THROW 50002, 'Kitchen ticket was changed by another device. Pull the latest status and retry.', 1;
             UPDATE dbo.PosKotTickets
             SET Status = @Status, UpdatedAtUtc = @UpdatedAtUtc
-            WHERE OwnerId = @OwnerId AND LocalKotId = @KotId AND UpdatedAtUtc < @UpdatedAtUtc;
+            WHERE OwnerId = @OwnerId AND LocalKotId = @KotId
+              AND UpdatedAtUtc < @UpdatedAtUtc AND Status = @PreviousStatus;
             """;
         AddParameter(command, "@Status", DbType.String, status, 30);
+        AddParameter(command, "@PreviousStatus", DbType.String, previousStatus, 30);
         AddParameter(command, "@UpdatedAtUtc", DbType.DateTime2, updatedAtUtc);
         AddParameter(command, "@OwnerId", DbType.Guid, ownerId);
         AddParameter(command, "@KotId", DbType.String, kotId, 32);
