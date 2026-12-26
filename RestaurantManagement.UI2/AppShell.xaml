@@ -15,6 +15,9 @@
     <FlyoutItem Title="POS Orders" Route="pos">
         <ShellContent x:Name="PosShellContent" Title="POS Orders" />
     </FlyoutItem>
+    <FlyoutItem Title="Kitchen KOT" Route="kitchen">
+        <ShellContent x:Name="KitchenShellContent" Title="Kitchen KOT" />
+    </FlyoutItem>
     <FlyoutItem Title="Settings" Route="settings">
         <ShellContent x:Name="SettingsShellContent" Title="Preferences" />
     </FlyoutItem>
