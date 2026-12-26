@@ -46,6 +46,7 @@ public sealed class PosPayment
     public string Status { get; set; } = "Pending";
     public string IdempotencyKey { get; set; } = Guid.NewGuid().ToString("N");
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
 }
 
 [Table("PosKotTickets")]
