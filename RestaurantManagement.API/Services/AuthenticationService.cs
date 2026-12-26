@@ -18,9 +18,10 @@ public sealed class AuthenticationService(
     {
         ValidateOwner(request);
         var email = request.Email.Trim();
+        var normalizedEmail = email.ToUpperInvariant();
         var mobile = NormalizeMobile(request.MobileNumber);
-        var owner = new OwnerAccount(Guid.NewGuid(), request.FullName.Trim(), email, email.ToUpperInvariant(),
-            request.MobileNumber.Trim(), mobile, string.Empty, true);
+        var owner = new OwnerAccount(Guid.NewGuid(), request.FullName.Trim(), email, normalizedEmail,
+            request.MobileNumber.Trim(), mobile, string.Empty, true, null);
         owner = owner with { PasswordHash = _passwordHasher.HashPassword(owner, request.Password) };
         await owners.CreateAsync(owner, cancellationToken);
         return CreateToken(owner);
@@ -42,6 +43,13 @@ public sealed class AuthenticationService(
     {
         var owner = await owners.GetByIdAsync(ownerId, cancellationToken);
         return owner is null || !owner.IsActive ? null : ToProfile(owner);
+    }
+
+    public async Task UpdateProfileImageAsync(Guid ownerId, byte[] image, CancellationToken cancellationToken)
+    {
+        if (image.Length is < 1 or > 2 * 1024 * 1024)
+            throw new ArgumentException("Profile image must be between 1 byte and 2 MB.");
+        await owners.UpdateProfileImageAsync(ownerId, image, cancellationToken);
     }
 
     public async Task ChangePasswordAsync(Guid ownerId, ChangePasswordRequest request, CancellationToken cancellationToken)
@@ -84,7 +92,8 @@ public sealed class AuthenticationService(
     }
 
     private static OwnerProfile ToProfile(OwnerAccount owner) =>
-        new(owner.OwnerId, owner.FullName, owner.Email, owner.MobileNumber, CreateInitials(owner.FullName));
+        new(owner.OwnerId, owner.FullName, owner.Email, owner.MobileNumber, CreateInitials(owner.FullName),
+            owner.ProfileImage is null ? null : Convert.ToBase64String(owner.ProfileImage));
 
     private static string CreateInitials(string fullName)
     {
