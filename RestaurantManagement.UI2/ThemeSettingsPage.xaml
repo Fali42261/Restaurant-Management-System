@@ -11,6 +11,13 @@
                 BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="10" />
         <Label x:Name="ProfileImageStatus" IsVisible="False" TextColor="{DynamicResource TextMuted}" />
         <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}" />
+        <Label Text="Change password" FontSize="20" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
+        <Entry x:Name="PasswordIdentifierEntry" Placeholder="Account email or mobile" />
+        <Entry x:Name="CurrentPasswordEntry" Placeholder="Current password" IsPassword="True" />
+        <Entry x:Name="NewPasswordEntry" Placeholder="New password (10+ characters)" IsPassword="True" />
+        <Entry x:Name="ConfirmPasswordEntry" Placeholder="Confirm new password" IsPassword="True" />
+        <Button Text="Update password" Clicked="OnChangePasswordClicked" BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="10" />
+        <Label x:Name="PasswordStatus" IsVisible="False" TextColor="{DynamicResource TextMuted}" />
         <Label Text="Appearance" FontSize="24" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
         <Label Text="Choose how SwapDigit looks on this device." TextColor="{DynamicResource TextMuted}" />
         <Picker x:Name="ThemePicker" Title="App theme" SelectedIndexChanged="OnThemeChanged">
