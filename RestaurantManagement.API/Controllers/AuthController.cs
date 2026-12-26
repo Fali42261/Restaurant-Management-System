@@ -38,7 +38,7 @@ public sealed class AuthController(IAuthenticationService authenticationService)
 
     [Authorize]
     [HttpPut(ApiConfiguration.Routes.ProfileImage)]
-    [RequestSizeLimit(2 * 1024 * 1024)]
+    [RequestSizeLimit(2 * 1024 * 1024 + 64 * 1024)]
     public async Task<IActionResult> UpdateProfileImage(IFormFile image, CancellationToken cancellationToken)
     {
         if (image is null || image.Length is < 1 or > 2 * 1024 * 1024)
