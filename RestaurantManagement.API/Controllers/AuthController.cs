@@ -1,0 +1,18 @@
+using Microsoft.AspNetCore.Mvc;
+using SwapDigit.Api.Services;
+
+namespace SwapDigit.Api.Controllers;
+
+[ApiController]
+[Route("api/auth")]
+public sealed class AuthController(IAuthenticationService authenticationService) : ControllerBase
+{
+    [HttpPost("login")]
+    public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
+    {
+        var result = await authenticationService.LoginAsync(request.Email, request.Password, cancellationToken);
+        return result is null ? Unauthorized(new { message = "Invalid email or password." }) : Ok(result);
+    }
+}
+
+public sealed record LoginRequest(string Email, string Password);
