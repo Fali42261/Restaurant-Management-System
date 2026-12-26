@@ -53,6 +53,7 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
     public async Task<SyncPullResponse> PullAsync(Guid ownerId, long afterCursor, int take, CancellationToken cancellationToken)
     {
         if (ownerId == Guid.Empty || afterCursor < 0) throw new ArgumentException("Invalid sync cursor or owner.");
+        await unitOfWork.OpenAsync(cancellationToken);
         var size = Math.Clamp(take, 1, 200);
         var changes = await repository.GetChangesAsync(ownerId, afterCursor, size + 1, cancellationToken);
         var hasMore = changes.Count > size;
