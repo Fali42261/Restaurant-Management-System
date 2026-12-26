@@ -42,7 +42,7 @@ public partial class PosPage : ContentPage
         _cart.Add(new PosOrderLineInput(Guid.NewGuid().ToString("N"), ItemNameEntry.Text.Trim(),
             FoodTypePicker.SelectedItem?.ToString() ?? "Veg", quantity, price, VariantEntry.Text?.Trim(),
             addOns.Length == 0 ? null : System.Text.Json.JsonSerializer.Serialize(addOns), NotesEntry.Text?.Trim()));
-        CartList.ItemsSource = _cart.Select(x => new CartDisplayItem(x.Name, $"₹{x.UnitPrice * x.Quantity:0.00}")).ToList();
+        CartList.ItemsSource = _cart.Select(ToCartDisplay).ToList();
         ItemNameEntry.Text = string.Empty;
         ItemPriceEntry.Text = string.Empty;
         QuantityEntry.Text = "1";
