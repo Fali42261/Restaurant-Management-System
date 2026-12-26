@@ -131,19 +131,17 @@
                                     </VerticalStackLayout>
                                     <Label Grid.Column="1" Text="THIS WEEK" FontSize="9" CharacterSpacing="0.8" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
                                 </Grid>
-                                <Grid ColumnDefinitions="*,*,*,*,*,*,*" ColumnSpacing="9" HeightRequest="130" VerticalOptions="End">
-                                    <BindableLayout.ItemsSource>
-                                        <Binding Path="WeeklyRevenue" />
-                                    </BindableLayout.ItemsSource>
+                                <HorizontalStackLayout Spacing="9" HeightRequest="130" VerticalOptions="End"
+                                                         BindableLayout.ItemsSource="{Binding WeeklyRevenue}">
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="models:RevenueDay">
-                                            <VerticalStackLayout VerticalOptions="End" Spacing="6">
+                                            <VerticalStackLayout VerticalOptions="End" Spacing="6" WidthRequest="34">
                                                 <BoxView HeightRequest="{Binding BarHeight}" BackgroundColor="{Binding BarColor}" CornerRadius="4" />
                                                 <Label Text="{Binding Day}" FontSize="9" TextColor="{StaticResource TextMuted}" HorizontalOptions="Center" />
                                             </VerticalStackLayout>
                                         </DataTemplate>
                                     </BindableLayout.ItemTemplate>
-                                </Grid>
+                                </HorizontalStackLayout>
                             </VerticalStackLayout>
                         </Border>
 
