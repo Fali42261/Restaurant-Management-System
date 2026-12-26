@@ -32,7 +32,7 @@ WHERE RestaurantId=@RestaurantId AND IsDeleted=0 AND IsActive=1 ORDER BY SortOrd
     public Task<object?> FindFloorByNameAsync(int restaurantId, string name, int? excludingId = null) =>
         sql.ScalarAsync(@"SELECT COUNT(1) FROM dbo.Floors
 WHERE RestaurantId=@RestaurantId AND FloorName=@Name AND IsDeleted=0 AND (@Id IS NULL OR FloorId<>@Id)",
-            SqlDataAccess.P("@RestaurantId", restaurantId), SqlDataAccess.P("@Name", name), SqlDataAccess.P("@Id", excludingId));
+            SqlDataAccess.P("@RestaurantId", restaurantId), SqlDataAccess.P("@Name", name), SqlDataAccess.P("@Id", System.Data.SqlDbType.Int, excludingId));
 
     public async Task<int> CreateFloorAsync(int restaurantId, int userId, string name) =>
         Convert.ToInt32(await sql.ScalarAsync(@"INSERT dbo.Floors(RestaurantId,FloorName,SortOrder,IsActive,CreatedBy,CreatedDate,IsDeleted)
@@ -73,7 +73,7 @@ WHERE FloorId=@Floor AND RestaurantId=@RestaurantId AND IsDeleted=0 AND IsActive
     public Task<object?> FindTableByNameAsync(int restaurantId, string name, int? excludingId = null) =>
         sql.ScalarAsync(@"SELECT COUNT(1) FROM dbo.RestaurantTables
 WHERE RestaurantId=@RestaurantId AND TableName=@Name AND IsDeleted=0 AND (@Id IS NULL OR RestaurantTableId<>@Id)",
-            SqlDataAccess.P("@RestaurantId", restaurantId), SqlDataAccess.P("@Name", name), SqlDataAccess.P("@Id", excludingId));
+            SqlDataAccess.P("@RestaurantId", restaurantId), SqlDataAccess.P("@Name", name), SqlDataAccess.P("@Id", System.Data.SqlDbType.Int, excludingId));
 
     public async Task<int> CreateTableAsync(int restaurantId, int userId, CreateTableRequest request) =>
         Convert.ToInt32(await sql.ScalarAsync(@"INSERT dbo.RestaurantTables(RestaurantId,FloorId,TableName,Capacity,TableStatus,CreatedBy,CreatedDate,IsDeleted)
