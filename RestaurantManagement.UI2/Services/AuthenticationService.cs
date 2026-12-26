@@ -14,6 +14,7 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         var result = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
         if (string.IsNullOrWhiteSpace(result?.AccessToken)) return false;
         await SecureStorage.Default.SetAsync(ApiClientConfiguration.AccessTokenStorageKey, result.AccessToken);
+        await SecureStorage.Default.SetAsync(ApiClientConfiguration.OwnerIdStorageKey, result.User.OwnerId.ToString());
         return true;
     }
 
@@ -59,6 +60,7 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     public Task LogoutAsync()
     {
         SecureStorage.Default.Remove(ApiClientConfiguration.AccessTokenStorageKey);
+        SecureStorage.Default.Remove(ApiClientConfiguration.OwnerIdStorageKey);
         return Task.CompletedTask;
     }
 
