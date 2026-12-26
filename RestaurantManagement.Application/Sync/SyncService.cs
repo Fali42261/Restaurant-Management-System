@@ -97,14 +97,28 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
             if (!order.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String ||
                 string.IsNullOrWhiteSpace(id.GetString()) || id.GetString()!.Length > 32 ||
                 !order.TryGetProperty("orderNumber", out var number) || string.IsNullOrWhiteSpace(number.GetString()) ||
-                !order.TryGetProperty("totalMinor", out var total) || !total.TryGetInt64(out var totalMinor) || totalMinor < 0)
-                throw new ArgumentException("The POS order header contains invalid identifiers or totals.");
+                !order.TryGetProperty("orderType", out var orderType) ||
+                orderType.GetString() is not ("DineIn" or "Takeaway" or "Delivery" or "Online") ||
+                !order.TryGetProperty("subtotalMinor", out var subtotal) || !subtotal.TryGetInt64(out var subtotalMinor) || subtotalMinor < 0 ||
+                !order.TryGetProperty("taxMinor", out var tax) || !tax.TryGetInt64(out var taxMinor) || taxMinor < 0 ||
+                !order.TryGetProperty("discountMinor", out var discount) || !discount.TryGetInt64(out var discountMinor) || discountMinor < 0 ||
+                !order.TryGetProperty("totalMinor", out var total) || !total.TryGetInt64(out var totalMinor) ||
+                discountMinor > subtotalMinor || totalMinor != subtotalMinor - discountMinor + taxMinor)
+                throw new ArgumentException("The POS order header contains invalid identifiers, type or totals.");
+            if (!operation.Payload.TryGetProperty("kot", out var kot) ||
+                !kot.TryGetProperty("id", out var kotId) || string.IsNullOrWhiteSpace(kotId.GetString()) ||
+                !kot.TryGetProperty("ticketNumber", out var ticketNumber) || string.IsNullOrWhiteSpace(ticketNumber) ||
+                !kot.TryGetProperty("updatedUtc", out var kotUpdated) || !kotUpdated.TryGetDateTime(out _))
+                throw new ArgumentException("A POS order must include a valid kitchen ticket.");
             foreach (var item in items.EnumerateArray())
             {
-                if (!item.TryGetProperty("quantity", out var quantity) || !quantity.TryGetInt32(out var count) || count < 1 ||
-                    !item.TryGetProperty("lineTotalMinor", out var lineTotal) || !lineTotal.TryGetInt64(out var lineAmount) || lineAmount < 0 ||
+                if (!item.TryGetProperty("id", out var itemId) || string.IsNullOrWhiteSpace(itemId.GetString()) ||
+                    !item.TryGetProperty("quantity", out var quantity) || !quantity.TryGetInt32(out var count) || count < 1 ||
+                    !item.TryGetProperty("unitPriceMinor", out var unitPrice) || !unitPrice.TryGetInt64(out var unitAmount) || unitAmount < 0 ||
+                    !item.TryGetProperty("lineTotalMinor", out var lineTotal) || !lineTotal.TryGetInt64(out var lineAmount) || lineAmount != unitAmount * count ||
+                    !item.TryGetProperty("foodType", out var foodType) || foodType.GetString() is not ("Veg" or "Non-Veg") ||
                     !item.TryGetProperty("name", out var itemName) || string.IsNullOrWhiteSpace(itemName.GetString()))
-                    throw new ArgumentException("A POS order line contains invalid quantity, amount or name.");
+                    throw new ArgumentException("A POS order line contains invalid identifiers, food type, quantity or amounts.");
             }
         }
     }
