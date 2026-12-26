@@ -112,11 +112,13 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
                 discountMinor > subtotalMinor || totalMinor != subtotalMinor - discountMinor + taxMinor)
                 throw new ArgumentException("The POS order header contains invalid identifiers, type or totals.");
             if (!operation.Payload.TryGetProperty("bill", out var bill) ||
-                !bill.TryGetProperty("id", out var billId) || string.IsNullOrWhiteSpace(billId.GetString()) ||
+                !bill.TryGetProperty("id", out var billId) || string.IsNullOrWhiteSpace(billId.GetString()) || billId.GetString()!.Length > 32 ||
                 !bill.TryGetProperty("billNumber", out var billNumber) || string.IsNullOrWhiteSpace(billNumber.GetString()) ||
-                !bill.TryGetProperty("totalMinor", out var billTotal) || !billTotal.TryGetInt64(out var billTotalMinor) ||
-                billTotalMinor != totalMinor)
-                throw new ArgumentException("A POS order must include a valid bill matching the order total.");
+                !bill.TryGetProperty("subtotalMinor", out var billSubtotal) || !billSubtotal.TryGetInt64(out var billSubtotalMinor) || billSubtotalMinor != subtotalMinor ||
+                !bill.TryGetProperty("taxMinor", out var billTax) || !billTax.TryGetInt64(out var billTaxMinor) || billTaxMinor != taxMinor ||
+                !bill.TryGetProperty("discountMinor", out var billDiscount) || !billDiscount.TryGetInt64(out var billDiscountMinor) || billDiscountMinor != discountMinor ||
+                !bill.TryGetProperty("totalMinor", out var billTotal) || !billTotal.TryGetInt64(out var billTotalMinor) || billTotalMinor != totalMinor)
+                throw new ArgumentException("A POS order must include a bill whose amounts match the order.");
             if (!operation.Payload.TryGetProperty("kot", out var kot) ||
                 !kot.TryGetProperty("id", out var kotId) || string.IsNullOrWhiteSpace(kotId.GetString()) ||
                 !kot.TryGetProperty("ticketNumber", out var ticketNumber) || string.IsNullOrWhiteSpace(ticketNumber) ||
