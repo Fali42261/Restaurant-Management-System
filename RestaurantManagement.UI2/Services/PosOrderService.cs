@@ -44,15 +44,21 @@ public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
             SubtotalMinor = subtotal, TaxMinor = tax, DiscountMinor = discount, TotalMinor = checked(subtotal - discount + tax)
         };
         foreach (var item in items) item.OrderId = order.Id;
+        var bill = new PosBill
+        {
+            OrderId = order.Id, BillNumber = $"BILL-{order.OrderNumber}",
+            SubtotalMinor = order.SubtotalMinor, TaxMinor = order.TaxMinor,
+            DiscountMinor = order.DiscountMinor, TotalMinor = order.TotalMinor
+        };
         var payment = string.IsNullOrWhiteSpace(input.PaymentMethod) ? null : new PosPayment
         {
             OrderId = order.Id, Method = input.PaymentMethod.Trim(), AmountMinor = order.TotalMinor,
             Status = string.Equals(input.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase) ? "Recorded" : "Pending"
         };
         var kot = new PosKotTicket { OrderId = order.Id, TicketNumber = $"KOT-{order.OrderNumber}" };
-        var payload = new { order, items, payment, kot };
+        var payload = new { order, bill, items, payment, kot };
         var outbox = new OutboxMessage { AggregateType = "PosOrder", AggregateId = order.Id, Operation = "CreateOrder", PayloadJson = JsonSerializer.Serialize(payload, JsonOptions) };
-        await database.SaveOrderAggregateAsync(order, items, payment, kot, outbox, cancellationToken);
+        await database.SaveOrderAggregateAsync(order, items, bill, payment, kot, outbox, cancellationToken);
         return order;
     }
 
