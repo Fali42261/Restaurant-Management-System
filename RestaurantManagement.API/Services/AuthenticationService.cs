@@ -1,35 +1,69 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
+using SwapDigit.Application.Abstractions.Persistence;
 using SwapDigit.Application.Configuration;
 
 namespace SwapDigit.Api.Services;
 
-public sealed class AuthenticationService(IConfiguration configuration) : IAuthenticationService
+public sealed class AuthenticationService(
+    IOwnerAccountRepository owners,
+    IConfiguration configuration) : IAuthenticationService
 {
-    public Task<LoginResult?> LoginAsync(string email, string password, CancellationToken cancellationToken)
+    private readonly PasswordHasher<OwnerAccount> _passwordHasher = new();
+
+    public async Task<AuthenticationResult> RegisterOwnerAsync(RegisterOwnerRequest request, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        ValidateOwner(request);
+        var email = request.Email.Trim();
+        var mobile = NormalizeMobile(request.MobileNumber);
+        var owner = new OwnerAccount(Guid.NewGuid(), request.FullName.Trim(), email, email.ToUpperInvariant(),
+            request.MobileNumber.Trim(), mobile, string.Empty, true);
+        owner = owner with { PasswordHash = _passwordHasher.HashPassword(owner, request.Password) };
+        await owners.CreateAsync(owner, cancellationToken);
+        return CreateToken(owner);
+    }
 
-        var configuredEmail = configuration[ApiConfiguration.Keys.BootstrapEmail];
-        var configuredPassword = configuration[ApiConfiguration.Keys.BootstrapPassword];
-        var signingKey = configuration[ApiConfiguration.Keys.JwtSigningKey];
+    public async Task<AuthenticationResult?> LoginAsync(string identifier, string password, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(identifier) || string.IsNullOrWhiteSpace(password)) return null;
+        var owner = await owners.GetByIdentifierAsync(NormalizeIdentifier(identifier), cancellationToken);
+        if (owner is null || !owner.IsActive) return null;
+        var verification = _passwordHasher.VerifyHashedPassword(owner, owner.PasswordHash, password);
+        if (verification == PasswordVerificationResult.Failed) return null;
+        if (verification == PasswordVerificationResult.SuccessRehashNeeded)
+            await owners.UpdatePasswordAsync(owner.OwnerId, _passwordHasher.HashPassword(owner, password), cancellationToken);
+        return CreateToken(owner);
+    }
 
-        if (string.IsNullOrWhiteSpace(configuredEmail) ||
-            string.IsNullOrWhiteSpace(configuredPassword) ||
-            string.IsNullOrWhiteSpace(signingKey))
-        {
-            throw new InvalidOperationException(
-                "Authentication is not configured. Supply bootstrap credentials and the JWT signing secret through User Secrets or environment variables.");
-        }
+    public async Task<OwnerProfile?> GetProfileAsync(Guid ownerId, CancellationToken cancellationToken)
+    {
+        var owner = await owners.GetByIdAsync(ownerId, cancellationToken);
+        return owner is null || !owner.IsActive ? null : ToProfile(owner);
+    }
 
-        if (!string.Equals(email?.Trim(), configuredEmail.Trim(), StringComparison.OrdinalIgnoreCase) ||
-            !FixedTimeEquals(password ?? string.Empty, configuredPassword))
-        {
-            return Task.FromResult<LoginResult?>(null);
-        }
+    public async Task ChangePasswordAsync(Guid ownerId, ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.NewPassword) ||
+            !string.Equals(request.NewPassword, request.ConfirmPassword, StringComparison.Ordinal))
+            throw new ArgumentException("New password and confirm password must match.");
+        ValidatePassword(request.NewPassword);
+        var owner = await owners.GetByIdAsync(ownerId, cancellationToken)
+            ?? throw new KeyNotFoundException("Owner account was not found.");
+        var identifier = NormalizeIdentifier(request.Identifier);
+        if (identifier != owner.NormalizedEmail && identifier != owner.NormalizedMobileNumber)
+            throw new UnauthorizedAccessException("The email or mobile number does not match the signed-in account.");
+        if (_passwordHasher.VerifyHashedPassword(owner, owner.PasswordHash, request.CurrentPassword) == PasswordVerificationResult.Failed)
+            throw new UnauthorizedAccessException("Current password is incorrect.");
+        await owners.UpdatePasswordAsync(owner.OwnerId, _passwordHasher.HashPassword(owner, request.NewPassword), cancellationToken);
+    }
 
+    private AuthenticationResult CreateToken(OwnerAccount owner)
+    {
+        var signingKey = configuration[ApiConfiguration.Keys.JwtSigningKey]
+            ?? throw new InvalidOperationException("JWT signing key is not configured.");
         var issuer = configuration[ApiConfiguration.Keys.Issuer] ?? ApiConfiguration.Defaults.Issuer;
         var audience = configuration[ApiConfiguration.Keys.Audience] ?? ApiConfiguration.Defaults.Audience;
         var expires = DateTimeOffset.UtcNow.AddHours(ApiConfiguration.Defaults.JwtLifetimeHours);
@@ -37,22 +71,50 @@ public sealed class AuthenticationService(IConfiguration configuration) : IAuthe
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
         var claims = new[]
         {
-            new Claim(JwtRegisteredClaimNames.Sub, configuredEmail),
-            new Claim(JwtRegisteredClaimNames.Email, configuredEmail),
-            new Claim(ClaimTypes.Role, "Admin")
+            new Claim(JwtRegisteredClaimNames.Sub, owner.OwnerId.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, owner.OwnerId.ToString()),
+            new Claim(ClaimTypes.Name, owner.FullName),
+            new Claim(JwtRegisteredClaimNames.Email, owner.Email),
+            new Claim("mobile_number", owner.MobileNumber),
+            new Claim(ClaimTypes.Role, "Owner")
         };
-        var token = new JwtSecurityToken(issuer, audience, claims,
-            notBefore: DateTime.UtcNow, expires: expires.UtcDateTime, signingCredentials: credentials);
-        var encoded = new JwtSecurityTokenHandler().WriteToken(token);
-
-        return Task.FromResult<LoginResult?>(new LoginResult(encoded, "Bearer", expires, configuredEmail, "Admin"));
+        var token = new JwtSecurityToken(issuer, audience, claims, notBefore: DateTime.UtcNow,
+            expires: expires.UtcDateTime, signingCredentials: credentials);
+        return new AuthenticationResult(new JwtSecurityTokenHandler().WriteToken(token), "Bearer", expires, ToProfile(owner));
     }
 
-    private static bool FixedTimeEquals(string left, string right)
+    private static OwnerProfile ToProfile(OwnerAccount owner) =>
+        new(owner.OwnerId, owner.FullName, owner.Email, owner.MobileNumber, CreateInitials(owner.FullName));
+
+    private static string CreateInitials(string fullName)
     {
-        var leftBytes = Encoding.UTF8.GetBytes(left);
-        var rightBytes = Encoding.UTF8.GetBytes(right);
-        return leftBytes.Length == rightBytes.Length &&
-               System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(leftBytes, rightBytes);
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return string.Concat(parts.Take(2).Select(part => char.ToUpperInvariant(part[0])));
+    }
+
+    private static string NormalizeIdentifier(string identifier)
+    {
+        var value = identifier.Trim();
+        return value.Contains('@') ? value.ToUpperInvariant() : NormalizeMobile(value);
+    }
+
+    private static string NormalizeMobile(string mobile) => new(mobile.Where(char.IsDigit).ToArray());
+
+    private static void ValidateOwner(RegisterOwnerRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.FullName) || request.FullName.Trim().Length is < 2 or > 150)
+            throw new ArgumentException("Full name must contain between 2 and 150 characters.");
+        if (!System.ComponentModel.DataAnnotations.EmailAddressAttribute.IsValid(request.Email))
+            throw new ArgumentException("A valid email address is required.");
+        if (NormalizeMobile(request.MobileNumber).Length is < 10 or > 15)
+            throw new ArgumentException("A valid mobile number with 10 to 15 digits is required.");
+        ValidatePassword(request.Password);
+    }
+
+    private static void ValidatePassword(string password)
+    {
+        if (password.Length < 10 || !password.Any(char.IsUpper) || !password.Any(char.IsLower) ||
+            !password.Any(char.IsDigit) || !password.Any(ch => !char.IsLetterOrDigit(ch)))
+            throw new ArgumentException("Password must be at least 10 characters and include uppercase, lowercase, number and special character.");
     }
 }
