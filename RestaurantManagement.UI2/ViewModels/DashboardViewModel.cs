@@ -40,6 +40,8 @@ public sealed class DashboardViewModel : BaseViewModel
     public string OwnerEmail { get => _ownerEmail; private set => SetProperty(ref _ownerEmail, value); }
     public string OwnerMobile { get => _ownerMobile; private set => SetProperty(ref _ownerMobile, value); }
     public string OwnerInitials { get => _ownerInitials; private set => SetProperty(ref _ownerInitials, value); }
+    public Task ReloadProfileAsync() => LoadProfileAsync();
+
     private async Task LoadProfileAsync()
     {
         try
