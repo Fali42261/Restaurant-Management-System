@@ -7,6 +7,7 @@ public sealed record SyncOperation(
     string DeviceId,
     string EntityType,
     string EntityId,
+    string Operation,
     JsonElement Payload,
     DateTimeOffset OccurredAtUtc);
 
