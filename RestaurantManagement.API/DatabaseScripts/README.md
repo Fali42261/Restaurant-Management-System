@@ -14,6 +14,7 @@ Open SQL Server Management Studio (SSMS), connect to your local SQL Server insta
 6. `007_OwnerProfileImageProcedures.sql` — adds image update and profile retrieval procedures.
 7. `008_SyncInboxOperation.sql` — adds the operation name to inbox records (required by the current API code).
 8. `009_PosBusinessTables.sql` — adds owner-scoped POS orders, order items, payments and KOT tables; adds OwnerId to sync inbox records.
+9. `010_KotStatusSync.sql` — adds the timestamp used for last-write-wins KOT status updates.
 
 After the schema scripts, use `005_AuthApiVerification.http` for optional API smoke tests.
 
@@ -45,4 +46,4 @@ Password change is authenticated and requires the current password as well as th
 
 ## Sync scope
 
-The push endpoint validates authenticated owner-scoped batches and stores each unique operation in `dbo.SyncInbox`. `PosOrder/CreateOrder` is now applied transactionally to `dbo.PosOrders`, `dbo.PosOrderItems`, `dbo.PosPayments` and `dbo.PosKotTickets`; retries are deduplicated using `(DeviceId, OperationId)`. Incremental pull is available by owner-scoped `SyncInboxId` cursor, and the MAUI client applies pulled `PosOrder/CreateOrder` aggregates idempotently to SQLite. The current POS operation is append-only; edit/cancel conflict resolution, bill/invoice numbering rules, menu master-data sync and payment-gateway confirmation remain outside this slice. A locally recorded Cash payment is marked recorded; non-cash methods remain Pending and are not treated as gateway-confirmed.
+The push endpoint validates authenticated owner-scoped batches and stores each unique operation in `dbo.SyncInbox`. `PosOrder/CreateOrder` is now applied transactionally to `dbo.PosOrders`, `dbo.PosOrderItems`, `dbo.PosPayments` and `dbo.PosKotTickets`; retries are deduplicated using `(DeviceId, OperationId)`. Incremental pull is available by owner-scoped `SyncInboxId` cursor, and the MAUI client applies pulled `PosOrder/CreateOrder` aggregates idempotently to SQLite. The current POS operation is append-only; KOT status updates (`Pending` → `Preparing` → `Ready` → `Served`) sync with timestamp-based last-write-wins handling. Order edit/cancel conflict resolution, bill/invoice numbering rules, menu master-data sync and payment-gateway confirmation remain outside this slice. A locally recorded Cash payment is marked recorded; non-cash methods remain Pending and are not treated as gateway-confirmed.
