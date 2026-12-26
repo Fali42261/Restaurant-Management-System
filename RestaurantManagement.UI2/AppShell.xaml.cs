@@ -6,13 +6,13 @@ public partial class AppShell : Shell
 
     public async Task ShowWorkspaceAsync()
     {
-        FlyoutBehavior = FlyoutBehavior.Flyout;
+        FlyoutBehavior = Microsoft.Maui.Controls.FlyoutBehavior.Flyout;
         await GoToAsync("//dashboard");
     }
 
     public async Task ShowLoginAsync()
     {
-        FlyoutBehavior = FlyoutBehavior.Disabled;
+        FlyoutBehavior = Microsoft.Maui.Controls.FlyoutBehavior.Disabled;
         await GoToAsync("//login");
     }
 }

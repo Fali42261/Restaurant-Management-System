@@ -11,6 +11,7 @@ public sealed class DashboardViewModel : BaseViewModel
     private string _lastUpdated = "Not loaded";
     private string _pageTitle = "Overview";
     private string _errorMessage = string.Empty;
+    public string CurrentDateLabel => DateTime.Now.ToString("dd MMM yyyy");
     private bool _isBusy;
 
     public DashboardViewModel(IDashboardService dashboardService)
