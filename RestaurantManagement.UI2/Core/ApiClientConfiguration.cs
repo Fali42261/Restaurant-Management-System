@@ -22,9 +22,11 @@ public static class ApiClientConfiguration
         public const string ChangePassword = "api/auth/change-password";
         public const string Logout = "api/auth/logout";
         public const string SyncPush = "api/sync/push";
+        public const string SyncPull = "api/sync/pull";
     }
 
     public const string AccessTokenStorageKey = "swapdigit_access_token";
     public const string DeviceIdStorageKey = "swapdigit_device_id";
     public const int SyncBatchSize = 50;
+    public const string SyncPullCursorStorageKey = "swapdigit_sync_pull_cursor";
 }
