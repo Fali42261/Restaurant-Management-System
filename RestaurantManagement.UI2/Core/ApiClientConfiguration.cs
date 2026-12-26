@@ -25,6 +25,7 @@ public static class ApiClientConfiguration
     }
 
     public const string AccessTokenStorageKey = "swapdigit_access_token";
+    public const string OwnerIdStorageKey = "swapdigit_owner_id";
     public const string DeviceIdStorageKey = "swapdigit_device_id";
     public const int SyncBatchSize = 50;
     public const string SyncPullCursorStorageKey = "swapdigit_sync_pull_cursor";
