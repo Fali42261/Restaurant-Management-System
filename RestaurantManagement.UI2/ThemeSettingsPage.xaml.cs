@@ -1,12 +1,15 @@
+using RestaurantManagement.UI2.Services;
+
 namespace RestaurantManagement.UI2;
 
 public partial class ThemeSettingsPage : ContentPage
 {
+    private readonly IAuthenticationService _authenticationService;
 
-    public ThemeSettingsPage()
+    public ThemeSettingsPage(IAuthenticationService authenticationService)
     {
         InitializeComponent();
-        _ = LoadOwnerDetailsAsync();
+        _authenticationService = authenticationService;
         ThemePicker.SelectedIndex = Preferences.Default.Get("swapdigit_theme", "System") switch
         {
             "Light" => 1,
@@ -15,18 +18,6 @@ public partial class ThemeSettingsPage : ContentPage
         };
     }
 
-
-    private async Task LoadOwnerDetailsAsync()
-    {
-        try
-        {
-            var profile = await _authenticationService.GetProfileAsync();
-            if (profile is null) return;
-            OwnerEmailLabel.Text = profile.Email;
-            OwnerMobileLabel.Text = profile.MobileNumber;
-        }
-        catch { }
-    }
 
     private async void OnChangePasswordClicked(object sender, EventArgs e)
     {
