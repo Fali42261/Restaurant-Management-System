@@ -52,8 +52,9 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
             string.IsNullOrWhiteSpace(x.DeviceId) || x.DeviceId.Length > 100 ||
             string.IsNullOrWhiteSpace(x.EntityType) || x.EntityType.Length > 100 ||
             string.IsNullOrWhiteSpace(x.EntityId) || x.EntityId.Length > 100 ||
+            string.IsNullOrWhiteSpace(x.Operation) || x.Operation.Length > 50 ||
             x.Payload.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null))
-            throw new ArgumentException("Every operation requires an id, device, entity type, entity id and JSON payload.");
+            throw new ArgumentException("Every operation requires an id, device, entity type, entity id, operation name and JSON payload.");
 
         if (operations.Select(x => x.OperationId).Distinct().Count() != operations.Count)
             throw new ArgumentException("A batch cannot contain duplicate operation IDs.");
