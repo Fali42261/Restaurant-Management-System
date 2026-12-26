@@ -75,9 +75,10 @@ public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
             _ => false
         };
         if (!validNext) throw new InvalidOperationException($"KOT cannot move from {ticket.Status} to {status}.");
+        var previousStatus = ticket.Status;
         ticket.Status = status;
         ticket.UpdatedUtc = DateTime.UtcNow;
-        var payload = new { kotId = ticket.Id, orderId = ticket.OrderId, status = ticket.Status, updatedAtUtc = ticket.UpdatedUtc };
+        var payload = new { kotId = ticket.Id, orderId = ticket.OrderId, previousStatus, status = ticket.Status, updatedAtUtc = ticket.UpdatedUtc };
         var outbox = new OutboxMessage { AggregateType = "PosKotTicket", AggregateId = ticket.Id,
             Operation = "UpdateStatus", PayloadJson = JsonSerializer.Serialize(payload, JsonOptions) };
         await database.SaveKotStatusAsync(ticket, outbox, cancellationToken);
