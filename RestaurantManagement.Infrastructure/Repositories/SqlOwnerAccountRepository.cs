@@ -35,6 +35,16 @@ public sealed class SqlOwnerAccountRepository(IUnitOfWork unitOfWork) : IOwnerAc
     public Task UpdatePasswordAsync(Guid ownerId, string passwordHash, CancellationToken cancellationToken = default) =>
         ExecuteOwnerProcedureAsync("dbo.usp_Owner_UpdatePassword", ownerId, "@PasswordHash", passwordHash, DbType.String, 500, cancellationToken);
 
+    public async Task RevokeSessionsAsync(Guid ownerId, CancellationToken cancellationToken = default)
+    {
+        await using var command = unitOfWork.Connection.CreateCommand();
+        command.CommandType = CommandType.StoredProcedure;
+        command.CommandText = "dbo.usp_Owner_RevokeSessions";
+        Add(command, "@OwnerId", DbType.Guid, ownerId);
+        await unitOfWork.OpenAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     private async Task ExecuteOwnerProcedureAsync(string procedure, Guid ownerId, string parameterName,
         object value, DbType type, int size, CancellationToken cancellationToken)
     {
@@ -64,7 +74,8 @@ public sealed class SqlOwnerAccountRepository(IUnitOfWork unitOfWork) : IOwnerAc
             reader.GetString(reader.GetOrdinal("MobileNumber")),
             reader.GetString(reader.GetOrdinal("NormalizedMobileNumber")),
             reader.GetString(reader.GetOrdinal("PasswordHash")),
-            reader.GetBoolean(reader.GetOrdinal("IsActive")));
+            reader.GetBoolean(reader.GetOrdinal("IsActive")),
+            reader.GetInt32(reader.GetOrdinal("TokenVersion")));
     }
 
     private static void Add(System.Data.Common.DbCommand command, string name, DbType type, object value, int size = 0)
