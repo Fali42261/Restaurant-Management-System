@@ -1,0 +1,26 @@
+name: DEVUI2 Windows Build
+on:
+  push:
+    branches: [DEVUI2]
+    paths: ['RestaurantManagement.UI2/**', '.github/workflows/ui2-windows.yml']
+  workflow_dispatch:
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install MAUI Windows workload
+        run: dotnet workload install maui-windows
+      - name: Restore
+        run: dotnet restore RestaurantManagement.UI2/RestaurantManagement.UI2.csproj -p:TargetFramework=net10.0-windows10.0.19041.0
+      - name: Publish Windows app
+        run: dotnet publish RestaurantManagement.UI2/RestaurantManagement.UI2.csproj -f net10.0-windows10.0.19041.0 -c Release -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o ./publish/ui2-windows
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: SwapDigit-DEVUI2-Windows
+          path: ./publish/ui2-windows/**
+          if-no-files-found: error
