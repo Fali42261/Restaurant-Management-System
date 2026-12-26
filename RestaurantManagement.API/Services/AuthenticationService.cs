@@ -51,6 +51,9 @@ public sealed class AuthenticationService(
 
     public async Task ChangePasswordAsync(Guid ownerId, ChangePasswordRequest request, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(request.Identifier) || string.IsNullOrWhiteSpace(request.CurrentPassword))
+            throw new UnauthorizedAccessException("Account email/mobile and current password are required.");
+
         if (string.IsNullOrWhiteSpace(request.NewPassword) ||
             !string.Equals(request.NewPassword, request.ConfirmPassword, StringComparison.Ordinal))
             throw new ArgumentException("New password and confirm password must match.");
