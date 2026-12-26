@@ -67,14 +67,14 @@
         <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="0">
             <Grid Padding="20,14" BackgroundColor="White" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
                 <VerticalStackLayout Spacing="2">
-                    <Label Text="Good morning, Admin 👋" TextColor="{DynamicResource TextPrimary}" FontSize="18" FontAttributes="Bold" />
+                    <Label Text="{Binding OwnerName, StringFormat='Good morning, {0} 👋'}" TextColor="{DynamicResource TextPrimary}" FontSize="18" FontAttributes="Bold" />
                     <Label Text="Here’s what’s happening at your restaurant today." TextColor="{DynamicResource TextMuted}" FontSize="11" />
                 </VerticalStackLayout>
                 <HorizontalStackLayout Grid.Column="1" Spacing="7" VerticalOptions="Center">
                     <Border BackgroundColor="{DynamicResource Primary}" StrokeThickness="0" StrokeShape="RoundRectangle 22" WidthRequest="38" HeightRequest="38">
                         <Grid>
                             <Image Source="{Binding ProfileImage}" Aspect="AspectFill" />
-                            <Label Text="{Binding OwnerInitials}" TextColor="White" FontAttributes="Bold" FontSize="12"
+                            <Label Text="{Binding OwnerInitials}" IsVisible="{Binding ShowInitials}" TextColor="White" FontAttributes="Bold" FontSize="12"
                                    HorizontalOptions="Center" VerticalOptions="Center" />
                         </Grid>
                     </Border>
@@ -82,6 +82,8 @@
                         <Label Text="{Binding OwnerName}" FontSize="11" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
                         <Label Text="{Binding OwnerEmail}" FontSize="9" TextColor="{DynamicResource TextMuted}" />
                     </VerticalStackLayout>
+                    <Button Text="Photo" Clicked="OnChangePhotoClicked" FontSize="9" Padding="5,2" HeightRequest="30"
+                            VerticalOptions="Center" BackgroundColor="{DynamicResource Primary}" TextColor="White" />
                 </HorizontalStackLayout>
                 <Border Grid.Column="2" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 9" Padding="10,8" VerticalOptions="Center">
                     <HorizontalStackLayout Spacing="6">
