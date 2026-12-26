@@ -73,7 +73,7 @@
                 <Border Grid.Column="1" Stroke="{StaticResource Border}" StrokeShape="RoundRectangle 9" Padding="10,8" VerticalOptions="Center">
                     <HorizontalStackLayout Spacing="6">
                         <Label Text="▣" TextColor="{StaticResource TextMuted}" />
-                        <Label Text="26 Dec 2026" FontSize="10" TextColor="#555560" />
+                        <Label Text="{Binding CurrentDateLabel}" FontSize="10" TextColor="#555560" />
                     </HorizontalStackLayout>
                 </Border>
                 <Button Grid.Column="2" Text="↻" Command="{Binding RefreshCommand}" BackgroundColor="#F4F4F8"
@@ -149,14 +149,14 @@
                             <VerticalStackLayout Spacing="13">
                                 <VerticalStackLayout Spacing="2">
                                     <Label Text="Order status" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
-                                    <Label Text="186 orders today" FontSize="10" TextColor="{StaticResource TextMuted}" />
+                                    <Label Text="Order totals will appear when restaurant data is connected." FontSize="10" TextColor="{StaticResource TextMuted}" />
                                 </VerticalStackLayout>
-                                <Grid ColumnDefinitions="*,Auto"><Label Text="Completed" FontSize="11" TextColor="#555560" /><Label Grid.Column="1" Text="124" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" /></Grid>
-                                <ProgressBar Progress="0.67" ProgressColor="#16865B" />
-                                <Grid ColumnDefinitions="*,Auto"><Label Text="In progress" FontSize="11" TextColor="#555560" /><Label Grid.Column="1" Text="42" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" /></Grid>
-                                <ProgressBar Progress="0.23" ProgressColor="#D69A35" />
-                                <Grid ColumnDefinitions="*,Auto"><Label Text="Cancelled" FontSize="11" TextColor="#555560" /><Label Grid.Column="1" Text="20" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" /></Grid>
-                                <ProgressBar Progress="0.10" ProgressColor="#D46A6A" />
+                                <Grid ColumnDefinitions="*,Auto"><Label Text="Completed" FontSize="11" TextColor="#555560" /><Label Grid.Column="1" Text="—" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" /></Grid>
+                                <ProgressBar Progress="0" ProgressColor="#16865B" />
+                                <Grid ColumnDefinitions="*,Auto"><Label Text="In progress" FontSize="11" TextColor="#555560" /><Label Grid.Column="1" Text="—" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" /></Grid>
+                                <ProgressBar Progress="0" ProgressColor="#D69A35" />
+                                <Grid ColumnDefinitions="*,Auto"><Label Text="Cancelled" FontSize="11" TextColor="#555560" /><Label Grid.Column="1" Text="—" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" /></Grid>
+                                <ProgressBar Progress="0" ProgressColor="#D46A6A" />
                             </VerticalStackLayout>
                         </Border>
                     </VerticalStackLayout>
@@ -169,7 +169,7 @@
                                     <Label Text="Recent orders" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
                                     <Label Text="Latest activity from your restaurant" FontSize="10" TextColor="{StaticResource TextMuted}" />
                                 </VerticalStackLayout>
-                                <Label Grid.Column="1" Text="SAMPLE DATA" FontSize="9" CharacterSpacing="0.6" TextColor="{StaticResource TextMuted}" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="LIVE API DATA" FontSize="9" CharacterSpacing="0.6" TextColor="{StaticResource TextMuted}" VerticalOptions="Center" />
                             </Grid>
                             <ScrollView Orientation="Horizontal">
                                 <VerticalStackLayout Spacing="10" MinimumWidthRequest="610">

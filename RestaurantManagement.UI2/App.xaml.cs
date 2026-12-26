@@ -8,6 +8,12 @@ public partial class App : Application
     {
         InitializeComponent();
         _appShell = appShell;
+        UserAppTheme = Preferences.Default.Get("swapdigit_theme", "System") switch
+        {
+            "Light" => AppTheme.Light,
+            "Dark" => AppTheme.Dark,
+            _ => AppTheme.Unspecified
+        };
     }
 
     protected override Window CreateWindow(IActivationState? activationState)
