@@ -120,6 +120,17 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
 
             foreach (var change in page.Changes)
             {
+                if (change.EntityType == "PosKotTicket" && change.Operation == "UpdateStatus" &&
+                    change.Payload.ValueKind == JsonValueKind.Object)
+                {
+                    var kotId = change.Payload.TryGetProperty("kotId", out var kotIdElement) ? kotIdElement.GetString() : null;
+                    var status = change.Payload.TryGetProperty("status", out var statusElement) ? statusElement.GetString() : null;
+                    var updated = change.Payload.TryGetProperty("updatedAtUtc", out var updatedElement) && updatedElement.TryGetDateTime(out var updatedAtUtc)
+                        ? updatedAtUtc : DateTime.MinValue;
+                    if (!string.IsNullOrWhiteSpace(kotId) && !string.IsNullOrWhiteSpace(status) && updated != DateTime.MinValue)
+                        await queueDatabase.ApplyRemoteKotStatusAsync(kotId, status, updated, cancellationToken);
+                    continue;
+                }
                 if (change.EntityType != "PosOrder" || change.Operation != "CreateOrder" ||
                     change.Payload.ValueKind != JsonValueKind.Object) continue;
                 if (!change.Payload.TryGetProperty("order", out var orderElement) ||
