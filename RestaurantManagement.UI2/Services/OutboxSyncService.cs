@@ -107,7 +107,10 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
 
     private async Task PullChangesAsync(string token, CancellationToken cancellationToken)
     {
-        var cursor = Preferences.Default.Get(ApiClientConfiguration.SyncPullCursorStorageKey, 0L);
+        var ownerId = await SecureStorage.Default.GetAsync(ApiClientConfiguration.OwnerIdStorageKey);
+        if (string.IsNullOrWhiteSpace(ownerId)) return;
+        var cursorKey = $"{ApiClientConfiguration.SyncPullCursorStorageKey}_{ownerId}";
+        var cursor = Preferences.Default.Get(cursorKey, 0L);
         while (true)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get,
@@ -151,7 +154,7 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
             }
 
             cursor = page.NextCursor;
-            Preferences.Default.Set(ApiClientConfiguration.SyncPullCursorStorageKey, cursor);
+            Preferences.Default.Set(cursorKey, cursor);
             if (!page.HasMore || page.Changes.Count == 0) break;
         }
     }
