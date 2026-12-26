@@ -17,6 +17,7 @@ public sealed class LocalDatabase : ILocalDatabase
             {
                 await _connection.CreateTableAsync<OutboxMessage>();
                 await _connection.CreateTableAsync<PosOrder>();
+                await _connection.CreateTableAsync<PosBill>();
                 await _connection.CreateTableAsync<PosOrderItem>();
                 await _connection.CreateTableAsync<PosPayment>();
                 await _connection.CreateTableAsync<PosKotTicket>();
@@ -41,13 +42,14 @@ public sealed class LocalDatabase : ILocalDatabase
         await InitializeAsync(cancellationToken); cancellationToken.ThrowIfCancellationRequested();
         await _connection.UpdateAsync(message);
     }
-    public async Task SaveOrderAggregateAsync(PosOrder order, IReadOnlyList<PosOrderItem> items, PosPayment? payment, PosKotTicket kot, OutboxMessage outbox, CancellationToken cancellationToken = default)
+    public async Task SaveOrderAggregateAsync(PosOrder order, IReadOnlyList<PosOrderItem> items, PosBill bill, PosPayment? payment, PosKotTicket kot, OutboxMessage outbox, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         await _connection.RunInTransactionAsync(connection =>
         {
             connection.Insert(order);
+            connection.Insert(bill);
             foreach (var item in items) connection.Insert(item);
             if (payment is not null) connection.Insert(payment);
             connection.Insert(kot);
@@ -98,7 +100,7 @@ public sealed class LocalDatabase : ILocalDatabase
         order.SyncStatus = "Synced";
         await _connection.UpdateAsync(order);
     }
-    public async Task ApplyRemoteOrderAsync(PosOrder order, IReadOnlyList<PosOrderItem> items, PosPayment? payment, PosKotTicket kot, CancellationToken cancellationToken = default)
+    public async Task ApplyRemoteOrderAsync(PosOrder order, IReadOnlyList<PosOrderItem> items, PosBill bill, PosPayment? payment, PosKotTicket kot, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -107,6 +109,8 @@ public sealed class LocalDatabase : ILocalDatabase
             if (connection.Find<PosOrder>(order.Id) is not null) return;
             order.SyncStatus = "Synced";
             connection.Insert(order);
+            bill.SyncStatus = "Synced";
+            connection.Insert(bill);
             foreach (var item in items) connection.Insert(item);
             if (payment is not null) connection.Insert(payment);
             connection.Insert(kot);
