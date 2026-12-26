@@ -1,3 +1,5 @@
+using Microsoft.Maui.Graphics;
+
 namespace RestaurantManagement.UI2.Models;
 
 public sealed class RecentOrder
