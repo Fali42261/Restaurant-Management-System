@@ -27,6 +27,7 @@ public sealed class AuthenticationServiceTests
     [InlineData("", "faizan@example.com", "9876543210", ValidPassword)]
     [InlineData("Faizan Ali", "not-an-email", "9876543210", ValidPassword)]
     [InlineData("Faizan Ali", "faizan@example.com", "12345", ValidPassword)]
+    [InlineData("Faizan Ali", "faizan@example.com", "abc9876543210", ValidPassword)]
     [InlineData("Faizan Ali", "faizan@example.com", "9876543210", "weak")]
     public async Task RegisterOwnerAsync_RejectsInvalidOwnerFields(string fullName, string email, string mobile, string password)
     {
