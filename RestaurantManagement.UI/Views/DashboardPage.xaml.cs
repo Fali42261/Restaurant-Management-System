@@ -29,6 +29,7 @@ public partial class DashboardPage : ContentPage
     private readonly Dictionary<string, int> _productIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _menuCategoryIds = new(StringComparer.OrdinalIgnoreCase);
     private int? _editingMenuProductId;
+    private bool _menuItemIsActive = true;
     private readonly List<byte[]> _menuItemImageBytes = [];
     private readonly Dictionary<string, int> _orderIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<TableDto> _tables = [];
@@ -154,60 +155,15 @@ public partial class DashboardPage : ContentPage
         ConfigureSummaryGrid((Grid)FindByName("FloorSummaryGrid"), width < 390 ? 1 : width < 650 ? 2 : 3);
         ConfigureResponsiveGrid((Grid)FindByName("BottomGrid"), width < 760, 1.25);
 
-        if (FindByName("MenuManagementWorkspace") is Grid menuWorkspace &&
-            FindByName("MenuCategoriesPanel") is View categoryPanel &&
-            FindByName("MenuDishesPanel") is View dishesPanel)
-        {
-            menuWorkspace.ColumnDefinitions.Clear();
-            menuWorkspace.RowDefinitions.Clear();
-            if (width < 760)
-            {
-                menuWorkspace.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-                menuWorkspace.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-                menuWorkspace.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-                Grid.SetColumn(categoryPanel, 0); Grid.SetRow(categoryPanel, 0);
-                Grid.SetColumn(dishesPanel, 0); Grid.SetRow(dishesPanel, 1);
-            }
-            else
-            {
-                menuWorkspace.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(230)));
-                menuWorkspace.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-                menuWorkspace.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-                Grid.SetColumn(categoryPanel, 0); Grid.SetRow(categoryPanel, 0);
-                Grid.SetColumn(dishesPanel, 1); Grid.SetRow(dishesPanel, 0);
-            }
-        }
         if (FindByName("MenuDishesItemsLayout") is GridItemsLayout menuItemsLayout)
             menuItemsLayout.Span = width < 520 ? 1 : width < 900 ? 2 : 3;
 
         if (FindByName("MenuSearchFilterGrid") is Grid menuFilters)
         {
             menuFilters.ColumnDefinitions.Clear();
+            menuFilters.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
             menuFilters.RowDefinitions.Clear();
-            if (width < 520)
-            {
-                menuFilters.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-                menuFilters.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-                menuFilters.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-                Grid.SetColumn((BindableObject)menuFilters.Children[0], 0);
-                Grid.SetRow((BindableObject)menuFilters.Children[0], 0);
-                Grid.SetColumn((BindableObject)menuFilters.Children[1], 0);
-                Grid.SetRow((BindableObject)menuFilters.Children[1], 1);
-                if (menuFilters.Children[1] is Picker menuFilterPicker)
-                    menuFilterPicker.WidthRequest = -1;
-            }
-            else
-            {
-                menuFilters.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-                menuFilters.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-                menuFilters.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-                Grid.SetColumn((BindableObject)menuFilters.Children[0], 0);
-                Grid.SetRow((BindableObject)menuFilters.Children[0], 0);
-                Grid.SetColumn((BindableObject)menuFilters.Children[1], 1);
-                Grid.SetRow((BindableObject)menuFilters.Children[1], 0);
-                if (menuFilters.Children[1] is Picker menuFilterPicker)
-                    menuFilterPicker.WidthRequest = width < 760 ? 110 : 125;
-            }
+            menuFilters.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         }
 
         var contentWidth = Math.Max(260, width - (compact ? 24 : 256));
@@ -335,18 +291,23 @@ public partial class DashboardPage : ContentPage
 
     private void ConfigureMenuItemPopupLayout(double width)
     {
-        if (FindByName("MenuItemFormGrid") is not Grid form ||
-            FindByName("MenuItemImagePanel") is not VerticalStackLayout imagePanel ||
-            FindByName("MenuItemFieldsPanel") is not VerticalStackLayout fieldsPanel) return;
+        if (FindByName("MenuItemDetailsGrid") is not Grid detailsGrid) return;
 
-        // File upload is not supported by the current catalog API; use the Image URL field.
-        imagePanel.IsVisible = false;
-        form.ColumnDefinitions.Clear();
-        form.RowDefinitions.Clear();
-        form.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-        form.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        Grid.SetColumn(imagePanel, 0); Grid.SetRow(imagePanel, 0);
-        Grid.SetColumn(fieldsPanel, 0); Grid.SetRow(fieldsPanel, 0);
+        detailsGrid.ColumnDefinitions.Clear();
+        detailsGrid.RowDefinitions.Clear();
+        var columns = width < 520 ? 1 : 2;
+        for (var column = 0; column < columns; column++)
+            detailsGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+
+        var fields = detailsGrid.Children.ToList();
+        var rows = (int)Math.Ceiling(fields.Count / (double)columns);
+        for (var row = 0; row < rows; row++)
+            detailsGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        for (var index = 0; index < fields.Count; index++)
+        {
+            Grid.SetRow((BindableObject)fields[index], index / columns);
+            Grid.SetColumn((BindableObject)fields[index], index % columns);
+        }
     }
 
     private void ApplyResponsiveCardWidths(double cardWidth)
@@ -2225,7 +2186,7 @@ public partial class DashboardPage : ContentPage
                     : product.CategoryName;
                 var isVeg = ReadFoodType(product);
                 menuItems.Add(new MenuProduct(product.Name, category, product.Price, product.Description ?? "",
-                    product.IsAvailable, isVeg, product.ProductId, product.ImageUrl));
+                    product.IsAvailable, isVeg, product.ProductId, product.ImageUrl, product.Unit));
                 if (product.IsAvailable)
                 {
                     var posProduct = new MenuProduct(product.Name, category, product.Price, product.Description ?? "", isVeg: isVeg, productId: product.ProductId, imageUrl: product.ImageUrl);
@@ -2315,16 +2276,19 @@ public partial class DashboardPage : ContentPage
     private void AddMenuItemClicked(object? sender, EventArgs e)
     {
         _editingMenuProductId = null;
-        MenuItemPopupTitle.Text = "Add New Dish";
+        MenuItemPopupTitle.Text = "Add Item";
         MenuItemNameEntry.Text = "";
-        var selected = ((DashboardViewModel)BindingContext).SelectedMenuCategory;
-        MenuItemCategoryEntry.Text = selected == "All categories" ? "" : selected;
+        MenuItemQuantityEntry.Text = "1";
+        MenuItemUnitPicker.SelectedItem = "Piece";
         MenuItemPriceEntry.Text = "";
         MenuItemDescriptionEntry.Text = "";
         MenuItemImageUrlEntry.Text = "";
-        MenuItemAvailabilityPicker.SelectedIndex = 0;
         MenuItemFoodTypePicker.SelectedIndex = 0;
-        ClearMenuItemImages();
+        MenuItemCategoryPicker.ItemsSource = _menuCategoryIds.Keys.OrderBy(x => x).ToList();
+        MenuItemCategoryPicker.SelectedItem = _menuCategoryIds.ContainsKey("Veg")
+            ? "Veg"
+            : MenuItemCategoryPicker.ItemsSource.Cast<string>().FirstOrDefault();
+        SetMenuItemStatus(true);
         MenuItemPopup.IsVisible = true;
     }
 
@@ -2332,16 +2296,70 @@ public partial class DashboardPage : ContentPage
     {
         if ((sender as Button)?.CommandParameter is not MenuProduct product) return;
         _editingMenuProductId = product.ProductId;
-        MenuItemPopupTitle.Text = "Edit Dish";
+        MenuItemPopupTitle.Text = "Edit Item";
         MenuItemNameEntry.Text = product.Name;
-        MenuItemCategoryEntry.Text = product.Category;
+        MenuItemCategoryPicker.ItemsSource = _menuCategoryIds.Keys.OrderBy(x => x).ToList();
+        MenuItemCategoryPicker.SelectedItem = product.Category;
         MenuItemPriceEntry.Text = product.Price.ToString(CultureInfo.InvariantCulture);
         MenuItemDescriptionEntry.Text = product.Description;
         MenuItemImageUrlEntry.Text = product.ImageUrl;
-        MenuItemAvailabilityPicker.SelectedIndex = product.IsAvailable ? 0 : 1;
         MenuItemFoodTypePicker.SelectedIndex = product.IsVeg ? 0 : 1;
-        ClearMenuItemImages();
+        SetMenuItemUnit(product.Unit);
+        SetMenuItemStatus(product.IsAvailable);
         MenuItemPopup.IsVisible = true;
+    }
+
+    private void SetMenuItemUnit(string? unit)
+    {
+        var parts = (unit ?? "").Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        MenuItemQuantityEntry.Text = parts.Length > 0 ? parts[0] : "1";
+        var knownUnits = new[] { "Cup", "ML", "KG", "Gram", "Litre", "Piece", "Plate", "Glass" };
+        MenuItemUnitPicker.SelectedItem = parts.Length > 1
+            ? knownUnits.FirstOrDefault(x => x.Equals(parts[1], StringComparison.OrdinalIgnoreCase)) ?? "Piece"
+            : "Piece";
+    }
+
+    private void SetMenuItemStatus(bool active)
+    {
+        _menuItemIsActive = active;
+        MenuItemActiveButton.BackgroundColor = active ? Color.FromArgb("#087F8C") : Color.FromArgb("#EDF3F5");
+        MenuItemActiveButton.TextColor = active ? Colors.White : Color.FromArgb("#475569");
+        MenuItemInactiveButton.BackgroundColor = active ? Color.FromArgb("#EDF3F5") : Color.FromArgb("#DC2626");
+        MenuItemInactiveButton.TextColor = active ? Color.FromArgb("#475569") : Colors.White;
+        MenuItemActiveButton.FontAttributes = active ? FontAttributes.Bold : FontAttributes.None;
+        MenuItemInactiveButton.FontAttributes = active ? FontAttributes.None : FontAttributes.Bold;
+    }
+
+    private void MenuItemActiveClicked(object? sender, EventArgs e) => SetMenuItemStatus(true);
+    private void MenuItemInactiveClicked(object? sender, EventArgs e) => SetMenuItemStatus(false);
+
+    private async void AddMenuCategoryFromPopupClicked(object? sender, EventArgs e)
+    {
+        var name = await DisplayPromptAsync("Add Category", "Enter the new category name", "Add", "Cancel", "e.g. Beverages", 80);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var normalized = name.Trim();
+        if (_menuCategoryIds.ContainsKey(normalized))
+        {
+            await DisplayAlertAsync("Category exists", "This category is already available.", "OK");
+            MenuItemCategoryPicker.SelectedItem = normalized;
+            return;
+        }
+        try
+        {
+            var service = new OrdersPosApiService();
+            await service.SendMenuRequestAsync<object>(HttpMethod.Post, "api/v1/categories",
+                new { Name = normalized, SortOrder = 0, IsActive = true });
+            if (BindingContext is DashboardViewModel vm)
+            {
+                await LoadProductsAsync(vm);
+                MenuItemCategoryPicker.ItemsSource = _menuCategoryIds.Keys.OrderBy(x => x).ToList();
+                MenuItemCategoryPicker.SelectedItem = normalized;
+            }
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlertAsync("Unable to add category", ex.Message, "OK");
+        }
     }
 
     private void ClearMenuItemImages()
@@ -2367,26 +2385,40 @@ public partial class DashboardPage : ContentPage
     private async void SaveMenuItemPopup(object? sender, EventArgs e)
     {
         var name = MenuItemNameEntry.Text?.Trim();
-        var category = MenuItemCategoryEntry.Text?.Trim();
+        var category = MenuItemCategoryPicker.SelectedItem?.ToString();
         var description = MenuItemDescriptionEntry.Text?.Trim();
         var imageUrl = MenuItemImageUrlEntry.Text?.Trim();
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(category) ||
+        if (string.IsNullOrWhiteSpace(name) ||
+            string.IsNullOrWhiteSpace(category) ||
+            !decimal.TryParse(MenuItemQuantityEntry.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var quantity) || quantity <= 0 ||
+            MenuItemUnitPicker.SelectedItem is not string unitName ||
             !decimal.TryParse(MenuItemPriceEntry.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var price) || price <= 0)
         {
-            await DisplayAlertAsync("Required fields", "Enter a dish name, category and a valid price greater than zero.", "OK");
+            await DisplayAlertAsync("Required fields", "Enter item name, category, valid quantity, unit and price.", "OK");
             return;
         }
         if (!_menuCategoryIds.ContainsKey(category))
         {
-            await DisplayAlertAsync("Select category", "Please enter an existing category name or create the category first.", "OK");
+            await DisplayAlertAsync("Select category", "Choose an existing category or use Add Category in this popup.", "OK");
             return;
         }
-        var available = MenuItemAvailabilityPicker.SelectedIndex != 1;
+
+        var available = _menuItemIsActive;
         var isVeg = MenuItemFoodTypePicker.SelectedIndex != 1;
+        var unit = $"{quantity.ToString("0.##", CultureInfo.InvariantCulture)} {unitName}";
         try
         {
             var service = new OrdersPosApiService();
-            var payload = new { Name = name, Category = category, Description = description, Price = price, ImageUrl = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl, IsVeg = isVeg };
+            var payload = new
+            {
+                Name = name,
+                Category = category,
+                Description = description,
+                Price = price,
+                Unit = unit,
+                ImageUrl = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl,
+                IsVeg = isVeg
+            };
             if (_editingMenuProductId.HasValue)
             {
                 await service.SendMenuRequestAsync<object>(HttpMethod.Put, $"api/v1/products/{_editingMenuProductId.Value}", payload);
@@ -2404,10 +2436,12 @@ public partial class DashboardPage : ContentPage
                 }
             }
             MenuItemPopup.IsVisible = false;
-            ClearMenuItemImages();
             if (BindingContext is DashboardViewModel vm) await LoadProductsAsync(vm);
         }
-        catch (Exception ex) { await DisplayAlertAsync("Unable to save dish", ex.Message, "OK"); }
+        catch (Exception ex)
+        {
+            await DisplayAlertAsync("Unable to save item", ex.Message, "OK");
+        }
     }
 
     private async void DeleteMenuItemClicked(object? sender, EventArgs e)
