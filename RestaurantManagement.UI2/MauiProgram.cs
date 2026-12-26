@@ -10,12 +10,15 @@ public static class MauiProgram
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
 
+        builder.Services.AddSingleton(new HttpClient());
+        builder.Services.AddSingleton<IAuthenticationService, AuthenticationService>();
         builder.Services.AddSingleton<IDashboardService, DashboardService>();
         builder.Services.AddTransient<DashboardViewModel>();
         builder.Services.AddTransient<MainPage>();
+        builder.Services.AddTransient<LoginPage>();
+        builder.Services.AddTransient<ThemeSettingsPage>();
         builder.Services.AddSingleton<AppShell>();
 
-        // Local-first persistence and connectivity abstractions.
         builder.Services.AddSingleton<ILocalDatabase, LocalDatabase>();
         builder.Services.AddSingleton<IOfflineQueue, OfflineQueue>();
         builder.Services.AddSingleton<INetworkStatusService, NetworkStatusService>();

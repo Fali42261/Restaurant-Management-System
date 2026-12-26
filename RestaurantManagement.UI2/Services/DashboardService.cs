@@ -1,35 +1,53 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using Microsoft.Maui.Graphics;
-
 using RestaurantManagement.UI2.Models;
 
 namespace RestaurantManagement.UI2.Services;
 
-// Static sample data for the first UI milestone. API integration will be added later.
-public sealed class DashboardService : IDashboardService
+public sealed class DashboardService(HttpClient httpClient, IAuthenticationService authenticationService) : IDashboardService
 {
-    public IReadOnlyList<DashboardStat> GetStats() =>
-    [
-        new() { Title = "TOTAL REVENUE", Value = "₹48,560", Trend = "↗ 12.8% vs yesterday", Icon = "₹" },
-        new() { Title = "TOTAL ORDERS", Value = "186", Trend = "↗ 8.2% vs yesterday", Icon = "▤" },
-        new() { Title = "AVG. ORDER VALUE", Value = "₹261", Trend = "↗ 3.4% vs yesterday", Icon = "◈" },
-        new() { Title = "ACTIVE TABLES", Value = "12 / 18", Trend = "6 tables available", TrendColor = Color.FromArgb("#707078"), Icon = "▦" }
-    ];
+    private static string BaseAddress =>
+#if ANDROID
+        "http://10.0.2.2:5078/";
+#else
+        "http://localhost:5078/";
+#endif
 
-    public IReadOnlyList<RecentOrder> GetRecentOrders() =>
-    [
-        new() { OrderNumber = "#ORD-1048", CustomerName = "Aarav Sharma", OrderType = "Dine-in", Amount = "₹840", Status = "Completed" },
-        new() { OrderNumber = "#ORD-1047", CustomerName = "Priya Verma", OrderType = "Pickup", Amount = "₹520", Status = "Preparing", StatusColor = Color.FromArgb("#C47A16") },
-        new() { OrderNumber = "#ORD-1046", CustomerName = "Rohan Gupta", OrderType = "Delivery", Amount = "₹1,260", Status = "Completed" }
-    ];
+    public async Task<DashboardData> GetDashboardAsync(CancellationToken cancellationToken = default)
+    {
+        httpClient.BaseAddress = new Uri(BaseAddress);
+        var token = await authenticationService.GetTokenAsync();
+        if (string.IsNullOrWhiteSpace(token))
+            throw new UnauthorizedAccessException("Please sign in again.");
 
-    public IReadOnlyList<RevenueDay> GetWeeklyRevenue() =>
-    [
-        new() { Day = "Mon", BarHeight = 46 },
-        new() { Day = "Tue", BarHeight = 72 },
-        new() { Day = "Wed", BarHeight = 58 },
-        new() { Day = "Thu", BarHeight = 91 },
-        new() { Day = "Fri", BarHeight = 68 },
-        new() { Day = "Sat", BarHeight = 108, BarColor = Color.FromArgb("#6264A7") },
-        new() { Day = "Sun", BarHeight = 82 }
-    ];
+        httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var data = await httpClient.GetFromJsonAsync<DashboardResponse>("api/dashboard/summary", cancellationToken);
+        if (data is null)
+            throw new InvalidOperationException("The API returned an empty dashboard response.");
+
+        var stats = new[]
+        {
+            new DashboardStat { Title = "TOTAL REVENUE", Value = data.Revenue.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("en-IN")), Trend = "Live API data", Icon = "₹", TrendColor = Color.FromArgb("#16865B") },
+            new DashboardStat { Title = "TOTAL ORDERS", Value = data.Orders.ToString(), Trend = "Live API data", Icon = "▤" },
+            new DashboardStat { Title = "AVG. ORDER VALUE", Value = data.AverageOrderValue.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("en-IN")), Trend = "Live API data", Icon = "◈" },
+            new DashboardStat { Title = "ACTIVE TABLES", Value = $"{data.ActiveTables} / {data.ActiveTables + data.AvailableTables}", Trend = "Live API data", Icon = "▦" }
+        };
+        var orders = data.RecentOrders.Select(x => new RecentOrder
+        {
+            OrderNumber = x.OrderNumber, CustomerName = x.CustomerName, OrderType = x.OrderType,
+            Amount = x.Amount.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("en-IN")), Status = x.Status
+        }).ToArray();
+        var revenue = data.WeeklyRevenue.Select(x => new RevenueDay
+        {
+            Day = x.Day, BarHeight = (double)x.Revenue, BarColor = Color.FromArgb("#087E8B")
+        }).ToArray();
+        return new DashboardData(stats, orders, revenue, data.GeneratedAtUtc);
+    }
+
+    private sealed record DashboardResponse(decimal Revenue, int Orders, decimal AverageOrderValue,
+        int ActiveTables, int AvailableTables, IReadOnlyList<RecentOrderResponse> RecentOrders,
+        IReadOnlyList<RevenueDayResponse> WeeklyRevenue, DateTimeOffset GeneratedAtUtc);
+    private sealed record RecentOrderResponse(string OrderNumber, string CustomerName, string OrderType, decimal Amount, string Status);
+    private sealed record RevenueDayResponse(string Day, decimal Revenue);
 }

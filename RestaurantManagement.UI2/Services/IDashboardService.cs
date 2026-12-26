@@ -4,7 +4,9 @@ namespace RestaurantManagement.UI2.Services;
 
 public interface IDashboardService
 {
-    IReadOnlyList<DashboardStat> GetStats();
-    IReadOnlyList<RecentOrder> GetRecentOrders();
-    IReadOnlyList<RevenueDay> GetWeeklyRevenue();
+    Task<DashboardData> GetDashboardAsync(CancellationToken cancellationToken = default);
 }
+
+public sealed record DashboardData(IReadOnlyList<DashboardStat> Stats,
+    IReadOnlyList<RecentOrder> RecentOrders, IReadOnlyList<RevenueDay> WeeklyRevenue,
+    DateTimeOffset GeneratedAtUtc);

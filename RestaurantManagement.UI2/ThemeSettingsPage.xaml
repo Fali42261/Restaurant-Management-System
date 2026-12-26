@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="RestaurantManagement.UI2.ThemeSettingsPage"
+             Title="Settings"
+             BackgroundColor="{StaticResource AppBackground}">
+    <VerticalStackLayout Padding="24" Spacing="16">
+        <Label Text="Appearance" FontSize="24" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+        <Label Text="Choose how SwapDigit looks on this device." TextColor="{StaticResource TextMuted}" />
+        <Picker x:Name="ThemePicker" Title="App theme" SelectedIndexChanged="OnThemeChanged">
+            <Picker.Items>
+                <x:String>System</x:String>
+                <x:String>Light</x:String>
+                <x:String>Dark</x:String>
+            </Picker.Items>
+        </Picker>
+        <Button Text="Sign out" Clicked="OnSignOutClicked" BackgroundColor="{StaticResource Primary}"
+                TextColor="White" CornerRadius="10" />
+    </VerticalStackLayout>
+</ContentPage>

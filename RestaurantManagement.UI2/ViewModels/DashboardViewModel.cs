@@ -8,49 +8,46 @@ namespace RestaurantManagement.UI2.ViewModels;
 public sealed class DashboardViewModel : BaseViewModel
 {
     private readonly IDashboardService _dashboardService;
-    private string _lastUpdated = "Updated just now";
+    private string _lastUpdated = "Not loaded";
     private string _pageTitle = "Overview";
+    private string _errorMessage = string.Empty;
+    private bool _isBusy;
 
     public DashboardViewModel(IDashboardService dashboardService)
     {
         _dashboardService = dashboardService;
-        RefreshCommand = new RelayCommand(LoadDashboard);
-        LoadDashboard();
+        RefreshCommand = new RelayCommand(() => _ = LoadDashboardAsync());
+        _ = LoadDashboardAsync();
     }
 
     public ObservableCollection<DashboardStat> Stats { get; } = [];
     public ObservableCollection<RecentOrder> RecentOrders { get; } = [];
     public ObservableCollection<RevenueDay> WeeklyRevenue { get; } = [];
-
     public ICommand RefreshCommand { get; }
+    public string LastUpdated { get => _lastUpdated; private set => SetProperty(ref _lastUpdated, value); }
+    public string PageTitle { get => _pageTitle; set => SetProperty(ref _pageTitle, value); }
+    public string ErrorMessage { get => _errorMessage; private set => SetProperty(ref _errorMessage, value); }
+    public bool IsBusy { get => _isBusy; private set => SetProperty(ref _isBusy, value); }
 
-    public string LastUpdated
+    private async Task LoadDashboardAsync()
     {
-        get => _lastUpdated;
-        private set => SetProperty(ref _lastUpdated, value);
-    }
-
-    public string PageTitle
-    {
-        get => _pageTitle;
-        set => SetProperty(ref _pageTitle, value);
-    }
-
-    private void LoadDashboard()
-    {
-        Stats.Clear();
-        RecentOrders.Clear();
-        WeeklyRevenue.Clear();
-
-        foreach (var item in _dashboardService.GetStats())
-            Stats.Add(item);
-
-        foreach (var item in _dashboardService.GetRecentOrders())
-            RecentOrders.Add(item);
-
-        foreach (var item in _dashboardService.GetWeeklyRevenue())
-            WeeklyRevenue.Add(item);
-
-        LastUpdated = $"Updated at {DateTime.Now:hh:mm tt}";
+        if (IsBusy) return;
+        IsBusy = true;
+        ErrorMessage = string.Empty;
+        try
+        {
+            var data = await _dashboardService.GetDashboardAsync();
+            Stats.Clear(); RecentOrders.Clear(); WeeklyRevenue.Clear();
+            foreach (var item in data.Stats) Stats.Add(item);
+            foreach (var item in data.RecentOrders) RecentOrders.Add(item);
+            foreach (var item in data.WeeklyRevenue) WeeklyRevenue.Add(item);
+            LastUpdated = $"API updated at {data.GeneratedAtUtc.ToLocalTime():hh:mm tt}";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+            LastUpdated = "Dashboard unavailable";
+        }
+        finally { IsBusy = false; }
     }
 }
