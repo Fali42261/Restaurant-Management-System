@@ -26,9 +26,9 @@ jobs:
       - name: Install MAUI workloads
         run: dotnet workload install maui
       - name: Restore Windows runtime
-        run: dotnet restore RestaurantManagement.UI2/RestaurantManagement.UI2.csproj -r win-x64
+        run: dotnet restore RestaurantManagement.UI2/RestaurantManagement.UI2.csproj -p:TargetFramework=net10.0-windows10.0.19041.0
       - name: Build Windows
-        run: dotnet build RestaurantManagement.UI2/RestaurantManagement.UI2.csproj -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --no-restore
+        run: dotnet build RestaurantManagement.UI2/RestaurantManagement.UI2.csproj -c Release -f net10.0-windows10.0.19041.0 --no-restore
 
   build-android:
     runs-on: windows-latest

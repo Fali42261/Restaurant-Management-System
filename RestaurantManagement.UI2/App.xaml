@@ -4,13 +4,15 @@
              x:Class="RestaurantManagement.UI2.App">
     <Application.Resources>
         <ResourceDictionary>
-            <AppThemeColor x:Key="AppBackground" Light="#F5F7FA" Dark="#101923" />
-            <AppThemeColor x:Key="Surface" Light="#FFFFFF" Dark="#1B2733" />
-            <AppThemeColor x:Key="Primary" Light="#087E8B" Dark="#24A6B2" />
-            <AppThemeColor x:Key="PrimaryDark" Light="#075B66" Dark="#9BE3E7" />
-            <AppThemeColor x:Key="TextPrimary" Light="#17232D" Dark="#F1F5F9" />
-            <AppThemeColor x:Key="TextMuted" Light="#667481" Dark="#A6B3BF" />
-            <AppThemeColor x:Key="Border" Light="#E1E8ED" Dark="#344351" />
+            <!-- Concrete Color resources are updated by App.ApplyThemeResources.
+                 DynamicResource consumers receive changes when the theme changes. -->
+            <Color x:Key="AppBackground">#F5F7FA</Color>
+            <Color x:Key="Surface">#FFFFFF</Color>
+            <Color x:Key="Primary">#087E8B</Color>
+            <Color x:Key="PrimaryDark">#075B66</Color>
+            <Color x:Key="TextPrimary">#17232D</Color>
+            <Color x:Key="TextMuted">#667481</Color>
+            <Color x:Key="Border">#E1E8ED</Color>
             <Color x:Key="Success">#16865B</Color>
             <Color x:Key="Warning">#C47A16</Color>
         </ResourceDictionary>

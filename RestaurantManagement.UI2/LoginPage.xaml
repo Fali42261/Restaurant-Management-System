@@ -3,13 +3,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="RestaurantManagement.UI2.LoginPage"
              Title="Sign in"
-             BackgroundColor="{StaticResource AppBackground}"
+             BackgroundColor="{DynamicResource AppBackground}"
              Shell.NavBarIsVisible="False">
     <Grid Padding="24" MaximumWidthRequest="440" HorizontalOptions="Center" VerticalOptions="Center">
-        <Border BackgroundColor="{StaticResource Surface}" Stroke="{StaticResource Border}"
+        <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}"
                 StrokeShape="RoundRectangle 20" Padding="28">
             <VerticalStackLayout Spacing="16">
-                <Border BackgroundColor="{StaticResource Primary}" StrokeThickness="0"
+                <Border BackgroundColor="{DynamicResource Primary}" StrokeThickness="0"
                         StrokeShape="RoundRectangle 14" WidthRequest="54" HeightRequest="54"
                         HorizontalOptions="Start">
                     <Label Text="S" TextColor="White" FontSize="30" FontAttributes="Bold"
@@ -17,19 +17,19 @@
                 </Border>
                 <VerticalStackLayout Spacing="3">
                     <Label Text="Welcome to SwapDigit" FontSize="24" FontAttributes="Bold"
-                           TextColor="{StaticResource TextPrimary}" />
+                           TextColor="{DynamicResource TextPrimary}" />
                     <Label Text="Sign in to your restaurant workspace" FontSize="13"
-                           TextColor="{StaticResource TextMuted}" />
+                           TextColor="{DynamicResource TextMuted}" />
                 </VerticalStackLayout>
                 <Entry x:Name="EmailEntry" Placeholder="Admin email" Keyboard="Email"
                        ClearButtonVisibility="WhileEditing" />
                 <Entry x:Name="PasswordEntry" Placeholder="Password" IsPassword="True" />
                 <Label x:Name="ErrorLabel" IsVisible="False" TextColor="#C43D3D" FontSize="12" />
                 <Button x:Name="SignInButton" Text="Sign in" Clicked="OnSignInClicked"
-                        BackgroundColor="{StaticResource Primary}" TextColor="White"
+                        BackgroundColor="{DynamicResource Primary}" TextColor="White"
                         CornerRadius="10" HeightRequest="48" />
                 <Label Text="Use the bootstrap credentials configured on the API server."
-                       FontSize="11" TextColor="{StaticResource TextMuted}" />
+                       FontSize="11" TextColor="{DynamicResource TextMuted}" />
             </VerticalStackLayout>
         </Border>
     </Grid>
