@@ -5,11 +5,13 @@ namespace RestaurantManagement.UI2;
 public partial class LoginPage : ContentPage
 {
     private readonly IAuthenticationService _authenticationService;
+    private readonly IOutboxSyncService _outboxSyncService;
 
-    public LoginPage(IAuthenticationService authenticationService)
+    public LoginPage(IAuthenticationService authenticationService, IOutboxSyncService outboxSyncService)
     {
         InitializeComponent();
         _authenticationService = authenticationService;
+        _outboxSyncService = outboxSyncService;
     }
 
     private async void OnSignInClicked(object sender, EventArgs e)
@@ -34,6 +36,7 @@ public partial class LoginPage : ContentPage
                 return;
             }
 
+            await _outboxSyncService.SyncPendingAsync();
             await ((AppShell)Shell.Current).ShowWorkspaceAsync();
         }
         catch (HttpRequestException)
