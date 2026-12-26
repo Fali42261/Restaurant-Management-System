@@ -17,8 +17,18 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     {
         if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
             throw new InvalidOperationException("Internet is required for a new sign-in. If you have signed in on this device before, choose Use saved offline session.");
+        if (string.IsNullOrWhiteSpace(identifier) || string.IsNullOrWhiteSpace(password))
+            return false;
+
         using var response = await httpClient.PostAsJsonAsync(ApiClientConfiguration.Routes.Login, new { identifier, password }, cancellationToken);
-        if (!response.IsSuccessStatusCode) return false;
+        if (!response.IsSuccessStatusCode)
+        {
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                return false;
+
+            throw new InvalidOperationException(await ReadApiErrorMessageAsync(
+                response, cancellationToken, "Sign-in failed. Please try again."));
+        }
         var result = await response.Content.ReadFromJsonAsync<LoginResponse>(JsonOptions, cancellationToken);
         if (string.IsNullOrWhiteSpace(result?.AccessToken) || result.User is null) return false;
         await StoreAuthenticatedSessionAsync(result);
@@ -44,6 +54,9 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     public async Task<bool> ContinueOfflineAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet)
+            return false;
+
         var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
         var ownerId = await SecureStorage.Default.GetAsync(ApiClientConfiguration.OwnerIdStorageKey);
         var cachedProfile = await SecureStorage.Default.GetAsync(CachedProfileKey);
@@ -126,7 +139,10 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         SecureStorage.Default.Remove(OfflineSessionKey);
     }
 
-    private static async Task<string> ReadApiErrorMessageAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<string> ReadApiErrorMessageAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken,
+        string fallbackMessage = "Registration failed. Please try again or contact support if the issue continues.")
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!string.IsNullOrWhiteSpace(body))
@@ -149,8 +165,8 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         {
             System.Net.HttpStatusCode.Conflict => "An account with this email or mobile number already exists.",
             System.Net.HttpStatusCode.BadRequest => "The registration details are invalid. Please check the fields.",
-            System.Net.HttpStatusCode.ServiceUnavailable => "Registration service is temporarily unavailable. Please try again.",
-            _ => "Registration failed. Please try again or contact support if the issue continues."
+            System.Net.HttpStatusCode.ServiceUnavailable => "The service is temporarily unavailable. Please try again.",
+            _ => fallbackMessage
         };
     }
 
