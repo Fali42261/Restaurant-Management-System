@@ -10,4 +10,5 @@ public interface ILocalDatabase
     Task<IReadOnlyList<PosOrder>> GetOrdersAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PosOrderItem>> GetOrderItemsAsync(string orderId, CancellationToken cancellationToken = default);
     Task ApplyRemoteOrderAsync(PosOrder order, IReadOnlyList<PosOrderItem> items, PosPayment? payment, PosKotTicket kot, CancellationToken cancellationToken = default);
+    Task MarkOrderSyncedAsync(string orderId, CancellationToken cancellationToken = default);
 }
