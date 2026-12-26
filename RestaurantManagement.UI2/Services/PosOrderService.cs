@@ -1,0 +1,58 @@
+using System.Text.Json;
+using RestaurantManagement.UI2.Models;
+
+namespace RestaurantManagement.UI2.Services;
+
+public sealed record PosOrderLineInput(string MenuItemId, string Name, string FoodType, int Quantity, decimal UnitPrice, string? Variant = null, string? AddOnsJson = null, string? Notes = null);
+public sealed record CreatePosOrderInput(string OrderType, string? TableId, string? CustomerName, decimal TaxPercent, decimal Discount, IReadOnlyList<PosOrderLineInput> Items, string? PaymentMethod = null);
+public interface IPosOrderService
+{
+    Task<PosOrder> CreateOrderAsync(CreatePosOrderInput input, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PosOrder>> GetOrdersAsync(CancellationToken cancellationToken = default);
+}
+
+public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    public async Task<PosOrder> CreateOrderAsync(CreatePosOrderInput input, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (input.Items is null || input.Items.Count == 0) throw new ArgumentException("An order must contain at least one item.");
+        if (input.Items.Any(x => string.IsNullOrWhiteSpace(x.Name) || x.Quantity < 1 || x.UnitPrice < 0))
+            throw new ArgumentException("Each order item requires a name, positive quantity and non-negative price.");
+        if (input.TaxPercent is < 0 or > 100 || input.Discount < 0) throw new ArgumentException("Tax or discount is invalid.");
+        if (input.OrderType is not ("DineIn" or "Takeaway" or "Delivery" or "Online")) throw new ArgumentException("Unsupported order type.");
+        if (input.OrderType == "DineIn" && string.IsNullOrWhiteSpace(input.TableId)) throw new ArgumentException("Select a table for dine-in orders.");
+
+        static long Minor(decimal amount) => decimal.ToInt64(decimal.Round(amount * 100m, 0, MidpointRounding.AwayFromZero));
+        var items = input.Items.Select(x =>
+        {
+            var unit = Minor(x.UnitPrice);
+            return new PosOrderItem { MenuItemId = x.MenuItemId, Name = x.Name.Trim(), FoodType = x.FoodType, Quantity = x.Quantity,
+                UnitPriceMinor = unit, LineTotalMinor = checked(unit * x.Quantity), Variant = x.Variant, AddOnsJson = x.AddOnsJson, Notes = x.Notes };
+        }).ToList();
+        var subtotal = items.Sum(x => x.LineTotalMinor);
+        var discount = Minor(input.Discount);
+        if (discount > subtotal) throw new ArgumentException("Discount cannot exceed the subtotal.");
+        var tax = Minor(decimal.Round((subtotal - discount) / 100m * input.TaxPercent / 100m, 2, MidpointRounding.AwayFromZero));
+        var order = new PosOrder
+        {
+            OrderNumber = $"SD-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..5].ToUpperInvariant()}",
+            OrderType = input.OrderType, TableId = input.TableId, CustomerName = input.CustomerName,
+            SubtotalMinor = subtotal, TaxMinor = tax, DiscountMinor = discount, TotalMinor = checked(subtotal - discount + tax)
+        };
+        foreach (var item in items) item.OrderId = order.Id;
+        var payment = string.IsNullOrWhiteSpace(input.PaymentMethod) ? null : new PosPayment
+        {
+            OrderId = order.Id, Method = input.PaymentMethod.Trim(), AmountMinor = order.TotalMinor,
+            Status = input.PaymentMethod.Equals("Cash", StringComparison.OrdinalIgnoreCase) ? "Recorded" : "Pending"
+        };
+        var kot = new PosKotTicket { OrderId = order.Id, TicketNumber = $"KOT-{order.OrderNumber}" };
+        var payload = new { order, items, payment, kot };
+        var outbox = new OutboxMessage { AggregateType = "PosOrder", AggregateId = order.Id, Operation = "CreateOrder", PayloadJson = JsonSerializer.Serialize(payload, JsonOptions) };
+        await database.SaveOrderAggregateAsync(order, items, payment, kot, outbox, cancellationToken);
+        return order;
+    }
+
+    public Task<IReadOnlyList<PosOrder>> GetOrdersAsync(CancellationToken cancellationToken = default) => database.GetOrdersAsync(cancellationToken);
+}
