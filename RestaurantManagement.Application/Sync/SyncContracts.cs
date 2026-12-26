@@ -21,3 +21,7 @@ public sealed record SyncPushResponse(
     int AlreadyProcessed,
     IReadOnlyList<SyncOperationResult> Results,
     DateTimeOffset ProcessedAtUtc);
+
+public sealed record SyncPullChange(long Cursor, Guid OperationId, string DeviceId, string EntityType,
+    string EntityId, string Operation, JsonElement Payload, DateTimeOffset OccurredAtUtc);
+public sealed record SyncPullResponse(IReadOnlyList<SyncPullChange> Changes, long NextCursor, bool HasMore);
