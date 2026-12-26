@@ -18,6 +18,31 @@ public partial class ThemeSettingsPage : ContentPage
         };
     }
 
+    private async void OnChooseProfileImageClicked(object sender, EventArgs e)
+    {
+        ProfileImageStatus.IsVisible = false;
+        try
+        {
+            var file = await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = "Choose owner profile image",
+                FileTypes = FilePickerFileType.Images
+            });
+            if (file is null) return;
+
+            await using var stream = await file.OpenReadAsync();
+            await _authenticationService.UploadProfileImageAsync(stream, file.FileName,
+                string.IsNullOrWhiteSpace(file.ContentType) ? "image/jpeg" : file.ContentType);
+            ProfileImageStatus.Text = "Profile image saved successfully.";
+            ProfileImageStatus.IsVisible = true;
+        }
+        catch (Exception ex)
+        {
+            ProfileImageStatus.Text = $"Could not save profile image: {ex.Message}";
+            ProfileImageStatus.IsVisible = true;
+        }
+    }
+
     private void OnThemeChanged(object sender, EventArgs e)
     {
         var theme = ThemePicker.SelectedIndex switch
