@@ -95,12 +95,13 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
                         TRY_CONVERT(DATETIME2(7), JSON_VALUE(@Payload, '$.payment.createdUtc'), 127);
 
                 INSERT dbo.PosKotTickets
-                    (OwnerId, LocalKotId, LocalOrderId, TicketNumber, KitchenStation, Status, CreatedUtc)
+                    (OwnerId, LocalKotId, LocalOrderId, TicketNumber, KitchenStation, Status, CreatedUtc, UpdatedAtUtc)
                 SELECT @OwnerId, JSON_VALUE(@Payload, '$.kot.id'), @LocalOrderId,
                     JSON_VALUE(@Payload, '$.kot.ticketNumber'),
                     COALESCE(JSON_VALUE(@Payload, '$.kot.kitchenStation'), N'Main'),
                     COALESCE(JSON_VALUE(@Payload, '$.kot.status'), N'Pending'),
-                    TRY_CONVERT(DATETIME2(7), JSON_VALUE(@Payload, '$.kot.createdUtc'), 127);
+                    TRY_CONVERT(DATETIME2(7), JSON_VALUE(@Payload, '$.kot.createdUtc'), 127),
+                    TRY_CONVERT(DATETIME2(7), JSON_VALUE(@Payload, '$.kot.updatedUtc'), 127);
             END
             """;
         AddParameter(command, "@OwnerId", DbType.Guid, ownerId);
