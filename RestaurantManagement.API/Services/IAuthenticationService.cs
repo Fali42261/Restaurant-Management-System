@@ -2,8 +2,14 @@ namespace SwapDigit.Api.Services;
 
 public interface IAuthenticationService
 {
-    Task<LoginResult?> LoginAsync(string email, string password, CancellationToken cancellationToken);
+    Task<AuthenticationResult> RegisterOwnerAsync(RegisterOwnerRequest request, CancellationToken cancellationToken);
+    Task<AuthenticationResult?> LoginAsync(string identifier, string password, CancellationToken cancellationToken);
+    Task<OwnerProfile?> GetProfileAsync(Guid ownerId, CancellationToken cancellationToken);
+    Task ChangePasswordAsync(Guid ownerId, ChangePasswordRequest request, CancellationToken cancellationToken);
 }
 
-public sealed record LoginResult(string AccessToken, string TokenType, DateTimeOffset ExpiresAtUtc,
-    string Email, string Role);
+public sealed record RegisterOwnerRequest(string FullName, string Email, string MobileNumber, string Password);
+public sealed record LoginRequest(string Identifier, string Password);
+public sealed record ChangePasswordRequest(string Identifier, string CurrentPassword, string NewPassword, string ConfirmPassword);
+public sealed record OwnerProfile(Guid OwnerId, string FullName, string Email, string MobileNumber, string Initials);
+public sealed record AuthenticationResult(string AccessToken, string TokenType, DateTimeOffset ExpiresAtUtc, OwnerProfile User);
