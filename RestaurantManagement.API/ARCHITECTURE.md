@@ -18,6 +18,7 @@
 - **FloorTable:** Migrated to `Modules/FloorTable/Controllers`, `Services` and `Repositories`. Floor and table SQL/business rules have been removed from RestaurantController.
 - **Reports:** ReportsController delegates to ReportsService; ReportsRepository owns stored-procedure access.
 - **Catalog:** Migrated to `CatalogController -> CatalogService -> ICatalogRepository/CatalogRepository -> ISqlRepository`. Controller now handles HTTP mapping only; validation and catalog workflows are in the service; SQL is in the repository.
+- **Notifications:** Migrated to `NotificationsController -> NotificationService -> INotificationRepository/NotificationRepository -> ISqlRepository`. Controller handles HTTP mapping; read/unread workflows are in the service; SQL is in the repository.
 - **Remaining modules to migrate:** Inventory, Notifications, POS/Billing, Orders, Reservations, KOT, Restaurants, Roles, Settings/Subscriptions, Support and Users.
 
 ## Rules for future changes
