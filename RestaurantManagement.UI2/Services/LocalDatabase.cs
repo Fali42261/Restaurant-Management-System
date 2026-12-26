@@ -56,18 +56,18 @@ public sealed class LocalDatabase : ILocalDatabase
             connection.Insert(outbox);
         });
     }
-    public async Task<IReadOnlyList<PosOrder>> GetOrdersAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<PosOrder>> GetOrdersAsync(string ownerId, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken); cancellationToken.ThrowIfCancellationRequested();
-        return await _connection.Table<PosOrder>().OrderByDescending(x => x.CreatedUtc).ToListAsync();
+        return await _connection.Table<PosOrder>().Where(x => x.OwnerId == ownerId).OrderByDescending(x => x.CreatedUtc).ToListAsync();
     }
 
 
-    public async Task<IReadOnlyList<PosKotTicket>> GetKotTicketsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<PosKotTicket>> GetKotTicketsAsync(string ownerId, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        return await _connection.Table<PosKotTicket>().OrderBy(x => x.CreatedUtc).ToListAsync();
+        return await _connection.Table<PosKotTicket>().Where(x => x.OwnerId == ownerId).OrderBy(x => x.CreatedUtc).ToListAsync();
     }
 
     public async Task SaveKotStatusAsync(PosKotTicket ticket, OutboxMessage outbox, CancellationToken cancellationToken = default)
@@ -81,21 +81,21 @@ public sealed class LocalDatabase : ILocalDatabase
         });
     }
 
-    public async Task ApplyRemoteKotStatusAsync(string kotId, string status, DateTime updatedUtc, CancellationToken cancellationToken = default)
+    public async Task ApplyRemoteKotStatusAsync(string kotId, string status, DateTime updatedUtc, string ownerId, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        var ticket = await _connection.FindAsync<PosKotTicket>(kotId);
+        var ticket = await _connection.Table<PosKotTicket>().Where(x => x.Id == kotId && x.OwnerId == ownerId).FirstOrDefaultAsync();
         if (ticket is null || ticket.UpdatedUtc >= updatedUtc) return;
         ticket.Status = status;
         ticket.UpdatedUtc = updatedUtc;
         await _connection.UpdateAsync(ticket);
     }
-    public async Task MarkOrderSyncedAsync(string orderId, CancellationToken cancellationToken = default)
+    public async Task MarkOrderSyncedAsync(string orderId, string ownerId, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        var order = await _connection.FindAsync<PosOrder>(orderId);
+        var order = await _connection.Table<PosOrder>().Where(x => x.Id == orderId && x.OwnerId == ownerId).FirstOrDefaultAsync();
         if (order is null) return;
         order.SyncStatus = "Synced";
         await _connection.UpdateAsync(order);
@@ -106,13 +106,16 @@ public sealed class LocalDatabase : ILocalDatabase
             await _connection.UpdateAsync(bill);
         }
     }
-    public async Task ApplyRemoteOrderAsync(PosOrder order, IReadOnlyList<PosOrderItem> items, PosBill bill, PosPayment? payment, PosKotTicket kot, CancellationToken cancellationToken = default)
+    public async Task ApplyRemoteOrderAsync(PosOrder order, IReadOnlyList<PosOrderItem> items, PosBill bill, PosPayment? payment, PosKotTicket kot, string ownerId, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         await _connection.RunInTransactionAsync(connection =>
         {
             if (connection.Find<PosOrder>(order.Id) is not null) return;
+            order.OwnerId = ownerId;
+            bill.OwnerId = ownerId;
+            kot.OwnerId = ownerId;
             order.SyncStatus = "Synced";
             connection.Insert(order);
             bill.SyncStatus = "Synced";
