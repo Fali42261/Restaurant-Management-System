@@ -73,6 +73,8 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
                 {
                     item.Status = "Synced";
                     item.LastError = null;
+                    if (item.AggregateType == "PosOrder")
+                        await queueDatabase.MarkOrderSyncedAsync(item.AggregateId, cancellationToken);
                 }
                 else
                 {
