@@ -1,4 +1,5 @@
 using RestaurantManagement.UI2.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace RestaurantManagement.UI2;
 
@@ -6,12 +7,19 @@ public partial class LoginPage : ContentPage
 {
     private readonly IAuthenticationService _authenticationService;
     private readonly IOutboxSyncService _outboxSyncService;
+    private readonly IServiceProvider _services;
 
-    public LoginPage(IAuthenticationService authenticationService, IOutboxSyncService outboxSyncService)
+    public LoginPage(IAuthenticationService authenticationService, IOutboxSyncService outboxSyncService, IServiceProvider services)
     {
         InitializeComponent();
         _authenticationService = authenticationService;
         _outboxSyncService = outboxSyncService;
+        _services = services;
+    }
+
+    private async void OnRegisterClicked(object sender, EventArgs e)
+    {
+        await Navigation.PushAsync(_services.GetRequiredService<RegisterOwnerPage>());
     }
 
     private async void OnSignInClicked(object sender, EventArgs e)
