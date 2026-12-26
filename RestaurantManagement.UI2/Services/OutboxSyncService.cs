@@ -141,7 +141,9 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
         }
     }
 
-    private sealed record SyncPullResponse(IReadOnlyList<SyncPullChange> Changes, long NextCursor, bool HasMore);\n    private sealed record SyncPullChange(long Cursor, Guid OperationId, string DeviceId, string EntityType, string EntityId, string Operation, JsonElement Payload, DateTimeOffset OccurredAtUtc);\n    private sealed record SyncPushResponse(int Received, int Accepted, int AlreadyProcessed,
+    private sealed record SyncPullResponse(IReadOnlyList<SyncPullChange> Changes, long NextCursor, bool HasMore);
+    private sealed record SyncPullChange(long Cursor, Guid OperationId, string DeviceId, string EntityType, string EntityId, string Operation, JsonElement Payload, DateTimeOffset OccurredAtUtc);
+    private sealed record SyncPushResponse(int Received, int Accepted, int AlreadyProcessed,
         IReadOnlyList<SyncOperationResult> Results, DateTimeOffset ProcessedAtUtc);
     private sealed record SyncOperationResult(Guid OperationId, string Status);
 }
