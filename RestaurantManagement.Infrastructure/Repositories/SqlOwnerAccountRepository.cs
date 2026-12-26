@@ -19,10 +19,7 @@ public sealed class SqlOwnerAccountRepository(IUnitOfWork unitOfWork) : IOwnerAc
         Add(command, "@NormalizedMobileNumber", DbType.String, owner.NormalizedMobileNumber, 20);
         Add(command, "@PasswordHash", DbType.String, owner.PasswordHash, 500);
         await unitOfWork.OpenAsync(cancellationToken);
-        try
-        {
-            await command.ExecuteNonQueryAsync(cancellationToken);
-        }
+        try { await command.ExecuteNonQueryAsync(cancellationToken); }
         catch (SqlException ex) when (ex.Number is 2601 or 2627 or 50001)
         {
             throw new OwnerAlreadyExistsException("An account with this email or mobile number already exists.", ex);
@@ -35,13 +32,20 @@ public sealed class SqlOwnerAccountRepository(IUnitOfWork unitOfWork) : IOwnerAc
     public Task<OwnerAccount?> GetByIdAsync(Guid ownerId, CancellationToken cancellationToken = default) =>
         ReadSingleAsync("dbo.usp_Owner_GetById", "@OwnerId", ownerId, cancellationToken);
 
-    public async Task UpdatePasswordAsync(Guid ownerId, string passwordHash, CancellationToken cancellationToken = default)
+    public Task UpdatePasswordAsync(Guid ownerId, string passwordHash, CancellationToken cancellationToken = default) =>
+        ExecuteOwnerProcedureAsync("dbo.usp_Owner_UpdatePassword", ownerId, "@PasswordHash", passwordHash, DbType.String, 500, cancellationToken);
+
+    public Task UpdateProfileImageAsync(Guid ownerId, byte[] image, CancellationToken cancellationToken = default) =>
+        ExecuteOwnerProcedureAsync("dbo.usp_Owner_UpdateProfileImage", ownerId, "@ProfileImage", image, DbType.Binary, -1, cancellationToken);
+
+    private async Task ExecuteOwnerProcedureAsync(string procedure, Guid ownerId, string parameterName,
+        object value, DbType type, int size, CancellationToken cancellationToken)
     {
         await using var command = unitOfWork.Connection.CreateCommand();
         command.CommandType = CommandType.StoredProcedure;
-        command.CommandText = "dbo.usp_Owner_UpdatePassword";
+        command.CommandText = procedure;
         Add(command, "@OwnerId", DbType.Guid, ownerId);
-        Add(command, "@PasswordHash", DbType.String, passwordHash, 500);
+        Add(command, parameterName, type, value, size);
         await unitOfWork.OpenAsync(cancellationToken);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
@@ -55,6 +59,7 @@ public sealed class SqlOwnerAccountRepository(IUnitOfWork unitOfWork) : IOwnerAc
         await unitOfWork.OpenAsync(cancellationToken);
         await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellationToken);
         if (!await reader.ReadAsync(cancellationToken)) return null;
+        var imageOrdinal = reader.GetOrdinal("ProfileImage");
         return new OwnerAccount(
             reader.GetGuid(reader.GetOrdinal("OwnerId")),
             reader.GetString(reader.GetOrdinal("FullName")),
@@ -63,7 +68,8 @@ public sealed class SqlOwnerAccountRepository(IUnitOfWork unitOfWork) : IOwnerAc
             reader.GetString(reader.GetOrdinal("MobileNumber")),
             reader.GetString(reader.GetOrdinal("NormalizedMobileNumber")),
             reader.GetString(reader.GetOrdinal("PasswordHash")),
-            reader.GetBoolean(reader.GetOrdinal("IsActive")));
+            reader.GetBoolean(reader.GetOrdinal("IsActive")),
+            reader.IsDBNull(imageOrdinal) ? null : (byte[])reader.GetValue(imageOrdinal));
     }
 
     private static void Add(System.Data.Common.DbCommand command, string name, DbType type, object value, int size = 0)
@@ -72,7 +78,7 @@ public sealed class SqlOwnerAccountRepository(IUnitOfWork unitOfWork) : IOwnerAc
         parameter.ParameterName = name;
         parameter.DbType = type;
         parameter.Value = value;
-        if (size > 0) parameter.Size = size;
+        if (size != 0) parameter.Size = size;
         command.Parameters.Add(parameter);
     }
 }
