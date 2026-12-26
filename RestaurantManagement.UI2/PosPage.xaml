@@ -26,9 +26,10 @@
             <CollectionView x:Name="CartList" HeightRequest="150" SelectionMode="None">
                 <CollectionView.ItemTemplate>
                     <DataTemplate>
-                        <Grid ColumnDefinitions="*,Auto" Padding="8">
-                            <Label Text="{Binding Name}" TextColor="{DynamicResource TextPrimary}" />
-                            <Label Grid.Column="1" Text="{Binding DisplayPrice}" TextColor="{DynamicResource TextPrimary}" />
+                        <Grid ColumnDefinitions="Auto,*,Auto" Padding="8" ColumnSpacing="8">
+                            <Label Text="{Binding FoodType}" TextColor="{Binding FoodTypeColor}" FontSize="10" FontAttributes="Bold" />
+                            <Label Grid.Column="1" Text="{Binding Name}" TextColor="{DynamicResource TextPrimary}" />
+                            <Label Grid.Column="2" Text="{Binding DisplayPrice}" TextColor="{DynamicResource TextPrimary}" />
                         </Grid>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
