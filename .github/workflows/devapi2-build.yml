@@ -21,6 +21,8 @@ jobs:
           test -s RestaurantManagement.API/DatabaseScripts/002_OwnerIndexes.sql
           test -s RestaurantManagement.API/DatabaseScripts/003_OwnerStoredProcedures.sql
           test -s RestaurantManagement.API/DatabaseScripts/004_SyncInbox.sql
+          test -s RestaurantManagement.API/DatabaseScripts/006_OwnerProfileImage.sql
+          test -s RestaurantManagement.API/DatabaseScripts/007_OwnerProfileImageProcedures.sql
       - name: Restore API and project references
         run: dotnet restore RestaurantManagement.API/RestaurantManagement.API.csproj
       - name: Build API and all referenced layers
