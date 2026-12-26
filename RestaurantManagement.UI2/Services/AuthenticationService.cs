@@ -11,12 +11,31 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         using var response = await httpClient.PostAsJsonAsync(ApiClientConfiguration.Routes.Login,
             new { identifier, password }, cancellationToken);
         if (!response.IsSuccessStatusCode) return false;
-
         var result = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
         if (string.IsNullOrWhiteSpace(result?.AccessToken)) return false;
-
         await SecureStorage.Default.SetAsync(ApiClientConfiguration.AccessTokenStorageKey, result.AccessToken);
         return true;
+    }
+
+    public async Task<bool> RegisterOwnerAsync(RegisterOwnerInput input, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync(ApiClientConfiguration.Routes.RegisterOwner, input, cancellationToken);
+        if (!response.IsSuccessStatusCode) return false;
+        var result = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
+        if (string.IsNullOrWhiteSpace(result?.AccessToken)) return false;
+        await SecureStorage.Default.SetAsync(ApiClientConfiguration.AccessTokenStorageKey, result.AccessToken);
+        return true;
+    }
+
+    public async Task<OwnerProfile?> GetProfileAsync(CancellationToken cancellationToken = default)
+    {
+        var token = await GetTokenAsync();
+        if (string.IsNullOrWhiteSpace(token)) return null;
+        using var request = new HttpRequestMessage(HttpMethod.Get, ApiClientConfiguration.Routes.Profile);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<OwnerProfile>(cancellationToken: cancellationToken);
     }
 
     public async Task UploadProfileImageAsync(Stream imageStream, string fileName, string contentType, CancellationToken cancellationToken = default)
@@ -33,9 +52,7 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         response.EnsureSuccessStatusCode();
     }
 
-    public Task<string?> GetTokenAsync() =>
-        SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
-
+    public Task<string?> GetTokenAsync() => SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
     public Task LogoutAsync()
     {
         SecureStorage.Default.Remove(ApiClientConfiguration.AccessTokenStorageKey);
@@ -43,5 +60,4 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     }
 
     private sealed record LoginResponse(string AccessToken, string TokenType, DateTimeOffset ExpiresAtUtc, OwnerProfile User);
-    private sealed record OwnerProfile(Guid OwnerId, string FullName, string Email, string MobileNumber, string Initials, string? ProfileImageBase64);
 }
