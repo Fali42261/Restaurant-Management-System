@@ -107,7 +107,13 @@ public sealed class AuthenticationService(
         return value.Contains('@') ? value.ToUpperInvariant() : NormalizeMobile(value);
     }
 
-    private static string NormalizeMobile(string mobile) => new(mobile.Where(char.IsDigit).ToArray());
+    private static string NormalizeMobile(string mobile)
+    {
+        var digits = new string(mobile.Where(char.IsDigit).ToArray());
+        if (digits.Length == 14 && digits.StartsWith("0091", StringComparison.Ordinal)) return digits[4..];
+        if (digits.Length == 12 && digits.StartsWith("91", StringComparison.Ordinal)) return digits[2..];
+        return digits;
+    }
 
     private static void ValidateOwner(RegisterOwnerRequest request)
     {
