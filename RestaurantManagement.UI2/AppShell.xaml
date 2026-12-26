@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell x:Class="RestaurantManagement.UI2.AppShell"
+ xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+ xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+ xmlns:local="clr-namespace:RestaurantManagement.UI2"
+ FlyoutBehavior="Flyout" FlyoutWidth="260"
+ Shell.BackgroundColor="{StaticResource Surface}"
+ Shell.ForegroundColor="{StaticResource TextPrimary}"
+ Shell.TitleColor="{StaticResource TextPrimary}">
+ <FlyoutItem Title="Dashboard" Route="dashboard">
+  <ShellContent Title="Overview" ContentTemplate="{DataTemplate local:MainPage}" />
+ </FlyoutItem>
+ <FlyoutItem Title="Point of Sale" Route="pos"><ShellContent Title="Billing"><ShellContent.Content><ContentPage Title="Point of Sale"><Grid Padding="24" BackgroundColor="{StaticResource AppBackground}"><VerticalStackLayout Spacing="8" VerticalOptions="Center" HorizontalOptions="Center"><Label Text="Point of Sale" FontSize="24" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" /><Label Text="Billing workspace will be delivered in the POS module phase." TextColor="{StaticResource TextMuted}" /></VerticalStackLayout></Grid></ContentPage></ShellContent.Content></ShellContent></FlyoutItem>
+ <FlyoutItem Title="Orders" Route="orders"><ShellContent Title="Order Management"><ShellContent.Content><ContentPage Title="Orders"><Grid Padding="24" BackgroundColor="{StaticResource AppBackground}"><Label Text="Order Management" FontSize="24" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" HorizontalOptions="Center" VerticalOptions="Center" /></Grid></ContentPage></ShellContent.Content></ShellContent></FlyoutItem>
+ <FlyoutItem Title="Kitchen (KOT)" Route="kitchen"><ShellContent Title="Kitchen"><ShellContent.Content><ContentPage Title="Kitchen (KOT)"><Grid Padding="24" BackgroundColor="{StaticResource AppBackground}"><Label Text="Kitchen Display (KOT)" FontSize="24" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" HorizontalOptions="Center" VerticalOptions="Center" /></Grid></ContentPage></ShellContent.Content></ShellContent></FlyoutItem>
+ <FlyoutItem Title="Menu Management" Route="menu"><ShellContent Title="Menu"><ShellContent.Content><ContentPage Title="Menu Management"><Grid Padding="24" BackgroundColor="{StaticResource AppBackground}"><Label Text="Menu Management" FontSize="24" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" HorizontalOptions="Center" VerticalOptions="Center" /></Grid></ContentPage></ShellContent.Content></ShellContent></FlyoutItem>
+ <FlyoutItem Title="Floor &amp; Tables" Route="floor-tables"><ShellContent Title="Floor &amp; Tables"><ShellContent.Content><ContentPage Title="Floor &amp; Tables"><Grid Padding="24" BackgroundColor="{StaticResource AppBackground}"><Label Text="Floor &amp; Table Management" FontSize="24" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" HorizontalOptions="Center" VerticalOptions="Center" /></Grid></ContentPage></ShellContent.Content></ShellContent></FlyoutItem>
+ <FlyoutItem Title="Inventory" Route="inventory"><ShellContent Title="Inventory"><ShellContent.Content><ContentPage Title="Inventory"><Grid Padding="24" BackgroundColor="{StaticResource AppBackground}"><Label Text="Inventory Management" FontSize="24" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" HorizontalOptions="Center" VerticalOptions="Center" /></Grid></ContentPage></ShellContent.Content></ShellContent></FlyoutItem>
+ <FlyoutItem Title="Reports" Route="reports"><ShellContent Title="Reports"><ShellContent.Content><ContentPage Title="Reports"><Grid Padding="24" BackgroundColor="{StaticResource AppBackground}"><Label Text="Reports &amp; Analytics" FontSize="24" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" HorizontalOptions="Center" VerticalOptions="Center" /></Grid></ContentPage></ShellContent.Content></ShellContent></FlyoutItem>
+ <FlyoutItem Title="Settings" Route="settings"><ShellContent Title="Settings"><ShellContent.Content><ContentPage Title="Settings"><Grid Padding="24" BackgroundColor="{StaticResource AppBackground}"><Label Text="Restaurant Settings" FontSize="24" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" HorizontalOptions="Center" VerticalOptions="Center" /></Grid></ContentPage></ShellContent.Content></ShellContent></FlyoutItem>
+</Shell>
