@@ -619,87 +619,66 @@
                         </CollectionView>
                     </VerticalStackLayout>
 
-                    <VerticalStackLayout IsVisible="{Binding IsMenuManagementSection}" Spacing="12">
+                    <VerticalStackLayout IsVisible="{Binding IsMenuManagementSection}" Spacing="14">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                             <VerticalStackLayout Spacing="3">
-                                <Label Text="Menu Management" FontSize="25" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" />
-                                <Label Text="Manage categories and dishes for your restaurant." FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
+                                <Label Text="Menu Management" FontSize="25" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#102A43, Dark=#EAF2F8}" />
+                                <Label Text="Manage your restaurant menu items." FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" />
                             </VerticalStackLayout>
-                            <Button Grid.Column="1" Text="↻ Refresh" Clicked="RefreshMenuClicked" BackgroundColor="#EAF5EE" TextColor="#168451" FontSize="11" Padding="12,7" VerticalOptions="Center"/>
+                            <Button Grid.Column="1" Text="↻ Refresh" Clicked="RefreshMenuClicked" BackgroundColor="{AppThemeBinding Light=#E6F4F3, Dark=#123B40}" TextColor="{AppThemeBinding Light=#087F8C, Dark=#69D4D0}" FontSize="11" Padding="12,7" VerticalOptions="Center"/>
                         </Grid>
-                        <Grid x:Name="MenuManagementWorkspace" ColumnDefinitions="230,*" ColumnSpacing="14" RowDefinitions="Auto">
-                            <Border x:Name="MenuCategoriesPanel" Grid.Column="0" Style="{StaticResource DashboardCardStyle}" Padding="12">
-                                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <Label Text="Dishes Category" FontSize="17" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" VerticalTextAlignment="Center"/>
-                                        <Label Grid.Column="1" Text="{Binding MenuCategoryCount}" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
-                                    </Grid>
-                                    <CollectionView Grid.Row="1" x:Name="MenuCategoryList" ItemsSource="{Binding MenuCategories}" SelectionMode="Single" SelectionChanged="MenuCategorySelectionChanged">
-                                        <CollectionView.ItemsLayout><LinearItemsLayout Orientation="Vertical" ItemSpacing="7"/></CollectionView.ItemsLayout>
-                                        <CollectionView.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#263A5E}" StrokeThickness="1" StrokeShape="RoundRectangle 9" Padding="9" BackgroundColor="{AppThemeBinding Light=White, Dark=#172554}">
-                                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="3">
-                                                        <Label Text="{Binding .}" FontSize="12" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" VerticalTextAlignment="Center" LineBreakMode="TailTruncation"/>
-                                                        <Button Grid.Column="1" Text="✎" Clicked="EditMenuCategoryClicked" CommandParameter="{Binding .}" FontSize="11" Padding="5,2" BackgroundColor="Transparent" TextColor="#2563EB"/>
-                                                        <Button Grid.Column="2" Text="×" Clicked="DeleteMenuCategoryClicked" CommandParameter="{Binding .}" FontSize="14" Padding="5,2" BackgroundColor="Transparent" TextColor="#BE123C"/>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </CollectionView.ItemTemplate>
-                                    </CollectionView>
-                                    <Button Grid.Row="2" Text="＋ Add New Category" Clicked="AddMenuCategoryClicked" BackgroundColor="#168451" TextColor="White" FontSize="12" Padding="10,9"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <Label Text="Menu Items" FontSize="21" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#102A43, Dark=#EAF2F8}" VerticalTextAlignment="Center"/>
+                            <Button Grid.Column="1" Text="＋ Add Item" Clicked="AddMenuItemClicked" BackgroundColor="#087F8C" TextColor="White" FontSize="12" FontAttributes="Bold" Padding="16,9" CornerRadius="9"/>
+                        </Grid>
+                        <Grid x:Name="MenuSearchFilterGrid" ColumnDefinitions="*" ColumnSpacing="8">
+                            <Border Style="{StaticResource DashboardCardStyle}" Padding="8">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7">
+                                    <Label Text="⌕" FontSize="19" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
+                                    <Entry Grid.Column="1" Placeholder="Search menu items..." Text="{Binding MenuSearchText}" FontSize="12" HeightRequest="36"/>
                                 </Grid>
                             </Border>
-                            <VerticalStackLayout x:Name="MenuDishesPanel" Grid.Column="1" Spacing="12">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                    <Label Text="Manage Dishes" FontSize="21" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#0F1F45, Dark=#EAF0FF}" VerticalTextAlignment="Center"/>
-                                    <Button Grid.Column="1" Text="＋ Add New Dish" Clicked="AddMenuItemClicked" BackgroundColor="#168451" TextColor="White" FontSize="12" Padding="13,8"/>
-                                </Grid>
-                                <Grid x:Name="MenuSearchFilterGrid" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <Border Style="{StaticResource DashboardCardStyle}" Padding="8">
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7">
-                                            <Label Text="⌕" FontSize="19" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
-                                            <Entry Grid.Column="1" Placeholder="Search dishes..." Text="{Binding MenuSearchText}" FontSize="12" HeightRequest="36"/>
-                                        </Grid>
-                                    </Border>
-                                    <Picker x:Name="MenuAvailabilityFilter" Grid.Column="1" Title="Filter" WidthRequest="125" FontSize="12" SelectedIndexChanged="MenuAvailabilityFilterChanged">
-                                        <Picker.Items><x:String>All dishes</x:String><x:String>Available</x:String><x:String>Unavailable</x:String></Picker.Items>
-                                    </Picker>
-                                </Grid>
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <Label x:Name="SelectedMenuCategoryTitle" Text="All Dishes" FontSize="17" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" VerticalTextAlignment="Center"/>
-                                    <Label Grid.Column="1" Text="{Binding MenuTotalCount, StringFormat='{0} dishes'}" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
-                                </Grid>
-                                <CollectionView x:Name="MenuDishesList" ItemsSource="{Binding FilteredMenuProducts}" SelectionMode="None">
-                                    <CollectionView.ItemsLayout><GridItemsLayout x:Name="MenuDishesItemsLayout" Orientation="Vertical" Span="3" HorizontalItemSpacing="10" VerticalItemSpacing="10"/></CollectionView.ItemsLayout>
-                                    <CollectionView.EmptyView>
-                                        <VerticalStackLayout Padding="18" Spacing="6">
-                                            <Label Text="No dishes found" FontSize="15" FontAttributes="Bold" HorizontalTextAlignment="Center" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
-                                            <Label Text="Add a dish or change your search/filter." FontSize="11" HorizontalTextAlignment="Center" TextColor="{AppThemeBinding Light=#94A3B8, Dark=#7186A8}"/>
-                                        </VerticalStackLayout>
-                                    </CollectionView.EmptyView>
-                                    <CollectionView.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Style="{StaticResource DashboardCardStyle}" Padding="9">
-                                                <VerticalStackLayout Spacing="6">
-                                                    <Image Source="{Binding ImageUrl}" Aspect="AspectFill" HeightRequest="112" BackgroundColor="{AppThemeBinding Light=#EEF2FF, Dark=#172554}"/>
-                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6"><Label Text="{Binding Category}" FontSize="10" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/><Border Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#F0FDF4, Dark=#123B2B}" StrokeThickness="0" StrokeShape="RoundRectangle 5" Padding="6,2"><HorizontalStackLayout Spacing="4"><Ellipse WidthRequest="7" HeightRequest="7" Fill="{Binding FoodTypeDotColor}" VerticalOptions="Center"/><Label Text="{Binding FoodTypeText}" FontSize="9" FontAttributes="Bold" TextColor="{Binding FoodTypeDotColor}"/></HorizontalStackLayout></Border></Grid>
-                                                    <Label Text="{Binding Name}" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#172554, Dark=#EAF0FF}" LineBreakMode="TailTruncation" MaxLines="2"/>
-                                                    <Label Text="{Binding PriceText}" FontSize="13" FontAttributes="Bold" TextColor="#2563EB"/>
-                                                    <Label Text="{Binding AvailabilityText}" FontSize="10" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
-                                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-                                                        <Button Text="Edit" Clicked="EditMenuItemClicked" CommandParameter="{Binding .}" FontSize="10" Padding="6,5" BackgroundColor="#E8EEFF" TextColor="#2563EB"/>
-                                                        <Button Grid.Column="1" Text="Delete" Clicked="DeleteMenuItemClicked" CommandParameter="{Binding .}" FontSize="10" Padding="6,5" BackgroundColor="#FFF1F2" TextColor="#BE123C"/>
-                                                    </Grid>
-                                                </VerticalStackLayout>
-                                            </Border>
-                                        </DataTemplate>
-                                    </CollectionView.ItemTemplate>
-                                </CollectionView>
-                                <Label Text="{Binding MenuLoadStatus}" FontSize="10" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
-                            </VerticalStackLayout>
                         </Grid>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="All Menu Items" FontSize="16" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#243B53, Dark=#EAF2F8}" VerticalTextAlignment="Center"/>
+                            <Label Grid.Column="1" Text="{Binding MenuTotalCount, StringFormat='{0} items'}" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
+                        </Grid>
+                        <CollectionView x:Name="MenuDishesList" ItemsSource="{Binding FilteredMenuProducts}" SelectionMode="None">
+                            <CollectionView.ItemsLayout><GridItemsLayout x:Name="MenuDishesItemsLayout" Orientation="Vertical" Span="3" HorizontalItemSpacing="12" VerticalItemSpacing="12"/></CollectionView.ItemsLayout>
+                            <CollectionView.EmptyView>
+                                <VerticalStackLayout Padding="24" Spacing="7" HorizontalOptions="Center">
+                                    <Label Text="No menu items yet" FontSize="16" FontAttributes="Bold" HorizontalTextAlignment="Center" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
+                                    <Label Text="Select Add Item to create your first menu item." FontSize="12" HorizontalTextAlignment="Center" TextColor="{AppThemeBinding Light=#94A3B8, Dark=#7186A8}"/>
+                                </VerticalStackLayout>
+                            </CollectionView.EmptyView>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource DashboardCardStyle}" Padding="10">
+                                        <VerticalStackLayout Spacing="8">
+                                            <Image Source="{Binding ImageUrl}" Aspect="AspectFill" HeightRequest="132" BackgroundColor="{AppThemeBinding Light=#EAF1F5, Dark=#172B3A}"/>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                <Label Text="{Binding Name}" FontSize="14" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#102A43, Dark=#EAF2F8}" LineBreakMode="TailTruncation" MaxLines="2" VerticalTextAlignment="Center"/>
+                                                <Border Grid.Column="1" BackgroundColor="{Binding FoodTypeDotColor}" StrokeThickness="0" StrokeShape="RoundRectangle 5" Padding="7,3" VerticalOptions="Center">
+                                                    <Label Text="{Binding FoodTypeText}" FontSize="9" FontAttributes="Bold" TextColor="White"/>
+                                                </Border>
+                                            </Grid>
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <Label Text="{Binding Unit}" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
+                                                <Label Grid.Column="1" Text="{Binding PriceText}" FontSize="14" FontAttributes="Bold" TextColor="#087F8C" VerticalTextAlignment="Center"/>
+                                            </Grid>
+                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="7">
+                                                <Border BackgroundColor="{Binding AvailabilityTagColor}" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="8,4" HorizontalOptions="Start">
+                                                    <Label Text="{Binding AvailabilityText}" FontSize="10" FontAttributes="Bold" TextColor="{Binding AvailabilityTextColor}"/>
+                                                </Border>
+                                                <Button Grid.Column="1" Text="✎" Clicked="EditMenuItemClicked" CommandParameter="{Binding .}" FontSize="16" Padding="8,3" BackgroundColor="{AppThemeBinding Light=#E6F4F3, Dark=#123B40}" TextColor="{AppThemeBinding Light=#087F8C, Dark=#69D4D0}" CornerRadius="7"/>
+                                                <Button Grid.Column="2" Text="⌫" Clicked="DeleteMenuItemClicked" CommandParameter="{Binding .}" FontSize="16" Padding="8,3" BackgroundColor="{AppThemeBinding Light=#FFF1F2, Dark=#421D2A}" TextColor="#DC2626" CornerRadius="7"/>
+                                            </Grid>
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                        <Label Text="{Binding MenuLoadStatus}" FontSize="10" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
                     </VerticalStackLayout>
 
                     <VerticalStackLayout IsVisible="{Binding IsSettingsSection}" Spacing="14">
@@ -1478,75 +1457,76 @@
     </Border>
 
     <Grid x:Name="MenuItemPopup" IsVisible="False" BackgroundColor="#77000000" ZIndex="125" Grid.ColumnSpan="2">
-        <Border x:Name="MenuItemPopupCard" BackgroundColor="{AppThemeBinding Light=White, Dark=#111C35}" Stroke="{AppThemeBinding Light=#DCE5F5, Dark=#34466B}" StrokeThickness="1" StrokeShape="RoundRectangle 20" Padding="20" MaximumWidthRequest="900" MaximumHeightRequest="760" HorizontalOptions="Center" VerticalOptions="Center">
-            <ScrollView VerticalScrollBarVisibility="Default"><VerticalStackLayout Spacing="14">
-                <Grid ColumnDefinitions="*,Auto">
-                    <VerticalStackLayout Spacing="3">
-                        <Label x:Name="MenuItemPopupTitle" Text="Add New Dish" FontSize="21" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#93C5FD}"/>
-                        <Label Text="Add item details and upload one or more food photos" FontSize="12" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
-                    </VerticalStackLayout>
-                    <Button Grid.Column="1" Text="✕" Clicked="CancelMenuItemPopup" BackgroundColor="{AppThemeBinding Light=#EEF2FF, Dark=#172554}" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#DCE6FF}" WidthRequest="36" HeightRequest="36" Padding="0"/>
-                </Grid>
-                <BoxView HeightRequest="1" BackgroundColor="{AppThemeBinding Light=#E2E8F0, Dark=#263A5E}"/>
-                <Grid x:Name="MenuItemFormGrid" ColumnDefinitions="*" ColumnSpacing="18">
-                    <VerticalStackLayout x:Name="MenuItemImagePanel" IsVisible="False" Spacing="10">
-                        <Label Text="ITEM IMAGES" FontSize="11" FontAttributes="Bold" CharacterSpacing="1" TextColor="{AppThemeBinding Light=#475569, Dark=#CBD5E1}"/>
-                        <Border Stroke="#B8C9F5" StrokeThickness="1" StrokeShape="RoundRectangle 14" BackgroundColor="{AppThemeBinding Light=#F5F8FF, Dark=#172554}" Padding="12" HeightRequest="205">
-                            <VerticalStackLayout Spacing="10" VerticalOptions="Center" HorizontalOptions="Center">
-                                <Label Text="＋" FontSize="34" TextColor="#2563EB" HorizontalTextAlignment="Center"/>
-                                <Label Text="Upload food photos" FontSize="13" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#1E3A8A, Dark=#DCE6FF}" HorizontalTextAlignment="Center"/>
-                                <Label Text="Select multiple images" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" HorizontalTextAlignment="Center"/>
-                                <Button Text="Choose Images" Clicked="ChooseMenuItemImagesClicked" BackgroundColor="#2563EB" TextColor="White" FontSize="12" Padding="16,8"/>
+        <Border x:Name="MenuItemPopupCard" BackgroundColor="{AppThemeBinding Light=White, Dark=#102A43}" Stroke="{AppThemeBinding Light=#D8E4EA, Dark=#34566A}" StrokeThickness="1" StrokeShape="RoundRectangle 18" Padding="18" MaximumWidthRequest="660" MaximumHeightRequest="760" HorizontalOptions="Center" VerticalOptions="Center">
+            <ScrollView VerticalScrollBarVisibility="Default">
+                <VerticalStackLayout Spacing="13">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <VerticalStackLayout Spacing="3">
+                            <Label x:Name="MenuItemPopupTitle" Text="Add Item" FontSize="21" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#102A43, Dark=#EAF2F8}"/>
+                            <Label Text="Enter item details, unit, price and availability." FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}"/>
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="✕" Clicked="CancelMenuItemPopup" BackgroundColor="{AppThemeBinding Light=#EDF3F5, Dark=#193B50}" TextColor="{AppThemeBinding Light=#243B53, Dark=#EAF2F8}" WidthRequest="36" HeightRequest="36" Padding="0" CornerRadius="8"/>
+                    </Grid>
+                    <BoxView HeightRequest="1" BackgroundColor="{AppThemeBinding Light=#E2E8F0, Dark=#29485B}"/>
+                    <VerticalStackLayout x:Name="MenuItemFieldsPanel" Spacing="11">
+                        <Grid x:Name="MenuItemDetailsGrid" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="10">
+                            <VerticalStackLayout x:Name="MenuItemNameField" Spacing="4">
+                                <Label Text="Item Name *" FontSize="11" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
+                                <Entry x:Name="MenuItemNameEntry" Placeholder="e.g. Milk Tea" BackgroundColor="{AppThemeBinding Light=#F4F7F8, Dark=#193B50}"/>
                             </VerticalStackLayout>
-                        </Border>
-                        <Grid ColumnDefinitions="*,Auto">
-                            <Label x:Name="MenuItemImageCountLabel" Text="No images selected" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#A9B9D5}" VerticalTextAlignment="Center"/>
-                            <Button Grid.Column="1" Text="Clear" Clicked="ClearMenuItemImagesClicked" FontSize="10" Padding="8,3" BackgroundColor="Transparent" TextColor="#2563EB"/>
-                        </Grid>
-                        <ScrollView Orientation="Horizontal" HeightRequest="72">
-                            <HorizontalStackLayout x:Name="MenuItemImagePreview" Spacing="7"/>
-                        </ScrollView>
-                    </VerticalStackLayout>
-                    <VerticalStackLayout x:Name="MenuItemFieldsPanel" Grid.Column="0" Spacing="10">
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                            <VerticalStackLayout Spacing="5">
-                                <Label Text="Item Name" FontSize="11" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
-                                <Entry x:Name="MenuItemNameEntry" Placeholder="e.g. Chicken Biryani" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#172554}"/>
+                            <VerticalStackLayout x:Name="MenuItemQuantityField" Grid.Column="1" Spacing="4">
+                                <Label Text="Quantity *" FontSize="11" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
+                                <Entry x:Name="MenuItemQuantityEntry" Placeholder="e.g. 1 or 500" Keyboard="Numeric" BackgroundColor="{AppThemeBinding Light=#F4F7F8, Dark=#193B50}"/>
                             </VerticalStackLayout>
-                            <VerticalStackLayout Grid.Column="1" Spacing="5">
-                                <Label Text="Category" FontSize="11" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
-                                <Entry x:Name="MenuItemCategoryEntry" Placeholder="e.g. Biryani" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#172554}"/>
-                            </VerticalStackLayout>
-                        </Grid>
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                            <VerticalStackLayout Spacing="5">
-                                <Label Text="Price" FontSize="11" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
-                                <Entry x:Name="MenuItemPriceEntry" Placeholder="Enter price" Keyboard="Numeric" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#172554}"/>
-                            </VerticalStackLayout>
-                            <VerticalStackLayout Spacing="5">
-                                <Label Text="Food Type" FontSize="11" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
-                                <Picker x:Name="MenuItemFoodTypePicker" Title="Select food type" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#172554}"><Picker.Items><x:String>Veg</x:String><x:String>Non-Veg</x:String></Picker.Items></Picker>
-                            </VerticalStackLayout>
-                            <VerticalStackLayout Grid.Column="1" Spacing="5">
-                                <Label Text="Availability" FontSize="11" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
-                                <Picker x:Name="MenuItemAvailabilityPicker" Title="Select availability" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#172554}">
-                                    <Picker.Items><x:String>Available</x:String><x:String>Not Available</x:String></Picker.Items>
+                            <VerticalStackLayout x:Name="MenuItemUnitField" Grid.Row="1" Spacing="4">
+                                <Label Text="Unit *" FontSize="11" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
+                                <Picker x:Name="MenuItemUnitPicker" Title="Select unit" BackgroundColor="{AppThemeBinding Light=#F4F7F8, Dark=#193B50}">
+                                    <Picker.Items><x:String>Cup</x:String><x:String>ML</x:String><x:String>KG</x:String><x:String>Gram</x:String><x:String>Litre</x:String><x:String>Piece</x:String><x:String>Plate</x:String><x:String>Glass</x:String></Picker.Items>
                                 </Picker>
                             </VerticalStackLayout>
+                            <VerticalStackLayout x:Name="MenuItemPriceField" Grid.Row="1" Grid.Column="1" Spacing="4">
+                                <Label Text="Price (₹) *" FontSize="11" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
+                                <Entry x:Name="MenuItemPriceEntry" Placeholder="Enter price" Keyboard="Numeric" BackgroundColor="{AppThemeBinding Light=#F4F7F8, Dark=#193B50}"/>
+                            </VerticalStackLayout>
                         </Grid>
-                        <VerticalStackLayout Spacing="5">
-                            <Label Text="Description" FontSize="11" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
-                            <Editor x:Name="MenuItemDescriptionEntry" Placeholder="Write a short description about this item..." AutoSize="TextChanges" HeightRequest="96" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#172554}"/>
-                            <Entry x:Name="MenuItemImageUrlEntry" Placeholder="Dish image URL (https://...)" Keyboard="Url" BackgroundColor="{AppThemeBinding Light=#F4F7FF, Dark=#172554}"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="Category *" FontSize="11" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
+                                <Picker x:Name="MenuItemCategoryPicker" Title="Select category" BackgroundColor="{AppThemeBinding Light=#F4F7F8, Dark=#193B50}"/>
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Text="+ Add Category" Clicked="AddMenuCategoryFromPopupClicked" BackgroundColor="{AppThemeBinding Light=#E6F4F3, Dark=#123B40}" TextColor="{AppThemeBinding Light=#087F8C, Dark=#69D4D0}" FontSize="11" Padding="10,7" VerticalOptions="End" CornerRadius="8"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="Food Type" FontSize="11" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
+                                <Picker x:Name="MenuItemFoodTypePicker" Title="Veg / Non-Veg" BackgroundColor="{AppThemeBinding Light=#F4F7F8, Dark=#193B50}">
+                                    <Picker.Items><x:String>Veg</x:String><x:String>Non-Veg</x:String></Picker.Items>
+                                </Picker>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="Status" FontSize="11" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                                    <Button x:Name="MenuItemActiveButton" Text="Active" Clicked="MenuItemActiveClicked" BackgroundColor="#087F8C" TextColor="White" FontSize="11" Padding="8,8" CornerRadius="8"/>
+                                    <Button x:Name="MenuItemInactiveButton" Grid.Column="1" Text="Inactive" Clicked="MenuItemInactiveClicked" BackgroundColor="{AppThemeBinding Light=#EDF3F5, Dark=#193B50}" TextColor="{AppThemeBinding Light=#475569, Dark=#CBD5E1}" FontSize="11" Padding="8,8" CornerRadius="8"/>
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Grid>
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Description" FontSize="11" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
+                            <Editor x:Name="MenuItemDescriptionEntry" Placeholder="Add a short item description..." AutoSize="TextChanges" HeightRequest="76" BackgroundColor="{AppThemeBinding Light=#F4F7F8, Dark=#193B50}"/>
                         </VerticalStackLayout>
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="9" Margin="0,5,0,0">
-                            <Label Text="Fields marked for menu setup" FontSize="10" TextColor="{AppThemeBinding Light=#94A3B8, Dark=#7185A8}" VerticalTextAlignment="Center"/>
-                            <Button Grid.Column="1" Text="Cancel" Clicked="CancelMenuItemPopup" BackgroundColor="#E8EEFF" TextColor="#1E40AF" WidthRequest="100"/>
-                            <Button Grid.Column="2" Text="Save Item" Clicked="SaveMenuItemPopup" BackgroundColor="#2563EB" TextColor="White" WidthRequest="115"/>
-                        </Grid>
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Item Image URL" FontSize="11" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}"/>
+                            <Entry x:Name="MenuItemImageUrlEntry" Placeholder="Paste image URL (https://...)" Keyboard="Url" BackgroundColor="{AppThemeBinding Light=#F4F7F8, Dark=#193B50}"/>
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
-                </Grid>
-            </VerticalStackLayout></ScrollView>
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="9" Margin="0,3,0,0">
+                        <Label Text="* Required fields" FontSize="10" TextColor="{AppThemeBinding Light=#94A3B8, Dark=#94A3B8}" VerticalTextAlignment="Center"/>
+                        <Button Grid.Column="1" Text="Cancel" Clicked="CancelMenuItemPopup" BackgroundColor="{AppThemeBinding Light=#EDF3F5, Dark=#193B50}" TextColor="{AppThemeBinding Light=#334155, Dark=#CBD5E1}" WidthRequest="92"/>
+                        <Button Grid.Column="2" Text="Save Item" Clicked="SaveMenuItemPopup" BackgroundColor="#087F8C" TextColor="White" WidthRequest="112" FontAttributes="Bold"/>
+                    </Grid>
+                </VerticalStackLayout>
+            </ScrollView>
         </Border>
     </Grid>
     <Grid x:Name="ManagementPopup" IsVisible="False" BackgroundColor="#66000000" ZIndex="120" Grid.ColumnSpan="2">
