@@ -98,5 +98,6 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
 
 public interface ISyncService
 {
-    Task<SyncPushResponse> PushAsync(SyncPushRequest request, Guid ownerId, CancellationToken cancellationToken);\n    Task<SyncPullResponse> PullAsync(Guid ownerId, long afterCursor, int take, CancellationToken cancellationToken);
+    Task<SyncPushResponse> PushAsync(SyncPushRequest request, Guid ownerId, CancellationToken cancellationToken);
+    Task<SyncPullResponse> PullAsync(Guid ownerId, long afterCursor, int take, CancellationToken cancellationToken);
 }
