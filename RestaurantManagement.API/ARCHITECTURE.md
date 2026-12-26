@@ -15,11 +15,18 @@
 ## Current module migration status
 
 - **Auth:** Existing AuthController -> AuthBusinessLogic -> AuthDataAccess separation is retained. It still needs to be aligned with the new repository interfaces.
-- **FloorTable:** Migrated to `Modules/FloorTable/Controllers`, `Services` and `Repositories`. Floor and table SQL/business rules have been removed from RestaurantController.
-- **Reports:** ReportsController delegates to ReportsService; ReportsRepository owns stored-procedure access.
+- **FloorTable:** `FloorTableController` is in the global `Controllers` folder; `FloorTableService` and `IFloorTableRepository/FloorTableRepository` are in the global `Services` and `Repositories` folders.
+- **Reports:** `ReportsController` delegates to `ReportsService`; `IReportsRepository/ReportsRepository` owns stored-procedure access.
 - **Catalog:** Migrated to `CatalogController -> CatalogService -> ICatalogRepository/CatalogRepository -> ISqlRepository`. Controller now handles HTTP mapping only; validation and catalog workflows are in the service; SQL is in the repository.
 - **Notifications:** Migrated to `NotificationsController -> NotificationService -> INotificationRepository/NotificationRepository -> ISqlRepository`. Controller handles HTTP mapping; read/unread workflows are in the service; SQL is in the repository.
-- **Remaining modules to migrate:** Inventory, Notifications, POS/Billing, Orders, Reservations, KOT, Restaurants, Roles, Settings/Subscriptions, Support and Users.
+- **Remaining modules to migrate:** Inventory, POS/Billing, Orders, Reservations, KOT, Restaurants, Roles, Settings/Subscriptions, Support and Users.
+
+## Target folder layout
+
+- `Controllers/`: HTTP endpoints only.
+- `Services/`: module business rules and orchestration.
+- `Repositories/`: module repository interfaces and SQL implementations.
+- `Modules/`: domain entities and DTOs only; never put Controllers, Services or Repositories under Modules.
 
 ## Rules for future changes
 
