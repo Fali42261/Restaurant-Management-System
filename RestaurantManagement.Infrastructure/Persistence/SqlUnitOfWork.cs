@@ -1,1 +1,77 @@
-using System.Data; using System.Data.Common; using Microsoft.Data.SqlClient; using Microsoft.Extensions.Configuration; using SwapDigit.Application.Abstractions.Persistence; namespace SwapDigit.Infrastructure.Persistence; public sealed class SqlUnitOfWork:IUnitOfWork { private readonly SqlConnection _connection; private SqlTransaction? _transaction; public SqlUnitOfWork(IConfiguration configuration) { var cs=configuration.GetConnectionString("DefaultConnection"); if(string.IsNullOrWhiteSpace(cs)) throw new InvalidOperationException("Configure ConnectionStrings:DefaultConnection using User Secrets or environment variables before using SQL repositories."); _connection=new SqlConnection(cs); } public DbConnection Connection=>_connection; public DbTransaction? CurrentTransaction=>_transaction; public async Task OpenAsync(CancellationToken ct=default) { if(_connection.State!=ConnectionState.Open) await _connection.OpenAsync(ct); } public async Task BeginTransactionAsync(CancellationToken ct=default) { await OpenAsync(ct); if(_transaction is not null) throw new InvalidOperationException("A transaction is already active."); _transaction=(SqlTransaction)await _connection.BeginTransactionAsync(IsolationLevel.ReadCommitted,ct); } public async Task CommitAsync(CancellationToken ct=default) { if(_transaction is null) throw new InvalidOperationException("No active transaction."); await _transaction.CommitAsync(ct); await _transaction.DisposeAsync(); _transaction=null; } public async Task RollbackAsync(CancellationToken ct=default) { if(_transaction is null)return; await _transaction.RollbackAsync(ct); await _transaction.DisposeAsync(); _transaction=null; } public async ValueTask DisposeAsync() { if(_transaction is not null) { try { await _transaction.RollbackAsync(); } finally { await _transaction.DisposeAsync(); _transaction=null; } } await _connection.DisposeAsync(); } }
+using System.Data;
+using System.Data.Common;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
+using SwapDigit.Application.Abstractions.Persistence;
+using SwapDigit.Application.Configuration;
+
+namespace SwapDigit.Infrastructure.Persistence;
+
+public sealed class SqlUnitOfWork : IUnitOfWork
+{
+    private readonly SqlConnection _connection;
+    private SqlTransaction? _transaction;
+
+    public SqlUnitOfWork(IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString(ApiConfiguration.Keys.DefaultConnectionName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+            throw new InvalidOperationException(
+                "Configure the SQL Server connection string using User Secrets or environment variables before accessing persistence.");
+
+        _connection = new SqlConnection(connectionString);
+    }
+
+    public DbConnection Connection => _connection;
+    public DbTransaction? CurrentTransaction => _transaction;
+
+    public async Task OpenAsync(CancellationToken cancellationToken = default)
+    {
+        if (_connection.State != ConnectionState.Open)
+            await _connection.OpenAsync(cancellationToken);
+    }
+
+    public async Task BeginTransactionAsync(CancellationToken cancellationToken = default)
+    {
+        await OpenAsync(cancellationToken);
+        if (_transaction is not null)
+            throw new InvalidOperationException("A transaction is already active.");
+
+        _transaction = (SqlTransaction)await _connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+    }
+
+    public async Task CommitAsync(CancellationToken cancellationToken = default)
+    {
+        if (_transaction is null)
+            throw new InvalidOperationException("No active transaction.");
+
+        await _transaction.CommitAsync(cancellationToken);
+        await _transaction.DisposeAsync();
+        _transaction = null;
+    }
+
+    public async Task RollbackAsync(CancellationToken cancellationToken = default)
+    {
+        if (_transaction is null)
+            return;
+
+        await _transaction.RollbackAsync(cancellationToken);
+        await _transaction.DisposeAsync();
+        _transaction = null;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_transaction is not null)
+        {
+            try { await _transaction.RollbackAsync(); }
+            finally
+            {
+                await _transaction.DisposeAsync();
+                _transaction = null;
+            }
+        }
+
+        await _connection.DisposeAsync();
+    }
+}
