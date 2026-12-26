@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SwapDigit.Application.Abstractions.Persistence;
 using SwapDigit.Application.Configuration;
 
@@ -9,7 +10,7 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.Operations is null || request.Operations.Count < 1 || request.Operations.Count > ApiConfiguration.Defaults.MaximumSyncBatchSize)
-            throw new ArgumentException("A sync batch must contain between 1 and 100 operations.", nameof(request));
+            throw new ArgumentException($"A sync batch must contain between 1 and {ApiConfiguration.Defaults.MaximumSyncBatchSize} operations.", nameof(request));
 
         Validate(request.Operations);
 
