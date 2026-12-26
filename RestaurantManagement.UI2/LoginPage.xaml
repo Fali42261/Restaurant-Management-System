@@ -25,6 +25,7 @@
                        Keyboard="Text" ClearButtonVisibility="WhileEditing" />
                 <Entry x:Name="PasswordEntry" Placeholder="Password" IsPassword="True" />
                 <Label x:Name="ErrorLabel" IsVisible="False" TextColor="#C43D3D" FontSize="12" />
+                <Button Text="Create owner account" Clicked="OnRegisterClicked" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" />
                 <Button x:Name="SignInButton" Text="Sign in" Clicked="OnSignInClicked"
                         BackgroundColor="{DynamicResource Primary}" TextColor="White"
                         CornerRadius="10" HeightRequest="48" />
