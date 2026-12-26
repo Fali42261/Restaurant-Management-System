@@ -47,7 +47,7 @@ public sealed class LocalDatabase : ILocalDatabase
     public async Task<IReadOnlyList<OutboxMessage>> GetPendingOutboxAsync(string ownerId, int take = 100, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken); cancellationToken.ThrowIfCancellationRequested();
-        return await _connection.Table<OutboxMessage>().Where(x => x.OwnerId == ownerId && (x.Status == "Pending" || x.Status == "Failed"))
+        return await _connection.Table<OutboxMessage>().Where(x => x.OwnerId == ownerId && (x.Status == "Pending" || x.Status == "Failed" || x.Status == "Syncing"))
             .OrderBy(x => x.CreatedUtc).Take(Math.Clamp(take, 1, 500)).ToListAsync();
     }
     public async Task UpdateOutboxAsync(OutboxMessage message, CancellationToken cancellationToken = default)
@@ -112,7 +112,7 @@ public sealed class LocalDatabase : ILocalDatabase
         if (order is null) return;
         order.SyncStatus = "Synced";
         await _connection.UpdateAsync(order);
-        var bill = await _connection.Table<PosBill>().Where(x => x.OrderId == orderId).FirstOrDefaultAsync();
+        var bill = await _connection.Table<PosBill>().Where(x => x.OrderId == orderId && x.OwnerId == ownerId).FirstOrDefaultAsync();
         if (bill is not null)
         {
             bill.SyncStatus = "Synced";

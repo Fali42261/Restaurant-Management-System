@@ -42,6 +42,14 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
                 return;
             }
 
+            foreach (var item in pending)
+            {
+                item.Status = "Syncing";
+                item.LastAttemptUtc = now;
+                item.LastError = null;
+                await queue.UpdateAsync(item, cancellationToken);
+            }
+
             var operations = pending.Select(item => new
             {
                 operationId = Guid.Parse(item.Id),
@@ -68,7 +76,13 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
             foreach (var item in pending)
             {
                 if (!Guid.TryParse(item.Id, out var operationId) || !statuses.TryGetValue(operationId, out var status))
+                {
+                    item.Status = "Failed";
+                    item.RetryCount++;
+                    item.LastError = "The server response did not include this operation. It will be retried safely.";
+                    await queue.UpdateAsync(item, cancellationToken);
                     continue;
+                }
 
                 item.LastAttemptUtc = DateTime.UtcNow;
                 if (status is "accepted" or "already-processed")
@@ -96,7 +110,9 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
                 item.RetryCount++;
                 item.LastAttemptUtc = DateTime.UtcNow;
                 item.Status = "Failed";
-                item.LastError = exception.Message;
+                item.LastError = exception is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized }
+                    ? "Authentication expired. Sign in again; this operation remains safely retryable."
+                    : exception.Message;
                 await queue.UpdateAsync(item, CancellationToken.None);
             }
         }
