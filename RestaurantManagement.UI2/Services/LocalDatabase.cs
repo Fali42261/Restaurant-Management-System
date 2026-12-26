@@ -21,11 +21,24 @@ public sealed class LocalDatabase : ILocalDatabase
                 await _connection.CreateTableAsync<PosOrderItem>();
                 await _connection.CreateTableAsync<PosPayment>();
                 await _connection.CreateTableAsync<PosKotTicket>();
+                await EnsureColumnAsync("OutboxMessages", "OwnerId", "TEXT NOT NULL DEFAULT ''");
+                await EnsureColumnAsync("PosOrders", "OwnerId", "TEXT NOT NULL DEFAULT ''");
+                await EnsureColumnAsync("PosBills", "OwnerId", "TEXT NOT NULL DEFAULT ''");
+                await EnsureColumnAsync("PosKotTickets", "OwnerId", "TEXT NOT NULL DEFAULT ''");
+                await EnsureColumnAsync("PosKotTickets", "UpdatedUtc", "TEXT NOT NULL DEFAULT '2000-01-01T00:00:00.0000000Z'");
                 _initialized = true;
             }
         }
         finally { _initializeLock.Release(); }
     }
+
+    private async Task EnsureColumnAsync(string tableName, string columnName, string definition)
+    {
+        var columns = await _connection.GetTableInfoAsync(tableName);
+        if (!columns.Any(column => string.Equals(column.Name, columnName, StringComparison.OrdinalIgnoreCase)))
+            await _connection.ExecuteAsync($"ALTER TABLE {tableName} ADD COLUMN {columnName} {definition}");
+    }
+
     public async Task<int> InsertOutboxAsync(OutboxMessage message, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken); cancellationToken.ThrowIfCancellationRequested();
