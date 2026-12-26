@@ -9,6 +9,8 @@ public interface IPosOrderService
 {
     Task<PosOrder> CreateOrderAsync(CreatePosOrderInput input, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PosOrder>> GetOrdersAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PosKotTicket>> GetKitchenTicketsAsync(CancellationToken cancellationToken = default);
+    Task UpdateKotStatusAsync(string kotId, string status, CancellationToken cancellationToken = default);
 }
 
 public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
@@ -52,6 +54,33 @@ public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
         var outbox = new OutboxMessage { AggregateType = "PosOrder", AggregateId = order.Id, Operation = "CreateOrder", PayloadJson = JsonSerializer.Serialize(payload, JsonOptions) };
         await database.SaveOrderAggregateAsync(order, items, payment, kot, outbox, cancellationToken);
         return order;
+    }
+
+
+    public Task<IReadOnlyList<PosKotTicket>> GetKitchenTicketsAsync(CancellationToken cancellationToken = default) =>
+        database.GetKotTicketsAsync(cancellationToken);
+
+    public async Task UpdateKotStatusAsync(string kotId, string status, CancellationToken cancellationToken = default)
+    {
+        var allowed = new[] { "Pending", "Preparing", "Ready", "Served" };
+        if (!allowed.Contains(status, StringComparer.Ordinal)) throw new ArgumentException("Invalid KOT status.");
+        var tickets = await database.GetKotTicketsAsync(cancellationToken);
+        var ticket = tickets.FirstOrDefault(x => x.Id == kotId) ?? throw new KeyNotFoundException("Kitchen ticket not found.");
+        var validNext = ticket.Status switch
+        {
+            "Pending" => status == "Preparing",
+            "Preparing" => status is "Ready" or "Pending",
+            "Ready" => status == "Served",
+            "Served" => false,
+            _ => false
+        };
+        if (!validNext) throw new InvalidOperationException($"KOT cannot move from {ticket.Status} to {status}.");
+        ticket.Status = status;
+        ticket.UpdatedUtc = DateTime.UtcNow;
+        var payload = new { kotId = ticket.Id, orderId = ticket.OrderId, status = ticket.Status, updatedAtUtc = ticket.UpdatedUtc };
+        var outbox = new OutboxMessage { AggregateType = "PosKotTicket", AggregateId = ticket.Id,
+            Operation = "UpdateStatus", PayloadJson = JsonSerializer.Serialize(payload, JsonOptions) };
+        await database.SaveKotStatusAsync(ticket, outbox, cancellationToken);
     }
 
     private static bool IsJson(string value)
