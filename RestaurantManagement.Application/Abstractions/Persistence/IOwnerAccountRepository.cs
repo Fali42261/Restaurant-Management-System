@@ -9,7 +9,7 @@ public sealed record OwnerAccount(
     string NormalizedMobileNumber,
     string PasswordHash,
     bool IsActive,
-    byte[]? ProfileImage);
+    byte[]? ProfileImage = null);
 
 public interface IOwnerAccountRepository
 {
