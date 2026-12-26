@@ -18,7 +18,6 @@ public static class ApiClientConfiguration
         public const string Login = "api/auth/login";
         public const string RegisterOwner = "api/auth/owner/register";
         public const string Profile = "api/auth/me";
-        public const string ProfileImage = "api/auth/profile-image";
         public const string ChangePassword = "api/auth/change-password";
         public const string Logout = "api/auth/logout";
         public const string SyncPush = "api/sync/push";
