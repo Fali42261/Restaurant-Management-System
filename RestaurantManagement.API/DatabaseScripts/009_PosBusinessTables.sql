@@ -40,6 +40,30 @@ BEGIN
 END;
 GO
 
+
+IF OBJECT_ID(N'dbo.PosBills', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.PosBills
+    (
+        PosBillId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PosBills PRIMARY KEY,
+        OwnerId UNIQUEIDENTIFIER NOT NULL,
+        LocalBillId NVARCHAR(32) NOT NULL,
+        LocalOrderId NVARCHAR(32) NOT NULL,
+        BillNumber NVARCHAR(100) NOT NULL,
+        SubtotalMinor BIGINT NOT NULL,
+        TaxMinor BIGINT NOT NULL,
+        DiscountMinor BIGINT NOT NULL,
+        TotalMinor BIGINT NOT NULL,
+        Status NVARCHAR(30) NOT NULL,
+        CreatedUtc DATETIME2(7) NOT NULL,
+        CONSTRAINT FK_PosBills_Order FOREIGN KEY (OwnerId, LocalOrderId) REFERENCES dbo.PosOrders(OwnerId, LocalOrderId),
+        CONSTRAINT UQ_PosBills_Owner_Local UNIQUE (OwnerId, LocalBillId),
+        CONSTRAINT UQ_PosBills_Owner_Number UNIQUE (OwnerId, BillNumber),
+        CONSTRAINT CK_PosBills_Total CHECK (SubtotalMinor >= 0 AND TaxMinor >= 0 AND DiscountMinor >= 0 AND TotalMinor >= 0)
+    );
+END;
+GO
+
 IF OBJECT_ID(N'dbo.PosOrderItems', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.PosOrderItems
