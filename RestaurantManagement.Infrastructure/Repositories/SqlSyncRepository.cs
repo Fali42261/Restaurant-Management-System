@@ -124,6 +124,8 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
         await using var command = unitOfWork.Connection.CreateCommand();
         command.Transaction = unitOfWork.CurrentTransaction;
         command.CommandText = """
+            IF NOT EXISTS (SELECT 1 FROM dbo.PosKotTickets WHERE OwnerId = @OwnerId AND LocalKotId = @KotId)
+                THROW 50001, 'Kitchen ticket does not exist for this owner.', 1;
             UPDATE dbo.PosKotTickets
             SET Status = @Status, UpdatedAtUtc = @UpdatedAtUtc
             WHERE OwnerId = @OwnerId AND LocalKotId = @KotId AND UpdatedAtUtc < @UpdatedAtUtc;
