@@ -13,6 +13,10 @@ The Auth module is included in script 01. Do not run a separate numbered Auth in
 
 The API does not auto-run SQL scripts. Configure the connection string after running the scripts.
 
+### Menu item units
+
+The Menu Management API stores serving/measurement units in dbo.Products.Unit. Run the additive Unit migration immediately after the dbo.Products table definition in Database/DatabaseScript02/DatabaseScript02.sql against the target database before using the updated API. Existing products are preserved and receive the default value 1 Piece.
+
 ## Local configuration
 
 The checked-in `appsettings.json` keeps the local LocalDB connection string. For local development, run from `RestaurantManagement.API`:
