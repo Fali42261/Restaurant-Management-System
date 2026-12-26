@@ -1,21 +1,19 @@
 using Microsoft.Extensions.DependencyInjection;
+using RestaurantManagement.UI2.Services;
 
 namespace RestaurantManagement.UI2;
 
 public partial class AppShell : Shell
 {
-    public AppShell(IServiceProvider services)
+    // Resolving the coordinator here activates startup and reconnect sync.
+    public AppShell(IServiceProvider services, OutboxSyncCoordinator syncCoordinator)
     {
         InitializeComponent();
 
-        // Resolve pages through MAUI DI so constructor-injected services and
-        // view models are supplied when Shell creates each page.
         LoginShellContent.ContentTemplate =
             new DataTemplate(() => services.GetRequiredService<LoginPage>());
-
         DashboardShellContent.ContentTemplate =
             new DataTemplate(() => services.GetRequiredService<MainPage>());
-
         SettingsShellContent.ContentTemplate =
             new DataTemplate(() => services.GetRequiredService<ThemeSettingsPage>());
     }
