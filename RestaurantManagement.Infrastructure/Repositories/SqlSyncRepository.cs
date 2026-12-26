@@ -19,9 +19,9 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
             ELSE
             BEGIN
                 INSERT INTO dbo.SyncInbox
-                    (OperationId, DeviceId, EntityType, EntityId, PayloadJson, OccurredAtUtc, ReceivedAtUtc)
+                    (OperationId, DeviceId, EntityType, EntityId, Operation, PayloadJson, OccurredAtUtc, ReceivedAtUtc)
                 VALUES
-                    (@OperationId, @DeviceId, @EntityType, @EntityId, @PayloadJson, @OccurredAtUtc, SYSUTCDATETIME());
+                    (@OperationId, @DeviceId, @EntityType, @EntityId, @Operation, @PayloadJson, @OccurredAtUtc, SYSUTCDATETIME());
                 SELECT CAST(1 AS bit);
             END
             """;
@@ -30,6 +30,7 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
         AddParameter(command, "@DeviceId", DbType.String, operation.DeviceId, 100);
         AddParameter(command, "@EntityType", DbType.String, operation.EntityType, 100);
         AddParameter(command, "@EntityId", DbType.String, operation.EntityId, 100);
+        AddParameter(command, "@Operation", DbType.String, operation.Operation, 50);
         AddParameter(command, "@PayloadJson", DbType.String, operation.Payload.GetRawText(), -1);
         AddParameter(command, "@OccurredAtUtc", DbType.DateTimeOffset, operation.OccurredAtUtc);
 
