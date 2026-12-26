@@ -16,10 +16,8 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     public async Task<bool> LoginAsync(string identifier, string password, CancellationToken cancellationToken = default)
     {
         if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
-            throw new InvalidOperationException("Internet is required for a new sign-in. If you have signed in on this device before, choose Continue offline.");
-
-        using var response = await httpClient.PostAsJsonAsync(ApiClientConfiguration.Routes.Login,
-            new { identifier, password }, cancellationToken);
+            throw new InvalidOperationException("Internet is required for a new sign-in. If you have signed in on this device before, choose Use saved offline session.");
+        using var response = await httpClient.PostAsJsonAsync(ApiClientConfiguration.Routes.Login, new { identifier, password }, cancellationToken);
         if (!response.IsSuccessStatusCode) return false;
         var result = await response.Content.ReadFromJsonAsync<LoginResponse>(JsonOptions, cancellationToken);
         if (string.IsNullOrWhiteSpace(result?.AccessToken) || result.User is null) return false;
@@ -31,7 +29,6 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     {
         if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
             throw new InvalidOperationException("Internet connection is required to create an owner account. Registration is never queued as an offline operation.");
-
         using var response = await httpClient.PostAsJsonAsync(ApiClientConfiguration.Routes.RegisterOwner, input, cancellationToken);
         if (!response.IsSuccessStatusCode) return false;
         var result = await response.Content.ReadFromJsonAsync<LoginResponse>(JsonOptions, cancellationToken);
@@ -43,8 +40,6 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     public async Task<bool> ContinueOfflineAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet) return false;
-
         var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
         var ownerId = await SecureStorage.Default.GetAsync(ApiClientConfiguration.OwnerIdStorageKey);
         var cachedProfile = await SecureStorage.Default.GetAsync(CachedProfileKey);
@@ -53,10 +48,8 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
             string.IsNullOrWhiteSpace(cachedProfile) ||
             !DateTimeOffset.TryParse(expiresText, out var expiresAt) || expiresAt <= DateTimeOffset.UtcNow)
             return false;
-
         var profile = JsonSerializer.Deserialize<OwnerProfile>(cachedProfile, JsonOptions);
         if (profile is null || profile.OwnerId.ToString() != ownerId) return false;
-
         await SecureStorage.Default.SetAsync(OfflineSessionKey, "true");
         return true;
     }
@@ -68,7 +61,6 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
             var cached = await SecureStorage.Default.GetAsync(CachedProfileKey);
             return string.IsNullOrWhiteSpace(cached) ? null : JsonSerializer.Deserialize<OwnerProfile>(cached, JsonOptions);
         }
-
         var token = await GetTokenAsync();
         if (string.IsNullOrWhiteSpace(token)) return null;
         using var request = new HttpRequestMessage(HttpMethod.Get, ApiClientConfiguration.Routes.Profile);
@@ -85,7 +77,6 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     {
         if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
             throw new InvalidOperationException("Password cannot be changed offline. Connect to the internet and try again. No password change has been queued.");
-
         var token = await GetTokenAsync();
         if (string.IsNullOrWhiteSpace(token)) throw new UnauthorizedAccessException("Sign in before changing the password.");
         using var request = new HttpRequestMessage(HttpMethod.Post, ApiClientConfiguration.Routes.ChangePassword)
@@ -97,6 +88,13 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         if (!response.IsSuccessStatusCode)
         {
             var message = await response.Content.ReadAsStringAsync(cancellationToken);
+            try
+            {
+                using var document = JsonDocument.Parse(message);
+                if (document.RootElement.TryGetProperty("message", out var apiMessage) && apiMessage.ValueKind == JsonValueKind.String)
+                    message = apiMessage.GetString() ?? "Password change failed.";
+            }
+            catch (JsonException) { }
             throw new InvalidOperationException(string.IsNullOrWhiteSpace(message) ? "Password change failed." : message);
         }
     }
@@ -105,12 +103,23 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
 
     public async Task LogoutAsync()
     {
+        var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
+        if (!string.IsNullOrWhiteSpace(token) && Connectivity.Current.NetworkAccess == NetworkAccess.Internet)
+        {
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, ApiClientConfiguration.Routes.Logout);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using var response = await httpClient.SendAsync(request);
+            }
+            catch (HttpRequestException) { }
+            catch (TaskCanceledException) { }
+        }
         SecureStorage.Default.Remove(ApiClientConfiguration.AccessTokenStorageKey);
         SecureStorage.Default.Remove(ApiClientConfiguration.OwnerIdStorageKey);
         SecureStorage.Default.Remove(CachedProfileKey);
         SecureStorage.Default.Remove(OfflineSessionExpiresKey);
         SecureStorage.Default.Remove(OfflineSessionKey);
-        await Task.CompletedTask;
     }
 
     private static async Task StoreAuthenticatedSessionAsync(LoginResponse result)
