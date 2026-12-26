@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using SwapDigit.Application.Configuration;
 using SwapDigit.Application.Sync;
 
@@ -15,7 +16,9 @@ public sealed class SyncController(ISyncService syncService) : ControllerBase
     {
         try
         {
-            return Ok(await syncService.PushAsync(request, cancellationToken));
+            var ownerValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!Guid.TryParse(ownerValue, out var ownerId)) return Unauthorized();
+            return Ok(await syncService.PushAsync(request, ownerId, cancellationToken));
         }
         catch (ArgumentException exception)
         {
