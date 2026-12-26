@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using RestaurantManagement.UI2.Services;
 using RestaurantManagement.UI2.ViewModels;
 
@@ -21,9 +20,6 @@ public static class MauiProgram
         builder.Services.AddSingleton<IOfflineQueue, OfflineQueue>();
         builder.Services.AddSingleton<INetworkStatusService, NetworkStatusService>();
 
-#if DEBUG
-        builder.Logging.AddDebug();
-#endif
         return builder.Build();
     }
 }
