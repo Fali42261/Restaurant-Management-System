@@ -16,7 +16,6 @@ public sealed class DashboardViewModel : BaseViewModel
     private string _ownerEmail = string.Empty;
     private string _ownerMobile = string.Empty;
     private string _ownerInitials = "O";
-    private ImageSource? _profileImage;
     private bool _isBusy;
     public string CurrentDateLabel => DateTime.Now.ToString("dd MMM yyyy");
 
@@ -41,12 +40,6 @@ public sealed class DashboardViewModel : BaseViewModel
     public string OwnerEmail { get => _ownerEmail; private set => SetProperty(ref _ownerEmail, value); }
     public string OwnerMobile { get => _ownerMobile; private set => SetProperty(ref _ownerMobile, value); }
     public string OwnerInitials { get => _ownerInitials; private set => SetProperty(ref _ownerInitials, value); }
-    public ImageSource? ProfileImage { get => _profileImage; private set { if (SetProperty(ref _profileImage, value)) { OnPropertyChanged(nameof(HasProfileImage)); OnPropertyChanged(nameof(ShowInitials)); } } }
-    public bool HasProfileImage => ProfileImage is not null;
-    public bool ShowInitials => !HasProfileImage;
-
-    public Task ReloadProfileAsync() => LoadProfileAsync();
-
     private async Task LoadProfileAsync()
     {
         try
@@ -57,11 +50,6 @@ public sealed class DashboardViewModel : BaseViewModel
             OwnerEmail = profile.Email;
             OwnerMobile = profile.MobileNumber;
             OwnerInitials = string.IsNullOrWhiteSpace(profile.Initials) ? "O" : profile.Initials;
-            if (!string.IsNullOrWhiteSpace(profile.ProfileImageBase64))
-            {
-                var bytes = Convert.FromBase64String(profile.ProfileImageBase64);
-                ProfileImage = ImageSource.FromStream(() => new MemoryStream(bytes));
-            }
         }
         catch { /* Profile remains available through the signed-in session even if refresh is offline. */ }
     }
