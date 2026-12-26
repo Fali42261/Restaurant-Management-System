@@ -102,5 +102,10 @@ public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
         catch (JsonException) { return false; }
     }
 
-    public Task<IReadOnlyList<PosOrder>> GetOrdersAsync(CancellationToken cancellationToken = default) => database.GetOrdersAsync(cancellationToken);
+    public async Task<IReadOnlyList<PosOrder>> GetOrdersAsync(CancellationToken cancellationToken = default)
+    {
+        var ownerId = await SecureStorage.Default.GetAsync(ApiClientConfiguration.OwnerIdStorageKey);
+        if (string.IsNullOrWhiteSpace(ownerId)) return [];
+        return await database.GetOrdersAsync(ownerId, cancellationToken);
+    }
 }
