@@ -49,6 +49,17 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
         }
     }
 
+
+    public async Task<SyncPullResponse> PullAsync(Guid ownerId, long afterCursor, int take, CancellationToken cancellationToken)
+    {
+        if (ownerId == Guid.Empty || afterCursor < 0) throw new ArgumentException("Invalid sync cursor or owner.");
+        var size = Math.Clamp(take, 1, 200);
+        var changes = await repository.GetChangesAsync(ownerId, afterCursor, size + 1, cancellationToken);
+        var hasMore = changes.Count > size;
+        var page = changes.Take(size).ToArray();
+        return new SyncPullResponse(page, page.Length == 0 ? afterCursor : page[^1].Cursor, hasMore);
+    }
+
     private static void Validate(IReadOnlyList<SyncOperation> operations)
     {
         if (operations.Any(x => x.OperationId == Guid.Empty ||
@@ -87,5 +98,5 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
 
 public interface ISyncService
 {
-    Task<SyncPushResponse> PushAsync(SyncPushRequest request, Guid ownerId, CancellationToken cancellationToken);
+    Task<SyncPushResponse> PushAsync(SyncPushRequest request, Guid ownerId, CancellationToken cancellationToken);\n    Task<SyncPullResponse> PullAsync(Guid ownerId, long afterCursor, int take, CancellationToken cancellationToken);
 }
