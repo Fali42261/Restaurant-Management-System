@@ -4,5 +4,6 @@ namespace SwapDigit.Application.Abstractions.Persistence;
 
 public interface ISyncRepository
 {
-    Task<bool> StoreIfNewAsync(SyncOperation operation, CancellationToken cancellationToken = default);
+    Task<bool> StoreIfNewAsync(SyncOperation operation, Guid ownerId, CancellationToken cancellationToken = default);
+    Task ApplyPosOrderAsync(SyncOperation operation, Guid ownerId, CancellationToken cancellationToken = default);
 }
