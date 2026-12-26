@@ -1,10 +1,10 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
-using SwapDigit.Api.Configuration;
-using SwapDigit.Api.Services;
 using SwapDigit.Application;
+using SwapDigit.Application.Configuration;
 using SwapDigit.Infrastructure;
+using SwapDigit.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
