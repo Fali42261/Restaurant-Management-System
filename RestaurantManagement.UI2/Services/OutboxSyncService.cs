@@ -31,7 +31,7 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
                 Preferences.Default.Set(ApiClientConfiguration.DeviceIdStorageKey, deviceId);
             }
 
-            var candidates = (await queue.GetPendingAsync(500, cancellationToken)).Where(x => x.OwnerId == ownerId).ToList();
+            var candidates = await queue.GetPendingAsync(ownerId, 500, cancellationToken);
             var now = DateTime.UtcNow;
             pending = candidates.Where(item => item.LastAttemptUtc is null ||
                     now - item.LastAttemptUtc.Value >= TimeSpan.FromSeconds(Math.Min(300, Math.Pow(2, Math.Clamp(item.RetryCount, 0, 8)))))
