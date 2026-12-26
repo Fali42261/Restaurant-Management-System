@@ -81,6 +81,8 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
         {
             if (operation.Payload.ValueKind != JsonValueKind.Object ||
                 !operation.Payload.TryGetProperty("kotId", out var kotId) || string.IsNullOrWhiteSpace(kotId.GetString()) ||
+                !operation.Payload.TryGetProperty("previousStatus", out var previousStatus) ||
+                previousStatus.GetString() is not ("Pending" or "Preparing" or "Ready" or "Served") ||
                 !operation.Payload.TryGetProperty("status", out var status) ||
                 status.GetString() is not ("Pending" or "Preparing" or "Ready" or "Served") ||
                 !operation.Payload.TryGetProperty("updatedAtUtc", out var updated) || !updated.TryGetDateTime(out _))
