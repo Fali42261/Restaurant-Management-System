@@ -117,11 +117,10 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
         var payload = operation.Payload;
         var kotId = payload.GetProperty("kotId").GetString();
         var status = payload.GetProperty("status").GetString();
-        var previousStatus = payload.GetProperty("previousStatus").GetString();
         var updatedAtUtc = payload.GetProperty("updatedAtUtc").GetDateTime();
         if (string.IsNullOrWhiteSpace(kotId) || kotId.Length > 32 ||
             status is not ("Pending" or "Preparing" or "Ready" or "Served") ||
-            previousStatus is not ("Pending" or "Preparing" or "Ready" or "Served"))
+            status is not ("Pending" or "Preparing" or "Ready" or "Served"))
             throw new ArgumentException("Invalid KOT status update.");
 
         await using var command = unitOfWork.Connection.CreateCommand();
@@ -139,7 +138,6 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
               AND UpdatedAtUtc < @UpdatedAtUtc AND Status = @PreviousStatus;
             """;
         AddParameter(command, "@Status", DbType.String, status, 30);
-        AddParameter(command, "@PreviousStatus", DbType.String, previousStatus, 30);
         AddParameter(command, "@UpdatedAtUtc", DbType.DateTime2, updatedAtUtc);
         AddParameter(command, "@OwnerId", DbType.Guid, ownerId);
         AddParameter(command, "@KotId", DbType.String, kotId, 32);
