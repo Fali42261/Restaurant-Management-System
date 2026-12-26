@@ -61,6 +61,21 @@ public sealed class AuthenticationServiceTests
     }
 
     [Fact]
+    public async Task ChangePasswordAsync_RequiresAccountIdentifierAndCurrentPassword()
+    {
+        var repository = new FakeOwnerAccountRepository();
+        var service = CreateService(repository);
+        var registration = await service.RegisterOwnerAsync(
+            new RegisterOwnerRequest("Faizan Ali", "faizan@example.com", "9876543210", ValidPassword),
+            CancellationToken.None);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.ChangePasswordAsync(registration.User.OwnerId,
+                new ChangePasswordRequest("", "", "NewStrongPass2!", "NewStrongPass2!"),
+                CancellationToken.None));
+    }
+
+    [Fact]
     public async Task LogoutRevokesAllSessions()
     {
         var repository = new FakeOwnerAccountRepository();
