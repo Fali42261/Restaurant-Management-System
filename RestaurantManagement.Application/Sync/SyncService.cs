@@ -87,6 +87,10 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
                 status.GetString() is not ("Pending" or "Preparing" or "Ready" or "Served") ||
                 !operation.Payload.TryGetProperty("updatedAtUtc", out var updated) || !updated.TryGetDateTime(out _))
                 throw new ArgumentException("A KOT status operation contains invalid fields.");
+            var previousValue = operation.Payload.GetProperty("previousStatus").GetString();
+            var nextValue = operation.Payload.GetProperty("status").GetString();
+            var validTransition = (previousValue, nextValue) is ("Pending", "Preparing") or ("Preparing", "Ready") or ("Preparing", "Pending") or ("Ready", "Served");
+            if (!validTransition) throw new ArgumentException("The requested KOT status transition is not allowed.");
         }
 
         foreach (var operation in operations.Where(x => x.EntityType == "PosOrder" && x.Operation == "CreateOrder"))
