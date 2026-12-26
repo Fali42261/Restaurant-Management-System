@@ -8,7 +8,8 @@ public sealed record OwnerAccount(
     string MobileNumber,
     string NormalizedMobileNumber,
     string PasswordHash,
-    bool IsActive);
+    bool IsActive,
+    int TokenVersion = 0);
 
 public interface IOwnerAccountRepository
 {
@@ -16,4 +17,5 @@ public interface IOwnerAccountRepository
     Task<OwnerAccount?> GetByIdentifierAsync(string normalizedIdentifier, CancellationToken cancellationToken = default);
     Task<OwnerAccount?> GetByIdAsync(Guid ownerId, CancellationToken cancellationToken = default);
     Task UpdatePasswordAsync(Guid ownerId, string passwordHash, CancellationToken cancellationToken = default);
+    Task RevokeSessionsAsync(Guid ownerId, CancellationToken cancellationToken = default);
 }
