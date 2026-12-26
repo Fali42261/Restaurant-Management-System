@@ -6,6 +6,7 @@ namespace RestaurantManagement.UI2.Models;
 public sealed class PosOrder
 {
     [PrimaryKey] public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    [Indexed] public string OwnerId { get; set; } = string.Empty;
     [Indexed] public string OrderNumber { get; set; } = string.Empty;
     [Indexed] public string OrderType { get; set; } = "DineIn";
     public string? TableId { get; set; }
@@ -41,6 +42,7 @@ public sealed class PosOrderItem
 public sealed class PosBill
 {
     [PrimaryKey] public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    [Indexed] public string OwnerId { get; set; } = string.Empty;
     [Indexed] public string OrderId { get; set; } = string.Empty;
     [Indexed] public string BillNumber { get; set; } = string.Empty;
     public long SubtotalMinor { get; set; }
@@ -68,6 +70,7 @@ public sealed class PosPayment
 public sealed class PosKotTicket
 {
     [PrimaryKey] public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    [Indexed] public string OwnerId { get; set; } = string.Empty;
     [Indexed] public string OrderId { get; set; } = string.Empty;
     public string TicketNumber { get; set; } = string.Empty;
     public string KitchenStation { get; set; } = "Main";
