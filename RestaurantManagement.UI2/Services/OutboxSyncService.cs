@@ -21,6 +21,8 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
         {
             var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
             if (string.IsNullOrWhiteSpace(token)) return;
+            var ownerId = await SecureStorage.Default.GetAsync(ApiClientConfiguration.OwnerIdStorageKey);
+            if (string.IsNullOrWhiteSpace(ownerId)) return;
 
             var deviceId = Preferences.Default.Get(ApiClientConfiguration.DeviceIdStorageKey, string.Empty);
             if (string.IsNullOrWhiteSpace(deviceId))
@@ -29,7 +31,7 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
                 Preferences.Default.Set(ApiClientConfiguration.DeviceIdStorageKey, deviceId);
             }
 
-            var candidates = await queue.GetPendingAsync(500, cancellationToken);
+            var candidates = (await queue.GetPendingAsync(500, cancellationToken)).Where(x => x.OwnerId == ownerId).ToList();
             var now = DateTime.UtcNow;
             pending = candidates.Where(item => item.LastAttemptUtc is null ||
                     now - item.LastAttemptUtc.Value >= TimeSpan.FromSeconds(Math.Min(300, Math.Pow(2, Math.Clamp(item.RetryCount, 0, 8)))))
@@ -74,7 +76,7 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
                     item.Status = "Synced";
                     item.LastError = null;
                     if (item.AggregateType == "PosOrder")
-                        await queueDatabase.MarkOrderSyncedAsync(item.AggregateId, cancellationToken);
+                        await queueDatabase.MarkOrderSyncedAsync(item.AggregateId, ownerId, cancellationToken);
                 }
                 else
                 {
@@ -131,7 +133,7 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
                     var updated = change.Payload.TryGetProperty("updatedAtUtc", out var updatedElement) && updatedElement.TryGetDateTime(out var updatedAtUtc)
                         ? updatedAtUtc : DateTime.MinValue;
                     if (!string.IsNullOrWhiteSpace(kotId) && !string.IsNullOrWhiteSpace(status) && updated != DateTime.MinValue)
-                        await queueDatabase.ApplyRemoteKotStatusAsync(kotId, status, updated, cancellationToken);
+                        await queueDatabase.ApplyRemoteKotStatusAsync(kotId, status, updated, ownerId, cancellationToken);
                     continue;
                 }
                 if (change.EntityType != "PosOrder" || change.Operation != "CreateOrder" ||
@@ -150,7 +152,7 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
                     paymentElement.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
                     payment = JsonSerializer.Deserialize<PosPayment>(paymentElement.GetRawText(), JsonOptions);
                 if (order is not null && bill is not null && items is not null && kot is not null)
-                    await queueDatabase.ApplyRemoteOrderAsync(order, items, bill, payment, kot, cancellationToken);
+                    await queueDatabase.ApplyRemoteOrderAsync(order, items, bill, payment, kot, ownerId, cancellationToken);
             }
 
             cursor = page.NextCursor;
