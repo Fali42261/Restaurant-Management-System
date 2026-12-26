@@ -10,6 +10,8 @@ using RestaurantManagement.API.DataAccess;
 using RestaurantManagement.API.Infrastructure;
 using RestaurantManagement.API.Models;
 using RestaurantManagement.API.Services;
+using RestaurantManagement.API.Modules.FloorTable.Services;
+using RestaurantManagement.API.Modules.Reports.Services;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -49,6 +51,9 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddApplicationInsightsTelemetry();
 builder.Services.AddSingleton<SqlConnectionFactory>();
 builder.Services.AddScoped<SqlDataAccess>();
+builder.Services.AddScoped<ISqlRepository, SqlRepository>();
+builder.Services.AddScoped<FloorTableService>();
+builder.Services.AddScoped<ReportsService>();
 builder.Services.AddScoped<AuthDataAccess>();
 builder.Services.AddScoped<AuthBusinessLogic>();
 builder.Services.AddScoped<EmailService>();
