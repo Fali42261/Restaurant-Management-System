@@ -13,6 +13,7 @@ Open SQL Server Management Studio (SSMS), connect to your local SQL Server insta
 5. `006_OwnerProfileImage.sql` — adds optional binary profile-image storage.
 6. `007_OwnerProfileImageProcedures.sql` — adds image update and profile retrieval procedures.
 7. `008_SyncInboxOperation.sql` — adds the operation name to inbox records (required by the current API code).
+8. `009_PosBusinessTables.sql` — adds owner-scoped POS orders, order items, payments and KOT tables; adds OwnerId to sync inbox records.
 
 After the schema scripts, use `005_AuthApiVerification.http` for optional API smoke tests.
 
@@ -44,4 +45,4 @@ Password change is authenticated and requires the current password as well as th
 
 ## Sync scope
 
-The current push endpoint validates a bounded batch and durably records each unique operation in `dbo.SyncInbox`. It acknowledges receipt and deduplicates retries using `(DeviceId, OperationId)`. It does **not** yet apply generic billing/order payloads to business tables or provide pull/conflict resolution. Those behaviors must be implemented against the agreed POS order, bill and payment schemas before offline billing can be called end-to-end complete.
+The push endpoint validates authenticated owner-scoped batches and stores each unique operation in `dbo.SyncInbox`. `PosOrder/CreateOrder` is now applied transactionally to `dbo.PosOrders`, `dbo.PosOrderItems`, `dbo.PosPayments` and `dbo.PosKotTickets`; retries are deduplicated using `(DeviceId, OperationId)`. Pull sync, multi-device conflict resolution, bill/invoice numbering rules, menu master-data sync and payment-gateway confirmation are still not implemented. A locally recorded Cash payment is marked recorded; non-cash methods remain Pending and are not treated as gateway-confirmed.
