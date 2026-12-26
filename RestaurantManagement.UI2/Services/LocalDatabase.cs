@@ -44,10 +44,10 @@ public sealed class LocalDatabase : ILocalDatabase
         await InitializeAsync(cancellationToken); cancellationToken.ThrowIfCancellationRequested();
         return await _connection.InsertAsync(message);
     }
-    public async Task<IReadOnlyList<OutboxMessage>> GetPendingOutboxAsync(int take = 100, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<OutboxMessage>> GetPendingOutboxAsync(string ownerId, int take = 100, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken); cancellationToken.ThrowIfCancellationRequested();
-        return await _connection.Table<OutboxMessage>().Where(x => x.Status == "Pending" || x.Status == "Failed")
+        return await _connection.Table<OutboxMessage>().Where(x => x.OwnerId == ownerId && (x.Status == "Pending" || x.Status == "Failed"))
             .OrderBy(x => x.CreatedUtc).Take(Math.Clamp(take, 1, 500)).ToListAsync();
     }
     public async Task UpdateOutboxAsync(OutboxMessage message, CancellationToken cancellationToken = default)
