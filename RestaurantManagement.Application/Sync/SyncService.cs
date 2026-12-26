@@ -6,7 +6,7 @@ namespace SwapDigit.Application.Sync;
 
 public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository repository) : ISyncService
 {
-    public async Task<SyncPushResponse> PushAsync(SyncPushRequest request, CancellationToken cancellationToken)
+    public async Task<SyncPushResponse> PushAsync(SyncPushRequest request, Guid ownerId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.Operations is null || request.Operations.Count < 1 || request.Operations.Count > ApiConfiguration.Defaults.MaximumSyncBatchSize)
@@ -23,7 +23,9 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
 
             foreach (var operation in request.Operations)
             {
-                var isNew = await repository.StoreIfNewAsync(operation, cancellationToken);
+                var isNew = await repository.StoreIfNewAsync(operation, ownerId, cancellationToken);
+                if (isNew && operation.EntityType == "PosOrder" && operation.Operation == "CreateOrder")
+                    await repository.ApplyPosOrderAsync(operation, ownerId, cancellationToken);
                 if (isNew)
                 {
                     accepted++;
@@ -63,5 +65,5 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
 
 public interface ISyncService
 {
-    Task<SyncPushResponse> PushAsync(SyncPushRequest request, CancellationToken cancellationToken);
+    Task<SyncPushResponse> PushAsync(SyncPushRequest request, Guid ownerId, CancellationToken cancellationToken);
 }
