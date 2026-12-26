@@ -35,7 +35,11 @@ public sealed class AuthenticationService(
         var verification = _passwordHasher.VerifyHashedPassword(owner, owner.PasswordHash, password);
         if (verification == PasswordVerificationResult.Failed) return null;
         if (verification == PasswordVerificationResult.SuccessRehashNeeded)
+        {
             await owners.UpdatePasswordAsync(owner.OwnerId, _passwordHasher.HashPassword(owner, password), cancellationToken);
+            owner = await owners.GetByIdAsync(owner.OwnerId, cancellationToken)
+                ?? throw new InvalidOperationException("Owner account disappeared during password hash upgrade.");
+        }
         return CreateToken(owner);
     }
 
@@ -61,6 +65,9 @@ public sealed class AuthenticationService(
         await owners.UpdatePasswordAsync(owner.OwnerId, _passwordHasher.HashPassword(owner, request.NewPassword), cancellationToken);
     }
 
+    public Task RevokeSessionsAsync(Guid ownerId, CancellationToken cancellationToken) =>
+        owners.RevokeSessionsAsync(ownerId, cancellationToken);
+
     private AuthenticationResult CreateToken(OwnerAccount owner)
     {
         var signingKey = configuration[ApiConfiguration.Keys.JwtSigningKey]
@@ -77,6 +84,7 @@ public sealed class AuthenticationService(
             new Claim(ClaimTypes.Name, owner.FullName),
             new Claim(JwtRegisteredClaimNames.Email, owner.Email),
             new Claim("mobile_number", owner.MobileNumber),
+            new Claim("token_version", owner.TokenVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new Claim(ClaimTypes.Role, "Owner")
         };
         var token = new JwtSecurityToken(issuer, audience, claims, notBefore: DateTime.UtcNow,
