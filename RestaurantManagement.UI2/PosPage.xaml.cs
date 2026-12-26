@@ -17,6 +17,8 @@ public partial class PosPage : ContentPage
         _orders = orders;
         OrderTypePicker.ItemsSource = new[] { "DineIn", "Takeaway", "Delivery", "Online" };
         OrderTypePicker.SelectedIndex = 0;
+        FoodTypePicker.ItemsSource = new[] { "Veg", "Non-Veg" };
+        FoodTypePicker.SelectedIndex = 0;
         PaymentPicker.ItemsSource = new[] { "Cash", "Card", "UPI", "Online" };
         CartList.ItemsSource = _cart.Select(x => new CartDisplayItem(x.Name, $"₹{x.UnitPrice * x.Quantity:0.00}")).ToList();
         OrdersList.ItemsSource = _recent;
@@ -31,10 +33,22 @@ public partial class PosPage : ContentPage
             ShowMessage("Enter an item name and a valid non-negative price.");
             return;
         }
-        _cart.Add(new PosOrderLineInput(Guid.NewGuid().ToString("N"), ItemNameEntry.Text.Trim(), "Veg", 1, price));
+        if (!int.TryParse(QuantityEntry.Text, out var quantity) || quantity < 1)
+        {
+            ShowMessage("Quantity must be at least 1.");
+            return;
+        }
+        var addOns = (AddOnsEntry.Text ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        _cart.Add(new PosOrderLineInput(Guid.NewGuid().ToString("N"), ItemNameEntry.Text.Trim(),
+            FoodTypePicker.SelectedItem?.ToString() ?? "Veg", quantity, price, VariantEntry.Text?.Trim(),
+            addOns.Length == 0 ? null : System.Text.Json.JsonSerializer.Serialize(addOns), NotesEntry.Text?.Trim()));
         CartList.ItemsSource = _cart.Select(x => new CartDisplayItem(x.Name, $"₹{x.UnitPrice * x.Quantity:0.00}")).ToList();
         ItemNameEntry.Text = string.Empty;
         ItemPriceEntry.Text = string.Empty;
+        QuantityEntry.Text = "1";
+        VariantEntry.Text = string.Empty;
+        AddOnsEntry.Text = string.Empty;
+        NotesEntry.Text = string.Empty;
         MessageLabel.IsVisible = false;
     }
 
