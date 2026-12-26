@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using SwapDigit.Api.Configuration;
+using SwapDigit.Application.Configuration;
 
 namespace SwapDigit.Api.Controllers;
 
