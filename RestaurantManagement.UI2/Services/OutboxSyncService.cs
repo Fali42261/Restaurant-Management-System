@@ -28,7 +28,11 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
                 Preferences.Default.Set(ApiClientConfiguration.DeviceIdStorageKey, deviceId);
             }
 
-            var pending = await queue.GetPendingAsync(ApiClientConfiguration.SyncBatchSize, cancellationToken);
+            var candidates = await queue.GetPendingAsync(500, cancellationToken);
+            var now = DateTime.UtcNow;
+            var pending = candidates.Where(item => item.LastAttemptUtc is null ||
+                    now - item.LastAttemptUtc.Value >= TimeSpan.FromSeconds(Math.Min(300, Math.Pow(2, Math.Clamp(item.RetryCount, 0, 8)))))
+                .Take(ApiClientConfiguration.SyncBatchSize).ToList();
             if (pending.Count == 0) return;
 
             var operations = pending.Select(item => new
