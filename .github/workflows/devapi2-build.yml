@@ -7,6 +7,10 @@ on:
     branches: [ "DEVAPI2" ]
     paths: [ "RestaurantManagement.API/**", "RestaurantManagement.Application/**", "RestaurantManagement.Domain/**", "RestaurantManagement.Infrastructure/**", ".github/workflows/devapi2-build.yml" ]
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
