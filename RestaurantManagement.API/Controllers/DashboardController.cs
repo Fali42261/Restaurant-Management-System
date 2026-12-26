@@ -1,14 +1,15 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SwapDigit.Api.Configuration;
 
 namespace SwapDigit.Api.Controllers;
 
 [ApiController]
-[Route("api/dashboard")]
+[Route(ApiConfiguration.Routes.Dashboard)]
 [Authorize]
 public sealed class DashboardController : ControllerBase
 {
-    [HttpGet("summary")]
+    [HttpGet(ApiConfiguration.Routes.DashboardSummary)]
     public IActionResult GetSummary()
     {
         // Phase 1 contract: real API response with zero values until restaurant data modules are introduced.
