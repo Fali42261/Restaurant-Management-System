@@ -1,3 +1,4 @@
+using RestaurantManagement.UI2.Core;
 using RestaurantManagement.UI2.Services;
 using RestaurantManagement.UI2.ViewModels;
 
@@ -10,7 +11,11 @@ public static class MauiProgram
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
 
-        builder.Services.AddSingleton(new HttpClient());
+        builder.Services.AddSingleton(new HttpClient
+        {
+            BaseAddress = new Uri(ApiClientConfiguration.BaseUrls.Development),
+            Timeout = TimeSpan.FromSeconds(30)
+        });
         builder.Services.AddSingleton<IAuthenticationService, AuthenticationService>();
         builder.Services.AddSingleton<IDashboardService, DashboardService>();
         builder.Services.AddTransient<DashboardViewModel>();
@@ -22,6 +27,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<ILocalDatabase, LocalDatabase>();
         builder.Services.AddSingleton<IOfflineQueue, OfflineQueue>();
         builder.Services.AddSingleton<INetworkStatusService, NetworkStatusService>();
+        builder.Services.AddSingleton<IOutboxSyncService, OutboxSyncService>();
+        builder.Services.AddSingleton<OutboxSyncCoordinator>();
 
         return builder.Build();
     }
