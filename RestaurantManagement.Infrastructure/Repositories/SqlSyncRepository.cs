@@ -8,7 +8,7 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
 {
     public async Task<bool> StoreIfNewAsync(SyncOperation operation, CancellationToken cancellationToken = default)
     {
-        var command = unitOfWork.Connection.CreateCommand();
+        await using var command = unitOfWork.Connection.CreateCommand();
         command.Transaction = unitOfWork.CurrentTransaction;
         command.CommandText = """
             IF EXISTS (
