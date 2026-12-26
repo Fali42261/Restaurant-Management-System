@@ -12,7 +12,14 @@ public sealed class OfflineQueue(ILocalDatabase database) : IOfflineQueue
         ArgumentException.ThrowIfNullOrWhiteSpace(aggregateId);
         ArgumentException.ThrowIfNullOrWhiteSpace(operation);
         ArgumentNullException.ThrowIfNull(payload);
-        await database.InsertOutboxAsync(new OutboxMessage { AggregateType = aggregateType.Trim(), AggregateId = aggregateId.Trim(),
-            Operation = operation.Trim(), PayloadJson = JsonSerializer.Serialize(payload, JsonOptions) }, cancellationToken);
+        await database.InsertOutboxAsync(new OutboxMessage
+        {
+            AggregateType = aggregateType.Trim(),
+            AggregateId = aggregateId.Trim(),
+            Operation = operation.Trim(),
+            PayloadJson = JsonSerializer.Serialize(payload, JsonOptions)
+        }, cancellationToken);
     }
+    public Task UpdateAsync(OutboxMessage message, CancellationToken cancellationToken = default) =>
+        database.UpdateOutboxAsync(message, cancellationToken);
 }
