@@ -9,7 +9,7 @@ POST {{baseUrl}}/api/auth/owner/register
 Content-Type: application/json
 
 {
-  "fullName": "Faizan Ali",
+  "fullName": "Test Owner",
   "email": "owner@example.com",
   "mobileNumber": "9876543210",
   "password": "Replace-With-Strong-Password1!"
