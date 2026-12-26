@@ -6,15 +6,6 @@
              BackgroundColor="{DynamicResource AppBackground}">
     <ScrollView>
     <VerticalStackLayout Padding="24" Spacing="16">
-        <Label Text="Profile" FontSize="24" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
-        <Label Text="Owner account" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
-        <Label x:Name="OwnerEmailLabel" TextColor="{DynamicResource TextMuted}" />
-        <Label x:Name="OwnerMobileLabel" TextColor="{DynamicResource TextMuted}" />
-        <Label Text="Add or update your owner profile photo. JPEG, PNG and WebP up to 2 MB." TextColor="{DynamicResource TextMuted}" />
-        <Button Text="Choose profile image" Clicked="OnChooseProfileImageClicked"
-                BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="10" />
-        <Label x:Name="ProfileImageStatus" IsVisible="False" TextColor="{DynamicResource TextMuted}" />
-        <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}" />
         <Label Text="Change password" FontSize="20" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
         <Entry x:Name="PasswordIdentifierEntry" Placeholder="Account email or mobile" />
         <Entry x:Name="CurrentPasswordEntry" Placeholder="Current password" IsPassword="True" />

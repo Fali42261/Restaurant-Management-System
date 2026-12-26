@@ -1,15 +1,11 @@
-using RestaurantManagement.UI2.Services;
-
 namespace RestaurantManagement.UI2;
 
 public partial class ThemeSettingsPage : ContentPage
 {
-    private readonly IAuthenticationService _authenticationService;
 
-    public ThemeSettingsPage(IAuthenticationService authenticationService)
+    public ThemeSettingsPage()
     {
         InitializeComponent();
-        _authenticationService = authenticationService;
         _ = LoadOwnerDetailsAsync();
         ThemePicker.SelectedIndex = Preferences.Default.Get("swapdigit_theme", "System") switch
         {
@@ -31,32 +27,6 @@ public partial class ThemeSettingsPage : ContentPage
         }
         catch { }
     }
-
-    private async void OnChooseProfileImageClicked(object sender, EventArgs e)
-    {
-        ProfileImageStatus.IsVisible = false;
-        try
-        {
-            var file = await FilePicker.Default.PickAsync(new PickOptions
-            {
-                PickerTitle = "Choose owner profile image",
-                FileTypes = FilePickerFileType.Images
-            });
-            if (file is null) return;
-
-            await using var stream = await file.OpenReadAsync();
-            await _authenticationService.UploadProfileImageAsync(stream, file.FileName,
-                string.IsNullOrWhiteSpace(file.ContentType) ? "image/jpeg" : file.ContentType);
-            ProfileImageStatus.Text = "Profile image saved successfully.";
-            ProfileImageStatus.IsVisible = true;
-        }
-        catch (Exception ex)
-        {
-            ProfileImageStatus.Text = $"Could not save profile image: {ex.Message}";
-            ProfileImageStatus.IsVisible = true;
-        }
-    }
-
 
     private async void OnChangePasswordClicked(object sender, EventArgs e)
     {

@@ -6,10 +6,9 @@ public interface IAuthenticationService
     Task<bool> RegisterOwnerAsync(RegisterOwnerInput input, CancellationToken cancellationToken = default);
     Task<OwnerProfile?> GetProfileAsync(CancellationToken cancellationToken = default);
     Task ChangePasswordAsync(string identifier, string currentPassword, string newPassword, string confirmPassword, CancellationToken cancellationToken = default);
-    Task UploadProfileImageAsync(Stream imageStream, string fileName, string contentType, CancellationToken cancellationToken = default);
     Task LogoutAsync();
     Task<string?> GetTokenAsync();
 }
 
 public sealed record RegisterOwnerInput(string FullName, string Email, string MobileNumber, string Password);
-public sealed record OwnerProfile(Guid OwnerId, string FullName, string Email, string MobileNumber, string Initials, string? ProfileImageBase64);
+public sealed record OwnerProfile(Guid OwnerId, string FullName, string Email, string MobileNumber, string Initials);
