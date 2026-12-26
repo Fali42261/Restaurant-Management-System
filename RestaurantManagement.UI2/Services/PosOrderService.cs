@@ -47,7 +47,7 @@ public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
         var payment = string.IsNullOrWhiteSpace(input.PaymentMethod) ? null : new PosPayment
         {
             OrderId = order.Id, Method = input.PaymentMethod.Trim(), AmountMinor = order.TotalMinor,
-            Status = input.PaymentMethod.Equals("Cash", StringComparison.OrdinalIgnoreCase) ? "Recorded" : "Pending"
+            Status = string.Equals(input.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase) ? "Recorded" : "Pending"
         };
         var kot = new PosKotTicket { OrderId = order.Id, TicketNumber = $"KOT-{order.OrderNumber}" };
         var payload = new { order, items, payment, kot };
