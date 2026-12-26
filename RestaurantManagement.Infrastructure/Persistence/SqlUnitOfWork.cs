@@ -19,7 +19,11 @@ public sealed class SqlUnitOfWork : IUnitOfWork
             throw new InvalidOperationException(
                 "Configure the SQL Server connection string using User Secrets or environment variables before accessing persistence.");
 
-        _connection = new SqlConnection(connectionString);
+        var connectionBuilder = new SqlConnectionStringBuilder(connectionString);
+        if (!string.Equals(connectionBuilder.InitialCatalog, ApiConfiguration.DatabaseName, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"The API must connect to the {ApiConfiguration.DatabaseName} database. Set Initial Catalog in the connection string accordingly.");
+
+        _connection = new SqlConnection(connectionBuilder.ConnectionString);
     }
 
     public DbConnection Connection => _connection;
