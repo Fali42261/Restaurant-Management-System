@@ -109,6 +109,30 @@ public sealed class SqlSyncRepository(IUnitOfWork unitOfWork) : ISyncRepository
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+
+    public async Task<IReadOnlyList<SyncPullChange>> GetChangesAsync(Guid ownerId, long afterCursor, int take, CancellationToken cancellationToken = default)
+    {
+        await using var command = unitOfWork.Connection.CreateCommand();
+        command.Transaction = unitOfWork.CurrentTransaction;
+        command.CommandText = """
+            SELECT TOP (@Take) SyncInboxId, OperationId, DeviceId, EntityType, EntityId, Operation, PayloadJson, OccurredAtUtc
+            FROM dbo.SyncInbox
+            WHERE OwnerId = @OwnerId AND SyncInboxId > @AfterCursor
+            ORDER BY SyncInboxId ASC
+            """;
+        AddParameter(command, "@Take", DbType.Int32, take);
+        AddParameter(command, "@OwnerId", DbType.Guid, ownerId);
+        AddParameter(command, "@AfterCursor", DbType.Int64, afterCursor);
+        var changes = new List<SyncPullChange>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            changes.Add(new SyncPullChange(reader.GetInt64(0), reader.GetGuid(1), reader.GetString(2),
+                reader.GetString(3), reader.GetString(4), reader.GetString(5),
+                System.Text.Json.JsonDocument.Parse(reader.GetString(6)).RootElement.Clone(),
+                reader.GetFieldValue<DateTimeOffset>(7)));
+        return changes;
+    }
+
     private static void AddParameter(System.Data.Common.DbCommand command, string name, DbType type, object value, int size = 0)
     {
         var parameter = command.CreateParameter();
