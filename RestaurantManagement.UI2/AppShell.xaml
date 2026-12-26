@@ -12,6 +12,9 @@
     <FlyoutItem Title="Dashboard" Route="dashboard">
         <ShellContent x:Name="DashboardShellContent" Title="Overview" />
     </FlyoutItem>
+    <FlyoutItem Title="POS Orders" Route="pos">
+        <ShellContent x:Name="PosShellContent" Title="POS Orders" />
+    </FlyoutItem>
     <FlyoutItem Title="Settings" Route="settings">
         <ShellContent x:Name="SettingsShellContent" Title="Preferences" />
     </FlyoutItem>
