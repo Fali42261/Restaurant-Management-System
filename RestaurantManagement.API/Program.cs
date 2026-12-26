@@ -54,6 +54,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddApplicationInsightsTelemetry();
 builder.Services.AddSingleton<SqlConnectionFactory>();
 builder.Services.AddScoped<SqlDataAccess>();
+builder.Services.AddScoped<IUnitOfWork, SqlUnitOfWork>();
 builder.Services.AddScoped<ISqlRepository, SqlRepository>();
 builder.Services.AddScoped<FloorTableService>();
 builder.Services.AddScoped<ReportsService>();
