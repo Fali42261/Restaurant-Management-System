@@ -134,18 +134,20 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
                 if (change.EntityType != "PosOrder" || change.Operation != "CreateOrder" ||
                     change.Payload.ValueKind != JsonValueKind.Object) continue;
                 if (!change.Payload.TryGetProperty("order", out var orderElement) ||
+                    !change.Payload.TryGetProperty("bill", out var billElement) ||
                     !change.Payload.TryGetProperty("items", out var itemsElement) ||
                     !change.Payload.TryGetProperty("kot", out var kotElement)) continue;
 
                 var order = JsonSerializer.Deserialize<PosOrder>(orderElement.GetRawText(), JsonOptions);
+                var bill = JsonSerializer.Deserialize<PosBill>(billElement.GetRawText(), JsonOptions);
                 var items = JsonSerializer.Deserialize<List<PosOrderItem>>(itemsElement.GetRawText(), JsonOptions);
                 var kot = JsonSerializer.Deserialize<PosKotTicket>(kotElement.GetRawText(), JsonOptions);
                 PosPayment? payment = null;
                 if (change.Payload.TryGetProperty("payment", out var paymentElement) &&
                     paymentElement.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
                     payment = JsonSerializer.Deserialize<PosPayment>(paymentElement.GetRawText(), JsonOptions);
-                if (order is not null && items is not null && kot is not null)
-                    await queueDatabase.ApplyRemoteOrderAsync(order, items, payment, kot, cancellationToken);
+                if (order is not null && bill is not null && items is not null && kot is not null)
+                    await queueDatabase.ApplyRemoteOrderAsync(order, items, bill, payment, kot, cancellationToken);
             }
 
             cursor = page.NextCursor;
