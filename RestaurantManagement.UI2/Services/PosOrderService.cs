@@ -1,5 +1,6 @@
 using System.Text.Json;
 using RestaurantManagement.UI2.Models;
+using RestaurantManagement.UI2.Core;
 
 namespace RestaurantManagement.UI2.Services;
 
@@ -19,6 +20,8 @@ public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
     public async Task<PosOrder> CreateOrderAsync(CreatePosOrderInput input, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
+        var ownerId = await SecureStorage.Default.GetAsync(ApiClientConfiguration.OwnerIdStorageKey);
+        if (string.IsNullOrWhiteSpace(ownerId)) throw new UnauthorizedAccessException("Sign in before creating POS orders.");
         if (input.Items is null || input.Items.Count == 0) throw new ArgumentException("An order must contain at least one item.");
         if (input.Items.Any(x => string.IsNullOrWhiteSpace(x.Name) || x.Quantity < 1 || x.UnitPrice < 0 || x.FoodType is not ("Veg" or "Non-Veg") || (x.AddOnsJson is not null && !IsJson(x.AddOnsJson))))
             throw new ArgumentException("Each order item requires a name, positive quantity and non-negative price.");
@@ -39,6 +42,7 @@ public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
         var tax = Minor(decimal.Round((subtotal - discount) / 100m * input.TaxPercent / 100m, 2, MidpointRounding.AwayFromZero));
         var order = new PosOrder
         {
+            OwnerId = ownerId,
             OrderNumber = $"SD-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..5].ToUpperInvariant()}",
             OrderType = input.OrderType, TableId = input.TableId, CustomerName = input.CustomerName,
             SubtotalMinor = subtotal, TaxMinor = tax, DiscountMinor = discount, TotalMinor = checked(subtotal - discount + tax)
@@ -46,7 +50,7 @@ public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
         foreach (var item in items) item.OrderId = order.Id;
         var bill = new PosBill
         {
-            OrderId = order.Id, BillNumber = $"BILL-{order.OrderNumber}",
+            OwnerId = ownerId, OrderId = order.Id, BillNumber = $"BILL-{order.OrderNumber}",
             SubtotalMinor = order.SubtotalMinor, TaxMinor = order.TaxMinor,
             DiscountMinor = order.DiscountMinor, TotalMinor = order.TotalMinor
         };
@@ -55,9 +59,9 @@ public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
             OrderId = order.Id, Method = input.PaymentMethod.Trim(), AmountMinor = order.TotalMinor,
             Status = string.Equals(input.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase) ? "Recorded" : "Pending"
         };
-        var kot = new PosKotTicket { OrderId = order.Id, TicketNumber = $"KOT-{order.OrderNumber}" };
+        var kot = new PosKotTicket { OwnerId = ownerId, OrderId = order.Id, TicketNumber = $"KOT-{order.OrderNumber}" };
         var payload = new { order, bill, items, payment, kot };
-        var outbox = new OutboxMessage { AggregateType = "PosOrder", AggregateId = order.Id, Operation = "CreateOrder", PayloadJson = JsonSerializer.Serialize(payload, JsonOptions) };
+        var outbox = new OutboxMessage { OwnerId = ownerId, AggregateType = "PosOrder", AggregateId = order.Id, Operation = "CreateOrder", PayloadJson = JsonSerializer.Serialize(payload, JsonOptions) };
         await database.SaveOrderAggregateAsync(order, items, bill, payment, kot, outbox, cancellationToken);
         return order;
     }
@@ -70,7 +74,9 @@ public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
     {
         var allowed = new[] { "Pending", "Preparing", "Ready", "Served" };
         if (!allowed.Contains(status, StringComparer.Ordinal)) throw new ArgumentException("Invalid KOT status.");
-        var tickets = await database.GetKotTicketsAsync(cancellationToken);
+        var ownerId = await SecureStorage.Default.GetAsync(ApiClientConfiguration.OwnerIdStorageKey);
+        if (string.IsNullOrWhiteSpace(ownerId)) throw new UnauthorizedAccessException("Sign in before updating kitchen tickets.");
+        var tickets = await database.GetKotTicketsAsync(ownerId, cancellationToken);
         var ticket = tickets.FirstOrDefault(x => x.Id == kotId) ?? throw new KeyNotFoundException("Kitchen ticket not found.");
         var validNext = ticket.Status switch
         {
@@ -85,7 +91,7 @@ public sealed class PosOrderService(ILocalDatabase database) : IPosOrderService
         ticket.Status = status;
         ticket.UpdatedUtc = DateTime.UtcNow;
         var payload = new { kotId = ticket.Id, orderId = ticket.OrderId, previousStatus, status = ticket.Status, updatedAtUtc = ticket.UpdatedUtc };
-        var outbox = new OutboxMessage { AggregateType = "PosKotTicket", AggregateId = ticket.Id,
+        var outbox = new OutboxMessage { OwnerId = ownerId, AggregateType = "PosKotTicket", AggregateId = ticket.Id,
             Operation = "UpdateStatus", PayloadJson = JsonSerializer.Serialize(payload, JsonOptions) };
         await database.SaveKotStatusAsync(ticket, outbox, cancellationToken);
     }
