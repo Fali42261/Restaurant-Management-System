@@ -1,19 +1,16 @@
 namespace SwapDigit.Application.Configuration;
 
-/// <summary>
-/// Shared source of truth for API configuration keys, defaults and HTTP routes.
-/// Secret values are supplied through User Secrets or environment variables, never source code.
-/// </summary>
+/// <summary>Single source of truth for API routes, configuration keys and shared defaults.</summary>
 public static class ApiConfiguration
 {
+    public const string DatabaseName = "SwapDigitClone";
+
     public static class Keys
     {
         public const string DefaultConnectionName = "DefaultConnection";
         public const string JwtSigningKey = "Authentication:JwtSigningKey";
         public const string Issuer = "Authentication:Issuer";
         public const string Audience = "Authentication:Audience";
-        public const string BootstrapEmail = "Authentication:BootstrapEmail";
-        public const string BootstrapPassword = "Authentication:BootstrapPassword";
         public const string PublicBaseUrl = "Api:PublicBaseUrl";
     }
 
@@ -32,7 +29,11 @@ public static class ApiConfiguration
         public const string Health = "api/health";
         public const string HealthCheck = "health";
         public const string Auth = "api/auth";
+        public const string RegisterOwner = "owner/register";
         public const string Login = "login";
+        public const string Profile = "me";
+        public const string ChangePassword = "change-password";
+        public const string Logout = "logout";
         public const string Dashboard = "api/dashboard";
         public const string DashboardSummary = "summary";
         public const string Sync = "api/sync";
