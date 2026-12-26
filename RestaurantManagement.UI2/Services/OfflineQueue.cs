@@ -12,8 +12,11 @@ public sealed class OfflineQueue(ILocalDatabase database) : IOfflineQueue
         ArgumentException.ThrowIfNullOrWhiteSpace(aggregateId);
         ArgumentException.ThrowIfNullOrWhiteSpace(operation);
         ArgumentNullException.ThrowIfNull(payload);
+        var ownerId = await SecureStorage.Default.GetAsync(RestaurantManagement.UI2.Core.ApiClientConfiguration.OwnerIdStorageKey);
+        if (string.IsNullOrWhiteSpace(ownerId)) throw new UnauthorizedAccessException("Sign in before queuing owner data.");
         await database.InsertOutboxAsync(new OutboxMessage
         {
+            OwnerId = ownerId,
             AggregateType = aggregateType.Trim(),
             AggregateId = aggregateId.Trim(),
             Operation = operation.Trim(),
