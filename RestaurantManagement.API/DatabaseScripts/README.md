@@ -10,8 +10,8 @@ Open SQL Server Management Studio (SSMS), connect to your local SQL Server insta
 2. `002_OwnerIndexes.sql` — creates separate unique email and mobile indexes.
 3. `003_OwnerStoredProcedures.sql` — creates owner registration, lookup and password-update procedures.
 4. `004_SyncInbox.sql` — creates the durable sync inbox and idempotency constraint.
-5. `006_OwnerProfileImage.sql` — adds optional binary profile-image storage.
-6. `007_OwnerProfileImageProcedures.sql` — adds image update and profile retrieval procedures.
+5. `006_OwnerProfileImage.sql` — retained as a no-op migration placeholder; profile images are not in scope.
+6. `007_OwnerProfileImageProcedures.sql` — defines owner profile lookup procedures without image storage.
 7. `008_SyncInboxOperation.sql` — adds the operation name to inbox records (required by the current API code).
 8. `009_PosBusinessTables.sql` — adds owner-scoped POS orders, bills, order items, payments and KOT tables; adds OwnerId to sync inbox records.
 9. `010_KotStatusSync.sql` — adds the timestamp used for last-write-wins KOT status updates.
