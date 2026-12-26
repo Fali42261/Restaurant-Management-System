@@ -68,7 +68,7 @@ public partial class PosPage : ContentPage
             _cart.Clear();
             CartList.ItemsSource = Array.Empty<CartDisplayItem>();
             await LoadOrdersAsync();
-            ShowMessage($"Saved locally: {order.OrderNumber}. KOT created and sync queued.");
+            ShowMessage($"Saved locally: {order.OrderNumber}. Bill: BILL-{order.OrderNumber}. KOT created and sync queued.");
         }
         catch (Exception ex) { ShowMessage(ex.Message); }
     }
