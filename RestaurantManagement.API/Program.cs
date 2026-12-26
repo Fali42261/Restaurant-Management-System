@@ -1,7 +1,10 @@
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using SwapDigit.Application;
+using SwapDigit.Application.Abstractions.Persistence;
 using SwapDigit.Application.Configuration;
 using SwapDigit.Infrastructure;
 using SwapDigit.Api.Services;
@@ -40,6 +43,26 @@ builder.Services
             IssuerSigningKey = validationKey,
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromMinutes(ApiConfiguration.Defaults.JwtClockSkewMinutes)
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var ownerValue = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                var versionValue = context.Principal?.FindFirstValue("token_version");
+                if (!Guid.TryParse(ownerValue, out var ownerId) ||
+                    !int.TryParse(versionValue, System.Globalization.NumberStyles.None,
+                        System.Globalization.CultureInfo.InvariantCulture, out var tokenVersion))
+                {
+                    context.Fail("The access token is missing its owner or session version.");
+                    return;
+                }
+
+                var owners = context.HttpContext.RequestServices.GetRequiredService<IOwnerAccountRepository>();
+                var owner = await owners.GetByIdAsync(ownerId, context.HttpContext.RequestAborted);
+                if (owner is null || !owner.IsActive || owner.TokenVersion != tokenVersion)
+                    context.Fail("This session has expired or has been signed out. Please sign in again.");
+            }
         };
     });
 
