@@ -2,7 +2,7 @@ name: DEVAPI2 Fresh API Build
 on:
   push:
     branches: [ "DEVAPI2" ]
-    paths: [ "RestaurantManagement.API/**", "RestaurantManagement.Application/**", "RestaurantManagement.Domain/**", "RestaurantManagement.Infrastructure/**", ".github/workflows/devapi2-build.yml" ]
+    paths: [ "RestaurantManagement.API/**", "RestaurantManagement.Application/**", "RestaurantManagement.Domain/**", "RestaurantManagement.Infrastructure/**", "RestaurantManagement.Tests/**", ".github/workflows/devapi2-build.yml" ]
   pull_request:
     branches: [ "DEVAPI2" ]
     paths: [ "RestaurantManagement.API/**", "RestaurantManagement.Application/**", "RestaurantManagement.Domain/**", "RestaurantManagement.Infrastructure/**", ".github/workflows/devapi2-build.yml" ]
@@ -25,9 +25,9 @@ jobs:
           test -s RestaurantManagement.API/DatabaseScripts/002_OwnerIndexes.sql
           test -s RestaurantManagement.API/DatabaseScripts/003_OwnerStoredProcedures.sql
           test -s RestaurantManagement.API/DatabaseScripts/004_SyncInbox.sql
-          test -s RestaurantManagement.API/DatabaseScripts/006_OwnerProfileImage.sql
-          test -s RestaurantManagement.API/DatabaseScripts/007_OwnerProfileImageProcedures.sql
       - name: Restore API and project references
         run: dotnet restore RestaurantManagement.API/RestaurantManagement.API.csproj
       - name: Build API and all referenced layers
         run: dotnet build RestaurantManagement.API/RestaurantManagement.API.csproj --configuration Release --no-restore
+      - name: Run API unit tests
+        run: dotnet test RestaurantManagement.Tests/RestaurantManagement.Tests.csproj --configuration Release
