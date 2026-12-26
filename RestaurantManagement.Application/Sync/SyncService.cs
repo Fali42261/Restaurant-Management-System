@@ -121,7 +121,7 @@ public sealed class SyncService(IUnitOfWork unitOfWork, ISyncRepository reposito
                 throw new ArgumentException("A POS order must include a bill whose amounts match the order.");
             if (!operation.Payload.TryGetProperty("kot", out var kot) ||
                 !kot.TryGetProperty("id", out var kotId) || string.IsNullOrWhiteSpace(kotId.GetString()) ||
-                !kot.TryGetProperty("ticketNumber", out var ticketNumber) || string.IsNullOrWhiteSpace(ticketNumber) ||
+                !kot.TryGetProperty("ticketNumber", out var ticketNumber) || string.IsNullOrWhiteSpace(ticketNumber.GetString()) ||
                 !kot.TryGetProperty("updatedUtc", out var kotUpdated) || !kotUpdated.TryGetDateTime(out _))
                 throw new ArgumentException("A POS order must include a valid kitchen ticket.");
             foreach (var item in items.EnumerateArray())
