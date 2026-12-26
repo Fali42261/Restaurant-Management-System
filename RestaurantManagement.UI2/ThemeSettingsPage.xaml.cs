@@ -10,12 +10,26 @@ public partial class ThemeSettingsPage : ContentPage
     {
         InitializeComponent();
         _authenticationService = authenticationService;
+        _ = LoadOwnerDetailsAsync();
         ThemePicker.SelectedIndex = Preferences.Default.Get("swapdigit_theme", "System") switch
         {
             "Light" => 1,
             "Dark" => 2,
             _ => 0
         };
+    }
+
+
+    private async Task LoadOwnerDetailsAsync()
+    {
+        try
+        {
+            var profile = await _authenticationService.GetProfileAsync();
+            if (profile is null) return;
+            OwnerEmailLabel.Text = profile.Email;
+            OwnerMobileLabel.Text = profile.MobileNumber;
+        }
+        catch { }
     }
 
     private async void OnChooseProfileImageClicked(object sender, EventArgs e)
