@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="RestaurantManagement.UI2.RegisterOwnerPage"
+             Title="Create owner account"
+             BackgroundColor="{DynamicResource AppBackground}"
+             Shell.NavBarIsVisible="True">
+    <ScrollView>
+        <Grid Padding="24" MaximumWidthRequest="480" HorizontalOptions="Center" VerticalOptions="Center">
+            <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 20" Padding="26">
+                <VerticalStackLayout Spacing="14">
+                    <Label Text="Create your owner account" FontSize="23" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
+                    <Label Text="Register your restaurant workspace owner details." FontSize="12" TextColor="{DynamicResource TextMuted}" />
+                    <Entry x:Name="NameEntry" Placeholder="Full name" />
+                    <Entry x:Name="EmailEntry" Placeholder="Email address" Keyboard="Email" />
+                    <Entry x:Name="MobileEntry" Placeholder="Mobile number" Keyboard="Telephone" />
+                    <Entry x:Name="PasswordEntry" Placeholder="Password (10+ characters)" IsPassword="True" />
+                    <Label x:Name="MessageLabel" IsVisible="False" FontSize="12" TextColor="#C43D3D" />
+                    <Button x:Name="RegisterButton" Text="Create account" Clicked="OnRegisterClicked"
+                            BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="10" HeightRequest="48" />
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </ScrollView>
+</ContentPage>
