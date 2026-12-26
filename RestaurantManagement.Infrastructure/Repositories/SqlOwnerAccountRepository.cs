@@ -35,9 +35,6 @@ public sealed class SqlOwnerAccountRepository(IUnitOfWork unitOfWork) : IOwnerAc
     public Task UpdatePasswordAsync(Guid ownerId, string passwordHash, CancellationToken cancellationToken = default) =>
         ExecuteOwnerProcedureAsync("dbo.usp_Owner_UpdatePassword", ownerId, "@PasswordHash", passwordHash, DbType.String, 500, cancellationToken);
 
-    public Task UpdateProfileImageAsync(Guid ownerId, byte[] image, CancellationToken cancellationToken = default) =>
-        ExecuteOwnerProcedureAsync("dbo.usp_Owner_UpdateProfileImage", ownerId, "@ProfileImage", image, DbType.Binary, -1, cancellationToken);
-
     private async Task ExecuteOwnerProcedureAsync(string procedure, Guid ownerId, string parameterName,
         object value, DbType type, int size, CancellationToken cancellationToken)
     {
@@ -59,7 +56,6 @@ public sealed class SqlOwnerAccountRepository(IUnitOfWork unitOfWork) : IOwnerAc
         await unitOfWork.OpenAsync(cancellationToken);
         await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellationToken);
         if (!await reader.ReadAsync(cancellationToken)) return null;
-        var imageOrdinal = reader.GetOrdinal("ProfileImage");
         return new OwnerAccount(
             reader.GetGuid(reader.GetOrdinal("OwnerId")),
             reader.GetString(reader.GetOrdinal("FullName")),
@@ -68,8 +64,7 @@ public sealed class SqlOwnerAccountRepository(IUnitOfWork unitOfWork) : IOwnerAc
             reader.GetString(reader.GetOrdinal("MobileNumber")),
             reader.GetString(reader.GetOrdinal("NormalizedMobileNumber")),
             reader.GetString(reader.GetOrdinal("PasswordHash")),
-            reader.GetBoolean(reader.GetOrdinal("IsActive")),
-            reader.IsDBNull(imageOrdinal) ? null : (byte[])reader.GetValue(imageOrdinal));
+            reader.GetBoolean(reader.GetOrdinal("IsActive")));
     }
 
     private static void Add(System.Data.Common.DbCommand command, string name, DbType type, object value, int size = 0)
