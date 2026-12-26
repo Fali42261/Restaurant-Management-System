@@ -7,8 +7,6 @@ public sealed record ForgotPasswordRequest(string Email);
 public sealed record ResetPasswordRequest(string Email, string Code, string NewPassword);
 public sealed record ChangePasswordRequest(string Email, string CurrentPassword, string NewPassword);
 public sealed record CreateProductRequest(string Name, string Category, string? Description, decimal Price, string? ImageUrl, bool IsVeg = true, string Unit = "1 Piece");
-public sealed record CategoryRequest(string Name, int SortOrder = 0, bool IsActive = true);
-public sealed record ProductAvailabilityRequest(bool IsAvailable);
 public sealed record CreateFloorRequest(string Name);
 public sealed record UpdateFloorRequest(string Name);
 public sealed record UpdateTableRequest(string Name, int Seats, int FloorId);
