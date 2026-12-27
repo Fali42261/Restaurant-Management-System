@@ -1,5 +1,6 @@
 @baseUrl = http://localhost:5078
-@accessToken = REPLACE_AFTER_REGISTER_OR_LOGIN
+@accessToken = REPLACE_AFTER_LOGIN_OR_REGISTER
+@refreshToken = REPLACE_AFTER_LOGIN_OR_REGISTER
 
 ### Health
 GET {{baseUrl}}/health
@@ -31,6 +32,14 @@ Content-Type: application/json
 {
   "identifier": "9876543210",
   "password": "Replace-With-Strong-Password1!"
+}
+
+### Refresh access token (save the returned accessToken and refreshToken; each refresh rotates the refresh token)
+POST {{baseUrl}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
 }
 
 ### Profile
