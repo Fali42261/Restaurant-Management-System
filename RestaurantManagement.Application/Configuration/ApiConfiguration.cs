@@ -18,7 +18,8 @@ public static class ApiConfiguration
     {
         public const string Issuer = "SwapDigit";
         public const string Audience = "SwapDigit.UI";
-        public const int JwtLifetimeHours = 8;
+        public const int JwtLifetimeMinutes = 15;
+        public const int RefreshTokenLifetimeDays = 30;
         public const int JwtClockSkewMinutes = 1;
         public const int MinimumSigningKeyLength = 32;
         public const int MaximumSyncBatchSize = 100;
@@ -31,6 +32,7 @@ public static class ApiConfiguration
         public const string Auth = "api/auth";
         public const string RegisterOwner = "owner/register";
         public const string Login = "login";
+        public const string Refresh = "refresh";
         public const string Profile = "me";
         public const string ChangePassword = "change-password";
         public const string Logout = "logout";
