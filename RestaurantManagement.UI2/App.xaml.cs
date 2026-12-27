@@ -40,6 +40,9 @@ public partial class App : Application
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        return new Window(_appShell);
+        var window = new Window(_appShell);
+        window.Created += (_, _) =>
+            _appShell.Dispatcher.Dispatch(async () => await _appShell.InitializeStartupAsync());
+        return window;
     }
 }
