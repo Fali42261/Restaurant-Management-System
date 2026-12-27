@@ -67,7 +67,9 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
 
     public async Task<bool> RestoreSessionAsync(CancellationToken cancellationToken = default)
     {
-        var token = await GetTokenAsync();
+        // Read the stored token without triggering a network refresh first. When offline,
+        // an expired access token must not prevent a still-valid cached session from opening.
+        var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
         var refreshToken = await SecureStorage.Default.GetAsync(ApiClientConfiguration.RefreshTokenStorageKey);
         if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(refreshToken)) return false;
 
