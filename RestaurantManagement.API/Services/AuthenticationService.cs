@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
@@ -24,7 +25,7 @@ public sealed class AuthenticationService(
             request.MobileNumber.Trim(), mobile, string.Empty, true);
         owner = owner with { PasswordHash = _passwordHasher.HashPassword(owner, request.Password) };
         await owners.CreateAsync(owner, cancellationToken);
-        return CreateToken(owner);
+        return await IssueTokensAsync(owner, cancellationToken);
     }
 
     public async Task<AuthenticationResult?> LoginAsync(string identifier, string password, CancellationToken cancellationToken)
@@ -40,7 +41,19 @@ public sealed class AuthenticationService(
             owner = await owners.GetByIdAsync(owner.OwnerId, cancellationToken)
                 ?? throw new InvalidOperationException("Owner account disappeared during password hash upgrade.");
         }
-        return CreateToken(owner);
+        return await IssueTokensAsync(owner, cancellationToken);
+    }
+
+    public async Task<AuthenticationResult?> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken) || refreshToken.Length > 512) return null;
+
+        var replacementToken = CreateRefreshToken();
+        var replacementExpiresAt = DateTimeOffset.UtcNow.AddDays(ApiConfiguration.Defaults.RefreshTokenLifetimeDays);
+        var owner = await owners.RotateRefreshTokenAsync(HashRefreshToken(refreshToken),
+            HashRefreshToken(replacementToken), replacementExpiresAt, cancellationToken);
+        if (owner is null || !owner.IsActive) return null;
+        return CreateAuthenticationResult(owner, replacementToken);
     }
 
     public async Task<OwnerProfile?> GetProfileAsync(Guid ownerId, CancellationToken cancellationToken)
@@ -71,13 +84,21 @@ public sealed class AuthenticationService(
     public Task RevokeSessionsAsync(Guid ownerId, CancellationToken cancellationToken) =>
         owners.RevokeSessionsAsync(ownerId, cancellationToken);
 
-    private AuthenticationResult CreateToken(OwnerAccount owner)
+    private async Task<AuthenticationResult> IssueTokensAsync(OwnerAccount owner, CancellationToken cancellationToken)
+    {
+        var refreshToken = CreateRefreshToken();
+        var refreshExpiresAt = DateTimeOffset.UtcNow.AddDays(ApiConfiguration.Defaults.RefreshTokenLifetimeDays);
+        await owners.CreateRefreshTokenAsync(owner.OwnerId, HashRefreshToken(refreshToken), refreshExpiresAt, cancellationToken);
+        return CreateAuthenticationResult(owner, refreshToken);
+    }
+
+    private AuthenticationResult CreateAuthenticationResult(OwnerAccount owner, string refreshToken)
     {
         var signingKey = configuration[ApiConfiguration.Keys.JwtSigningKey]
             ?? throw new InvalidOperationException("JWT signing key is not configured.");
         var issuer = configuration[ApiConfiguration.Keys.Issuer] ?? ApiConfiguration.Defaults.Issuer;
         var audience = configuration[ApiConfiguration.Keys.Audience] ?? ApiConfiguration.Defaults.Audience;
-        var expires = DateTimeOffset.UtcNow.AddHours(ApiConfiguration.Defaults.JwtLifetimeHours);
+        var expires = DateTimeOffset.UtcNow.AddMinutes(ApiConfiguration.Defaults.JwtLifetimeMinutes);
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
         var claims = new[]
@@ -92,8 +113,15 @@ public sealed class AuthenticationService(
         };
         var token = new JwtSecurityToken(issuer, audience, claims, notBefore: DateTime.UtcNow,
             expires: expires.UtcDateTime, signingCredentials: credentials);
-        return new AuthenticationResult(new JwtSecurityTokenHandler().WriteToken(token), "Bearer", expires, ToProfile(owner));
+        return new AuthenticationResult(new JwtSecurityTokenHandler().WriteToken(token),
+            refreshToken, "Bearer", expires, ToProfile(owner));
     }
+
+    private static string CreateRefreshToken() =>
+        Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(64));
+
+    private static string HashRefreshToken(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     private static OwnerProfile ToProfile(OwnerAccount owner) =>
         new(owner.OwnerId, owner.FullName, owner.Email, owner.MobileNumber, CreateInitials(owner.FullName));
@@ -129,7 +157,7 @@ public sealed class AuthenticationService(
 
         var mobile = request.MobileNumber?.Trim() ?? string.Empty;
         var hasOnlyAllowedCharacters = mobile.All(ch =>
-            char.IsDigit(ch) || ch is '+' or '-' or '(' or ')' or ' ' );
+            char.IsDigit(ch) || ch is '+' or '-' or '(' or ')' or ' ');
         var plusIsValid = mobile.Count(ch => ch == '+') <= 1 &&
             (mobile.IndexOf('+') < 0 || mobile.IndexOf('+') == 0);
         var mobileDigits = NormalizeMobile(mobile);
