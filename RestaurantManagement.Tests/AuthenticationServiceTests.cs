@@ -76,6 +76,21 @@ public sealed class AuthenticationServiceTests
     }
 
     [Fact]
+    public async Task RefreshAsync_RotatesRefreshTokenAndRejectsReuse()
+    {
+        var repository = new FakeOwnerAccountRepository();
+        var service = CreateService(repository);
+        var initial = await service.RegisterOwnerAsync(
+            new RegisterOwnerRequest("Faizan Ali", "faizan@example.com", "9876543210", ValidPassword), CancellationToken.None);
+
+        var refreshed = await service.RefreshAsync(initial.RefreshToken, CancellationToken.None);
+        Assert.NotNull(refreshed);
+        Assert.NotEqual(initial.RefreshToken, refreshed!.RefreshToken);
+        Assert.Null(await service.RefreshAsync(initial.RefreshToken, CancellationToken.None));
+        Assert.NotNull(await service.RefreshAsync(refreshed.RefreshToken, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task LogoutRevokesAllSessions()
     {
         var repository = new FakeOwnerAccountRepository();
@@ -99,6 +114,7 @@ public sealed class AuthenticationServiceTests
     private sealed class FakeOwnerAccountRepository : IOwnerAccountRepository
     {
         public List<OwnerAccount> Owners { get; } = [];
+        private readonly Dictionary<string, (Guid OwnerId, DateTimeOffset ExpiresAtUtc)> _refreshTokens = [];
         public Task CreateAsync(OwnerAccount owner, CancellationToken cancellationToken = default) { Owners.Add(owner); return Task.CompletedTask; }
         public Task<OwnerAccount?> GetByIdentifierAsync(string normalizedIdentifier, CancellationToken cancellationToken = default) =>
             Task.FromResult(Owners.FirstOrDefault(x => x.NormalizedEmail == normalizedIdentifier || x.NormalizedMobileNumber == normalizedIdentifier));
@@ -114,7 +130,22 @@ public sealed class AuthenticationServiceTests
         {
             var index = Owners.FindIndex(x => x.OwnerId == ownerId);
             if (index >= 0) Owners[index] = Owners[index] with { TokenVersion = Owners[index].TokenVersion + 1 };
+            foreach (var token in _refreshTokens.Where(x => x.Value.OwnerId == ownerId).Select(x => x.Key).ToArray())
+                _refreshTokens.Remove(token);
             return Task.CompletedTask;
+        }
+        public Task CreateRefreshTokenAsync(Guid ownerId, string tokenHash, DateTimeOffset expiresAtUtc, CancellationToken cancellationToken = default)
+        {
+            _refreshTokens[tokenHash] = (ownerId, expiresAtUtc);
+            return Task.CompletedTask;
+        }
+        public Task<OwnerAccount?> RotateRefreshTokenAsync(string currentTokenHash, string replacementTokenHash, DateTimeOffset replacementExpiresAtUtc, CancellationToken cancellationToken = default)
+        {
+            if (!_refreshTokens.Remove(currentTokenHash, out var token) || token.ExpiresAtUtc <= DateTimeOffset.UtcNow)
+                return Task.FromResult<OwnerAccount?>(null);
+            var owner = Owners.FirstOrDefault(x => x.OwnerId == token.OwnerId && x.IsActive);
+            if (owner is not null) _refreshTokens[replacementTokenHash] = (owner.OwnerId, replacementExpiresAtUtc);
+            return Task.FromResult(owner);
         }
     }
 }
