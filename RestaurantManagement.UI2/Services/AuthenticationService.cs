@@ -10,6 +10,7 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     private const string CachedProfileKey = "swapdigit_cached_owner_profile";
     private const string OfflineSessionExpiresKey = "swapdigit_offline_session_expires_utc";
     private const string OfflineSessionKey = "swapdigit_offline_session_active";
+    private const string AccessTokenExpiresKey = "swapdigit_access_token_expires_utc";
     private static readonly TimeSpan OfflineSessionLifetime = TimeSpan.FromDays(7);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -177,7 +178,23 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         await ClearSessionAsync();
     }
 
-    public Task<string?> GetTokenAsync() => SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
+    public async Task<string?> GetTokenAsync()
+    {
+        var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
+        if (string.IsNullOrWhiteSpace(token)) return null;
+        var expiresText = await SecureStorage.Default.GetAsync(AccessTokenExpiresKey);
+        if (DateTimeOffset.TryParse(expiresText, out var expiresAt) &&
+            expiresAt <= DateTimeOffset.UtcNow.AddMinutes(2))
+        {
+            if (!await RefreshSessionAsync())
+            {
+                await ClearSessionAsync();
+                throw new UnauthorizedAccessException("Your session has expired or was revoked. Please sign in again.");
+            }
+            token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
+        }
+        return token;
+    }
 
     public async Task LogoutAsync()
     {
@@ -203,6 +220,7 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         SecureStorage.Default.Remove(ApiClientConfiguration.OwnerIdStorageKey);
         SecureStorage.Default.Remove(CachedProfileKey);
         SecureStorage.Default.Remove(OfflineSessionExpiresKey);
+        SecureStorage.Default.Remove(AccessTokenExpiresKey);
         SecureStorage.Default.Remove(OfflineSessionKey);
         await Task.CompletedTask;
     }
@@ -238,6 +256,7 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     {
         await SecureStorage.Default.SetAsync(ApiClientConfiguration.AccessTokenStorageKey, result.AccessToken);
         await SecureStorage.Default.SetAsync(ApiClientConfiguration.RefreshTokenStorageKey, result.RefreshToken);
+        await SecureStorage.Default.SetAsync(AccessTokenExpiresKey, result.ExpiresAtUtc.ToString("O"));
         await SecureStorage.Default.SetAsync(ApiClientConfiguration.OwnerIdStorageKey, result.User.OwnerId.ToString());
         await SecureStorage.Default.SetAsync(CachedProfileKey, JsonSerializer.Serialize(result.User, JsonOptions));
         await SecureStorage.Default.SetAsync(OfflineSessionExpiresKey, DateTimeOffset.UtcNow.Add(OfflineSessionLifetime).ToString("O"));
