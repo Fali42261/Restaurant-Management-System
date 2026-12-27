@@ -40,6 +40,7 @@ public partial class App : Application
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
+        // Restore the persisted owner session after the native window is created.
         var window = new Window(_appShell);
         window.Created += (_, _) =>
             _appShell.Dispatcher.Dispatch(async () => await _appShell.InitializeStartupAsync());
