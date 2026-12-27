@@ -18,6 +18,7 @@ public static class ApiClientConfiguration
         public const string Login = "api/auth/login";
         public const string RegisterOwner = "api/auth/owner/register";
         public const string Profile = "api/auth/me";
+        public const string Refresh = "api/auth/refresh";
         public const string ChangePassword = "api/auth/change-password";
         public const string Logout = "api/auth/logout";
         public const string SyncPush = "api/sync/push";
@@ -25,6 +26,7 @@ public static class ApiClientConfiguration
     }
 
     public const string AccessTokenStorageKey = "swapdigit_access_token";
+    public const string RefreshTokenStorageKey = "swapdigit_refresh_token";
     public const string OwnerIdStorageKey = "swapdigit_owner_id";
     public const string DeviceIdStorageKey = "swapdigit_device_id";
     public const int SyncBatchSize = 50;
