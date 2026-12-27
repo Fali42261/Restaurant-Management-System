@@ -45,6 +45,32 @@ public sealed class SqlOwnerAccountRepository(IUnitOfWork unitOfWork) : IOwnerAc
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    public async Task CreateRefreshTokenAsync(Guid ownerId, string tokenHash, DateTimeOffset expiresAtUtc, CancellationToken cancellationToken = default)
+    {
+        await using var command = unitOfWork.Connection.CreateCommand();
+        command.CommandType = CommandType.StoredProcedure;
+        command.CommandText = "dbo.usp_Auth_CreateRefreshToken";
+        Add(command, "@OwnerId", DbType.Guid, ownerId);
+        Add(command, "@TokenHash", DbType.String, tokenHash, 64);
+        Add(command, "@ExpiresAtUtc", DbType.DateTimeOffset, expiresAtUtc);
+        await unitOfWork.OpenAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<OwnerAccount?> RotateRefreshTokenAsync(string currentTokenHash, string replacementTokenHash,
+        DateTimeOffset replacementExpiresAtUtc, CancellationToken cancellationToken = default)
+    {
+        await using var command = unitOfWork.Connection.CreateCommand();
+        command.CommandType = CommandType.StoredProcedure;
+        command.CommandText = "dbo.usp_Auth_RotateRefreshToken";
+        Add(command, "@CurrentTokenHash", DbType.String, currentTokenHash, 64);
+        Add(command, "@ReplacementTokenHash", DbType.String, replacementTokenHash, 64);
+        Add(command, "@ReplacementExpiresAtUtc", DbType.DateTimeOffset, replacementExpiresAtUtc);
+        await unitOfWork.OpenAsync(cancellationToken);
+        await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellationToken);
+        return await reader.ReadAsync(cancellationToken) ? ReadOwner(reader) : null;
+    }
+
     private async Task ExecuteOwnerProcedureAsync(string procedure, Guid ownerId, string parameterName,
         object value, DbType type, int size, CancellationToken cancellationToken)
     {
@@ -65,18 +91,19 @@ public sealed class SqlOwnerAccountRepository(IUnitOfWork unitOfWork) : IOwnerAc
         Add(command, parameterName, value is Guid ? DbType.Guid : DbType.String, value, value is string ? 300 : 0);
         await unitOfWork.OpenAsync(cancellationToken);
         await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellationToken);
-        if (!await reader.ReadAsync(cancellationToken)) return null;
-        return new OwnerAccount(
-            reader.GetGuid(reader.GetOrdinal("OwnerId")),
-            reader.GetString(reader.GetOrdinal("FullName")),
-            reader.GetString(reader.GetOrdinal("Email")),
-            reader.GetString(reader.GetOrdinal("NormalizedEmail")),
-            reader.GetString(reader.GetOrdinal("MobileNumber")),
-            reader.GetString(reader.GetOrdinal("NormalizedMobileNumber")),
-            reader.GetString(reader.GetOrdinal("PasswordHash")),
-            reader.GetBoolean(reader.GetOrdinal("IsActive")),
-            reader.GetInt32(reader.GetOrdinal("TokenVersion")));
+        return await reader.ReadAsync(cancellationToken) ? ReadOwner(reader) : null;
     }
+
+    private static OwnerAccount ReadOwner(System.Data.Common.DbDataReader reader) => new(
+        reader.GetGuid(reader.GetOrdinal("OwnerId")),
+        reader.GetString(reader.GetOrdinal("FullName")),
+        reader.GetString(reader.GetOrdinal("Email")),
+        reader.GetString(reader.GetOrdinal("NormalizedEmail")),
+        reader.GetString(reader.GetOrdinal("MobileNumber")),
+        reader.GetString(reader.GetOrdinal("NormalizedMobileNumber")),
+        reader.GetString(reader.GetOrdinal("PasswordHash")),
+        reader.GetBoolean(reader.GetOrdinal("IsActive")),
+        reader.GetInt32(reader.GetOrdinal("TokenVersion")));
 
     private static void Add(System.Data.Common.DbCommand command, string name, DbType type, object value, int size = 0)
     {
