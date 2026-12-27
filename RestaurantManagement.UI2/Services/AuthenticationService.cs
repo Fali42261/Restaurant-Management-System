@@ -23,14 +23,11 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         using var response = await httpClient.PostAsJsonAsync(ApiClientConfiguration.Routes.Login, new { identifier, password }, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
-            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-                return false;
-
-            throw new InvalidOperationException(await ReadApiErrorMessageAsync(
-                response, cancellationToken, "Sign-in failed. Please try again."));
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) return false;
+            throw new InvalidOperationException(await ReadApiErrorMessageAsync(response, cancellationToken, "Sign-in failed. Please try again."));
         }
         var result = await response.Content.ReadFromJsonAsync<LoginResponse>(JsonOptions, cancellationToken);
-        if (string.IsNullOrWhiteSpace(result?.AccessToken) || result.User is null) return false;
+        if (string.IsNullOrWhiteSpace(result?.AccessToken) || string.IsNullOrWhiteSpace(result.RefreshToken) || result.User is null) return false;
         await StoreAuthenticatedSessionAsync(result);
         return true;
     }
@@ -41,12 +38,9 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
             throw new InvalidOperationException("Internet connection is required to create an owner account. Registration is never queued as an offline operation.");
         using var response = await httpClient.PostAsJsonAsync(ApiClientConfiguration.Routes.RegisterOwner, input, cancellationToken);
         if (!response.IsSuccessStatusCode)
-        {
-            var message = await ReadApiErrorMessageAsync(response, cancellationToken);
-            throw new InvalidOperationException(message);
-        }
+            throw new InvalidOperationException(await ReadApiErrorMessageAsync(response, cancellationToken));
         var result = await response.Content.ReadFromJsonAsync<LoginResponse>(JsonOptions, cancellationToken);
-        if (string.IsNullOrWhiteSpace(result?.AccessToken) || result.User is null) return false;
+        if (string.IsNullOrWhiteSpace(result?.AccessToken) || string.IsNullOrWhiteSpace(result.RefreshToken) || result.User is null) return false;
         await StoreAuthenticatedSessionAsync(result);
         return true;
     }
@@ -54,14 +48,13 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     public async Task<bool> ContinueOfflineAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        // Offline access is an explicit user choice. Do not infer API availability
-        // from device connectivity; the API may be unreachable while internet is up.
         var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
+        var refreshToken = await SecureStorage.Default.GetAsync(ApiClientConfiguration.RefreshTokenStorageKey);
         var ownerId = await SecureStorage.Default.GetAsync(ApiClientConfiguration.OwnerIdStorageKey);
         var cachedProfile = await SecureStorage.Default.GetAsync(CachedProfileKey);
         var expiresText = await SecureStorage.Default.GetAsync(OfflineSessionExpiresKey);
-        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(ownerId) ||
-            string.IsNullOrWhiteSpace(cachedProfile) ||
+        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(refreshToken) ||
+            string.IsNullOrWhiteSpace(ownerId) || string.IsNullOrWhiteSpace(cachedProfile) ||
             !DateTimeOffset.TryParse(expiresText, out var expiresAt) || expiresAt <= DateTimeOffset.UtcNow)
             return false;
         var profile = JsonSerializer.Deserialize<OwnerProfile>(cachedProfile, JsonOptions);
@@ -73,8 +66,8 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     public async Task<bool> RestoreSessionAsync(CancellationToken cancellationToken = default)
     {
         var token = await GetTokenAsync();
-        if (string.IsNullOrWhiteSpace(token))
-            return false;
+        var refreshToken = await SecureStorage.Default.GetAsync(ApiClientConfiguration.RefreshTokenStorageKey);
+        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(refreshToken)) return false;
 
         if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
             return await ContinueOfflineAsync(cancellationToken);
@@ -82,29 +75,49 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         try
         {
             var profile = await GetProfileAsync(cancellationToken);
-            if (profile is null)
-                return false;
-
+            if (profile is null) return false;
             await SecureStorage.Default.SetAsync(CachedProfileKey, JsonSerializer.Serialize(profile, JsonOptions));
-            await SecureStorage.Default.SetAsync(OfflineSessionExpiresKey,
-                DateTimeOffset.UtcNow.Add(OfflineSessionLifetime).ToString("O"));
+            await SecureStorage.Default.SetAsync(OfflineSessionExpiresKey, DateTimeOffset.UtcNow.Add(OfflineSessionLifetime).ToString("O"));
             SecureStorage.Default.Remove(OfflineSessionKey);
             return true;
         }
         catch (UnauthorizedAccessException)
         {
-            // A server-rejected or revoked session must not be restored.
+            // The server rejected both access and refresh credentials: do not revive a revoked session offline.
+            await ClearSessionAsync();
             return false;
         }
         catch (HttpRequestException)
         {
-            // The API may be temporarily unreachable even when the device has internet.
             return await ContinueOfflineAsync(cancellationToken);
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return await ContinueOfflineAsync(cancellationToken);
         }
+    }
+
+    public async Task<bool> RefreshSessionAsync(CancellationToken cancellationToken = default)
+    {
+        var currentRefreshToken = await SecureStorage.Default.GetAsync(ApiClientConfiguration.RefreshTokenStorageKey);
+        if (string.IsNullOrWhiteSpace(currentRefreshToken)) return false;
+
+        using var response = await httpClient.PostAsJsonAsync(
+            ApiClientConfiguration.Routes.Refresh,
+            new { refreshToken = currentRefreshToken },
+            cancellationToken);
+
+        if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+            return false;
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException($"Session refresh failed with status {(int)response.StatusCode}.", null, response.StatusCode);
+
+        var result = await response.Content.ReadFromJsonAsync<LoginResponse>(JsonOptions, cancellationToken);
+        if (string.IsNullOrWhiteSpace(result?.AccessToken) || string.IsNullOrWhiteSpace(result.RefreshToken) || result.User is null)
+            throw new InvalidOperationException("The server returned an incomplete refreshed session.");
+
+        await StoreAuthenticatedSessionAsync(result);
+        return true;
     }
 
     public async Task<OwnerProfile?> GetProfileAsync(CancellationToken cancellationToken = default)
@@ -114,19 +127,36 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
             var cached = await SecureStorage.Default.GetAsync(CachedProfileKey);
             return string.IsNullOrWhiteSpace(cached) ? null : JsonSerializer.Deserialize<OwnerProfile>(cached, JsonOptions);
         }
+
         var token = await GetTokenAsync();
         if (string.IsNullOrWhiteSpace(token)) return null;
+        var response = await SendProfileRequestAsync(token, cancellationToken);
+        if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+        {
+            response.Dispose();
+            if (!await RefreshSessionAsync(cancellationToken))
+                throw new UnauthorizedAccessException("Your session has expired or was signed out. Please sign in again.");
+            token = await GetTokenAsync();
+            if (string.IsNullOrWhiteSpace(token)) throw new UnauthorizedAccessException("Your session has expired. Please sign in again.");
+            response = await SendProfileRequestAsync(token, cancellationToken);
+        }
+
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException($"Profile validation failed with status {(int)response.StatusCode}.", null, response.StatusCode);
+            var profile = await response.Content.ReadFromJsonAsync<OwnerProfile>(JsonOptions, cancellationToken);
+            if (profile is not null)
+                await SecureStorage.Default.SetAsync(CachedProfileKey, JsonSerializer.Serialize(profile, JsonOptions));
+            return profile;
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendProfileRequestAsync(string token, CancellationToken cancellationToken)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Get, ApiClientConfiguration.Routes.Profile);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
-        if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
-            throw new UnauthorizedAccessException("Your session has expired or was signed out. Please sign in again.");
-        if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"Profile validation failed with status {(int)response.StatusCode}.", null, response.StatusCode);
-        var profile = await response.Content.ReadFromJsonAsync<OwnerProfile>(JsonOptions, cancellationToken);
-        if (profile is not null)
-            await SecureStorage.Default.SetAsync(CachedProfileKey, JsonSerializer.Serialize(profile, JsonOptions));
-        return profile;
+        return await httpClient.SendAsync(request, cancellationToken);
     }
 
     public async Task ChangePasswordAsync(string identifier, string currentPassword, string newPassword, string confirmPassword, CancellationToken cancellationToken = default)
@@ -142,17 +172,9 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await httpClient.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
-        {
-            var message = await response.Content.ReadAsStringAsync(cancellationToken);
-            try
-            {
-                using var document = JsonDocument.Parse(message);
-                if (document.RootElement.TryGetProperty("message", out var apiMessage) && apiMessage.ValueKind == JsonValueKind.String)
-                    message = apiMessage.GetString() ?? "Password change failed.";
-            }
-            catch (JsonException) { }
-            throw new InvalidOperationException(string.IsNullOrWhiteSpace(message) ? "Password change failed." : message);
-        }
+            throw new InvalidOperationException(await ReadApiErrorMessageAsync(response, cancellationToken, "Password change failed."));
+        // Password change revokes all sessions server-side, including this device.
+        await ClearSessionAsync();
     }
 
     public Task<string?> GetTokenAsync() => SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
@@ -171,16 +193,21 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
             catch (HttpRequestException) { }
             catch (TaskCanceledException) { }
         }
+        await ClearSessionAsync();
+    }
+
+    private static async Task ClearSessionAsync()
+    {
         SecureStorage.Default.Remove(ApiClientConfiguration.AccessTokenStorageKey);
+        SecureStorage.Default.Remove(ApiClientConfiguration.RefreshTokenStorageKey);
         SecureStorage.Default.Remove(ApiClientConfiguration.OwnerIdStorageKey);
         SecureStorage.Default.Remove(CachedProfileKey);
         SecureStorage.Default.Remove(OfflineSessionExpiresKey);
         SecureStorage.Default.Remove(OfflineSessionKey);
+        await Task.CompletedTask;
     }
 
-    private static async Task<string> ReadApiErrorMessageAsync(
-        HttpResponseMessage response,
-        CancellationToken cancellationToken,
+    private static async Task<string> ReadApiErrorMessageAsync(HttpResponseMessage response, CancellationToken cancellationToken,
         string fallbackMessage = "Registration failed. Please try again or contact support if the issue continues.")
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -192,18 +219,16 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
                 foreach (var propertyName in new[] { "message", "detail", "title" })
                 {
                     if (document.RootElement.TryGetProperty(propertyName, out var value) &&
-                        value.ValueKind == JsonValueKind.String &&
-                        !string.IsNullOrWhiteSpace(value.GetString()))
+                        value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString()))
                         return value.GetString()!;
                 }
             }
             catch (JsonException) { }
         }
-
         return response.StatusCode switch
         {
             System.Net.HttpStatusCode.Conflict => "An account with this email or mobile number already exists.",
-            System.Net.HttpStatusCode.BadRequest => "The registration details are invalid. Please check the fields.",
+            System.Net.HttpStatusCode.BadRequest => "The supplied details are invalid. Please check the fields.",
             System.Net.HttpStatusCode.ServiceUnavailable => "The service is temporarily unavailable. Please try again.",
             _ => fallbackMessage
         };
@@ -212,11 +237,12 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     private static async Task StoreAuthenticatedSessionAsync(LoginResponse result)
     {
         await SecureStorage.Default.SetAsync(ApiClientConfiguration.AccessTokenStorageKey, result.AccessToken);
+        await SecureStorage.Default.SetAsync(ApiClientConfiguration.RefreshTokenStorageKey, result.RefreshToken);
         await SecureStorage.Default.SetAsync(ApiClientConfiguration.OwnerIdStorageKey, result.User.OwnerId.ToString());
         await SecureStorage.Default.SetAsync(CachedProfileKey, JsonSerializer.Serialize(result.User, JsonOptions));
         await SecureStorage.Default.SetAsync(OfflineSessionExpiresKey, DateTimeOffset.UtcNow.Add(OfflineSessionLifetime).ToString("O"));
         SecureStorage.Default.Remove(OfflineSessionKey);
     }
 
-    private sealed record LoginResponse(string AccessToken, string TokenType, DateTimeOffset ExpiresAtUtc, OwnerProfile User);
+    private sealed record LoginResponse(string AccessToken, string RefreshToken, string TokenType, DateTimeOffset ExpiresAtUtc, OwnerProfile User);
 }
