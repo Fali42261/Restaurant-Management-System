@@ -15,7 +15,8 @@ Open SQL Server Management Studio (SSMS), connect to your local SQL Server insta
 7. `008_SyncInboxOperation.sql` — adds the operation name to inbox records (required by the current API code).
 8. `009_PosBusinessTables.sql` — adds owner-scoped POS orders, bills, order items, payments and KOT tables; adds OwnerId to sync inbox records.
 9. `010_KotStatusSync.sql` — adds the timestamp used for last-write-wins KOT status updates.
-10. `011_OwnerTokenVersionAndSessionRevocation.sql` — adds server-side token versioning; password changes and logout invalidate all old access tokens. Run this before testing the updated API.
+10. `011_OwnerTokenVersionAndSessionRevocation.sql` — adds server-side token versioning; password changes and logout invalidate all old access tokens.
+11. `012_PersistentRefreshTokens.sql` — creates hashed refresh-token storage and atomic rotation procedures. Run this before testing persistent sign-in.
 
 After the schema scripts, use `005_AuthApiVerification.http` for optional API smoke tests.
 
