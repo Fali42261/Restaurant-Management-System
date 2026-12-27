@@ -13,6 +13,7 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     private const string AccessTokenExpiresKey = "swapdigit_access_token_expires_utc";
     private static readonly TimeSpan OfflineSessionLifetime = TimeSpan.FromDays(7);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly SemaphoreSlim RefreshLock = new(1, 1);
 
     public async Task<bool> LoginAsync(string identifier, string password, CancellationToken cancellationToken = default)
     {
@@ -75,6 +76,7 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
 
         try
         {
+            SecureStorage.Default.Remove(OfflineSessionKey);
             var profile = await GetProfileAsync(cancellationToken);
             if (profile is null) return false;
             await SecureStorage.Default.SetAsync(CachedProfileKey, JsonSerializer.Serialize(profile, JsonOptions));
@@ -98,9 +100,20 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         }
     }
 
-    public async Task<bool> RefreshSessionAsync(CancellationToken cancellationToken = default)
+    public Task<bool> RefreshSessionAsync(CancellationToken cancellationToken = default) =>
+        RefreshSessionCoreAsync(forceRefresh: false, cancellationToken);
+
+    private async Task<bool> RefreshSessionCoreAsync(bool forceRefresh, CancellationToken cancellationToken)
     {
-        var currentRefreshToken = await SecureStorage.Default.GetAsync(ApiClientConfiguration.RefreshTokenStorageKey);
+        await RefreshLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (!forceRefresh && DateTimeOffset.TryParse(
+                await SecureStorage.Default.GetAsync(AccessTokenExpiresKey), out var currentExpiry) &&
+                currentExpiry > DateTimeOffset.UtcNow.AddMinutes(2))
+                return true;
+
+            var currentRefreshToken = await SecureStorage.Default.GetAsync(ApiClientConfiguration.RefreshTokenStorageKey);
         if (string.IsNullOrWhiteSpace(currentRefreshToken)) return false;
 
         using var response = await httpClient.PostAsJsonAsync(
@@ -117,8 +130,13 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         if (string.IsNullOrWhiteSpace(result?.AccessToken) || string.IsNullOrWhiteSpace(result.RefreshToken) || result.User is null)
             throw new InvalidOperationException("The server returned an incomplete refreshed session.");
 
-        await StoreAuthenticatedSessionAsync(result);
-        return true;
+            await StoreAuthenticatedSessionAsync(result);
+            return true;
+        }
+        finally
+        {
+            RefreshLock.Release();
+        }
     }
 
     public async Task<OwnerProfile?> GetProfileAsync(CancellationToken cancellationToken = default)
@@ -135,7 +153,7 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
         {
             response.Dispose();
-            if (!await RefreshSessionAsync(cancellationToken))
+            if (!await RefreshSessionCoreAsync(forceRefresh: true, cancellationToken))
                 throw new UnauthorizedAccessException("Your session has expired or was signed out. Please sign in again.");
             token = await GetTokenAsync();
             if (string.IsNullOrWhiteSpace(token)) throw new UnauthorizedAccessException("Your session has expired. Please sign in again.");
@@ -144,6 +162,8 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
 
         using (response)
         {
+            if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+                throw new UnauthorizedAccessException("Your session has expired or was revoked. Please sign in again.");
             if (!response.IsSuccessStatusCode)
                 throw new HttpRequestException($"Profile validation failed with status {(int)response.StatusCode}.", null, response.StatusCode);
             var profile = await response.Content.ReadFromJsonAsync<OwnerProfile>(JsonOptions, cancellationToken);
