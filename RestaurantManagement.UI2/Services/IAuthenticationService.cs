@@ -6,6 +6,7 @@ public interface IAuthenticationService
     Task<bool> RegisterOwnerAsync(RegisterOwnerInput input, CancellationToken cancellationToken = default);
     Task<bool> ContinueOfflineAsync(CancellationToken cancellationToken = default);
     Task<bool> RestoreSessionAsync(CancellationToken cancellationToken = default);
+    Task<bool> RefreshSessionAsync(CancellationToken cancellationToken = default);
     Task<OwnerProfile?> GetProfileAsync(CancellationToken cancellationToken = default);
     Task ChangePasswordAsync(string identifier, string currentPassword, string newPassword, string confirmPassword, CancellationToken cancellationToken = default);
     Task LogoutAsync();
