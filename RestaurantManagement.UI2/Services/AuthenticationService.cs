@@ -70,6 +70,43 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         return true;
     }
 
+    public async Task<bool> RestoreSessionAsync(CancellationToken cancellationToken = default)
+    {
+        var token = await GetTokenAsync();
+        if (string.IsNullOrWhiteSpace(token))
+            return false;
+
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+            return await ContinueOfflineAsync(cancellationToken);
+
+        try
+        {
+            var profile = await GetProfileAsync(cancellationToken);
+            if (profile is null)
+                return false;
+
+            await SecureStorage.Default.SetAsync(CachedProfileKey, JsonSerializer.Serialize(profile, JsonOptions));
+            await SecureStorage.Default.SetAsync(OfflineSessionExpiresKey,
+                DateTimeOffset.UtcNow.Add(OfflineSessionLifetime).ToString("O"));
+            SecureStorage.Default.Remove(OfflineSessionKey);
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // A server-rejected or revoked session must not be restored.
+            return false;
+        }
+        catch (HttpRequestException)
+        {
+            // The API may be temporarily unreachable even when the device has internet.
+            return await ContinueOfflineAsync(cancellationToken);
+        }
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return await ContinueOfflineAsync(cancellationToken);
+        }
+    }
+
     public async Task<OwnerProfile?> GetProfileAsync(CancellationToken cancellationToken = default)
     {
         if (await SecureStorage.Default.GetAsync(OfflineSessionKey) == "true")
@@ -82,7 +119,10 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         using var request = new HttpRequestMessage(HttpMethod.Get, ApiClientConfiguration.Routes.Profile);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await httpClient.SendAsync(request, cancellationToken);
-        if (!response.IsSuccessStatusCode) return null;
+        if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+            throw new UnauthorizedAccessException("Your session has expired or was signed out. Please sign in again.");
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException($"Profile validation failed with status {(int)response.StatusCode}.", null, response.StatusCode);
         var profile = await response.Content.ReadFromJsonAsync<OwnerProfile>(JsonOptions, cancellationToken);
         if (profile is not null)
             await SecureStorage.Default.SetAsync(CachedProfileKey, JsonSerializer.Serialize(profile, JsonOptions));
