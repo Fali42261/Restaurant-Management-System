@@ -18,4 +18,6 @@ public interface IOwnerAccountRepository
     Task<OwnerAccount?> GetByIdAsync(Guid ownerId, CancellationToken cancellationToken = default);
     Task UpdatePasswordAsync(Guid ownerId, string passwordHash, CancellationToken cancellationToken = default);
     Task RevokeSessionsAsync(Guid ownerId, CancellationToken cancellationToken = default);
+    Task CreateRefreshTokenAsync(Guid ownerId, string tokenHash, DateTimeOffset expiresAtUtc, CancellationToken cancellationToken = default);
+    Task<OwnerAccount?> RotateRefreshTokenAsync(string currentTokenHash, string replacementTokenHash, DateTimeOffset replacementExpiresAtUtc, CancellationToken cancellationToken = default);
 }
