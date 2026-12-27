@@ -218,7 +218,9 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
 
     public async Task LogoutAsync()
     {
-        var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
+        string? token = null;
+        try { token = await GetTokenAsync(); }
+        catch (UnauthorizedAccessException) { /* Local credentials are still cleared below. */ }
         if (!string.IsNullOrWhiteSpace(token) && Connectivity.Current.NetworkAccess == NetworkAccess.Internet)
         {
             try
