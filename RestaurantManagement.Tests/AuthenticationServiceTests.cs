@@ -56,6 +56,7 @@ public sealed class AuthenticationServiceTests
         await service.ChangePasswordAsync(registration.User.OwnerId,
             new ChangePasswordRequest("faizan@example.com", ValidPassword, "NewStrongPass2!", "NewStrongPass2!"), CancellationToken.None);
         Assert.Equal(oldTokenVersion + 1, repository.Owners.Single().TokenVersion);
+        Assert.Null(await service.RefreshAsync(registration.RefreshToken, CancellationToken.None));
         Assert.NotNull(await service.LoginAsync("faizan@example.com", "NewStrongPass2!", CancellationToken.None));
         Assert.Null(await service.LoginAsync("faizan@example.com", ValidPassword, CancellationToken.None));
     }
@@ -98,6 +99,7 @@ public sealed class AuthenticationServiceTests
         var registration = await service.RegisterOwnerAsync(new RegisterOwnerRequest("Faizan Ali", "faizan@example.com", "9876543210", ValidPassword), CancellationToken.None);
         await service.RevokeSessionsAsync(registration.User.OwnerId, CancellationToken.None);
         Assert.Equal(1, repository.Owners.Single().TokenVersion);
+        Assert.Null(await service.RefreshAsync(registration.RefreshToken, CancellationToken.None));
     }
 
     private static AuthenticationService CreateService(FakeOwnerAccountRepository repository)
@@ -123,7 +125,12 @@ public sealed class AuthenticationServiceTests
         public Task UpdatePasswordAsync(Guid ownerId, string passwordHash, CancellationToken cancellationToken = default)
         {
             var index = Owners.FindIndex(x => x.OwnerId == ownerId);
-            if (index >= 0) Owners[index] = Owners[index] with { PasswordHash = passwordHash, TokenVersion = Owners[index].TokenVersion + 1 };
+            if (index >= 0)
+            {
+                Owners[index] = Owners[index] with { PasswordHash = passwordHash, TokenVersion = Owners[index].TokenVersion + 1 };
+                foreach (var token in _refreshTokens.Where(x => x.Value.OwnerId == ownerId).Select(x => x.Key).ToArray())
+                    _refreshTokens.Remove(token);
+            }
             return Task.CompletedTask;
         }
         public Task RevokeSessionsAsync(Guid ownerId, CancellationToken cancellationToken = default)
