@@ -54,9 +54,8 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     public async Task<bool> ContinueOfflineAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet)
-            return false;
-
+        // Offline access is an explicit user choice. Do not infer API availability
+        // from device connectivity; the API may be unreachable while internet is up.
         var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
         var ownerId = await SecureStorage.Default.GetAsync(ApiClientConfiguration.OwnerIdStorageKey);
         var cachedProfile = await SecureStorage.Default.GetAsync(CachedProfileKey);
