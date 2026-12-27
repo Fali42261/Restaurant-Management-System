@@ -28,6 +28,16 @@ public sealed class AuthController(IAuthenticationService authenticationService)
         return result is null ? Unauthorized(new { message = "Invalid email/mobile number or password." }) : Ok(result);
     }
 
+    [AllowAnonymous]
+    [HttpPost(ApiConfiguration.Routes.Refresh)]
+    public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequest request, CancellationToken cancellationToken)
+    {
+        var result = await authenticationService.RefreshAsync(request.RefreshToken, cancellationToken);
+        return result is null
+            ? Unauthorized(new { message = "Refresh session is invalid, expired or revoked. Please sign in again." })
+            : Ok(result);
+    }
+
     [Authorize]
     [HttpGet(ApiConfiguration.Routes.Profile)]
     public async Task<IActionResult> Profile(CancellationToken cancellationToken)
