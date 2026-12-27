@@ -6,7 +6,7 @@ using RestaurantManagement.UI2.Models;
 
 namespace RestaurantManagement.UI2.Services;
 
-public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue, ILocalDatabase queueDatabase) : IOutboxSyncService
+public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue, ILocalDatabase queueDatabase, IAuthenticationService authenticationService) : IOutboxSyncService
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly SemaphoreSlim _syncLock = new(1, 1);
@@ -19,7 +19,7 @@ public sealed class OutboxSyncService(HttpClient httpClient, IOfflineQueue queue
         List<OutboxMessage> pending = [];
         try
         {
-            var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
+            var token = await authenticationService.GetTokenAsync();
             if (string.IsNullOrWhiteSpace(token)) return;
             var ownerId = await SecureStorage.Default.GetAsync(ApiClientConfiguration.OwnerIdStorageKey);
             if (string.IsNullOrWhiteSpace(ownerId)) return;
