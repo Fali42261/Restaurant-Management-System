@@ -13,7 +13,7 @@ public static class MauiProgram
 
         builder.Services.AddSingleton(new HttpClient
         {
-            BaseAddress = new Uri(ApiClientConfiguration.BaseUrls.Development),
+            BaseAddress = new Uri(ApiClientConfiguration.BaseUrls.Current),
             Timeout = TimeSpan.FromSeconds(30)
         });
         builder.Services.AddSingleton<IAuthenticationService, AuthenticationService>();
