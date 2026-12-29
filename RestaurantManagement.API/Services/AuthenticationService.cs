@@ -12,7 +12,8 @@ namespace SwapDigit.Api.Services;
 public sealed class AuthenticationService(
     IOwnerAccountRepository owners,
     IConfiguration configuration,
-    IEmailSender? emailSender = null) : IAuthenticationService
+    IEmailSender? emailSender = null,
+    ILogger<AuthenticationService>? logger = null) : IAuthenticationService
 {
     private readonly PasswordHasher<OwnerAccount> _passwordHasher = new();
 
@@ -95,8 +96,6 @@ public sealed class AuthenticationService(
 
         // The same response is returned whether the account exists or not.
         if (owner is null) return;
-        if (emailSender is null)
-            throw new InvalidOperationException("Email delivery is not configured on the API.");
 
         var html = $@"<div style=""font-family:Arial,sans-serif;max-width:520px"">
             <h2>SwapDigit password reset</h2>
@@ -105,7 +104,18 @@ public sealed class AuthenticationService(
             <div style=""font-size:28px;font-weight:bold;letter-spacing:8px"">{otp}</div>
             <p>This code expires in 10 minutes. If you did not request this, you can ignore this email.</p>
           </div>";
-        await emailSender.SendAsync(owner.Email, "SwapDigit password reset code", html, cancellationToken);
+        try
+        {
+            if (emailSender is null)
+                throw new InvalidOperationException("Email delivery is not configured on the API.");
+            await emailSender.SendAsync(owner.Email, "SwapDigit password reset code", html, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            // Keep the public response identical for existing and unknown email addresses.
+            logger?.LogError(ex, "Password reset OTP email delivery failed.");
+        }
     }
 
     public async Task<string?> VerifyPasswordResetOtpAsync(VerifyPasswordResetOtpRequest request, CancellationToken cancellationToken)
