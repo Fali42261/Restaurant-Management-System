@@ -15,6 +15,9 @@ public partial class AppShell : Shell
         InitializeComponent();
         _authenticationService = authenticationService;
 
+        // Render Login immediately; startup session validation may take time.
+        CurrentItem = LoginFlyoutItem;
+
         LoginShellContent.ContentTemplate =
             new DataTemplate(() => services.GetRequiredService<LoginPage>());
         KitchenShellContent.ContentTemplate =
@@ -47,15 +50,17 @@ public partial class AppShell : Shell
         }
     }
 
-    public async Task ShowWorkspaceAsync()
+    public Task ShowWorkspaceAsync()
     {
         FlyoutBehavior = Microsoft.Maui.FlyoutBehavior.Flyout;
-        await GoToAsync("//dashboard");
+        CurrentItem = DashboardFlyoutItem;
+        return Task.CompletedTask;
     }
 
-    public async Task ShowLoginAsync()
+    public Task ShowLoginAsync()
     {
         FlyoutBehavior = Microsoft.Maui.FlyoutBehavior.Disabled;
-        await GoToAsync("//login");
+        CurrentItem = LoginFlyoutItem;
+        return Task.CompletedTask;
     }
 }
