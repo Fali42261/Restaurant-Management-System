@@ -13,7 +13,7 @@ public partial class AppShell : Shell
         IAuthenticationService authenticationService)
     {
         InitializeComponent();
-        _authenticationService = authenticationService;
+        _authenticationService = authenticationService;\n        Routing.RegisterRoute("register-owner", typeof(RegisterOwnerPage));\n        Routing.RegisterRoute("change-password", typeof(ChangePasswordPage));
 
         // Use the same ShellContent DataTemplate lifecycle as every other page.
         // Assigning Login directly to Content during Shell construction can leave
