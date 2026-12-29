@@ -1,46 +1,21 @@
-using RestaurantManagement.UI2.Models;
-using RestaurantManagement.UI2.Services;
+using RestaurantManagement.UI2.ViewModels;
 
 namespace RestaurantManagement.UI2;
 
 public partial class KitchenPage : ContentPage
 {
-    private readonly IPosOrderService _orders;
-    public KitchenPage(IPosOrderService orders)
+    private readonly KitchenViewModel _viewModel;
+
+    public KitchenPage(KitchenViewModel viewModel)
     {
         InitializeComponent();
-        _orders = orders;
-        _ = RefreshAsync();
+        _viewModel = viewModel;
+        BindingContext = viewModel;
     }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        _ = RefreshAsync();
-    }
-
-    private async void OnAdvanceClicked(object sender, EventArgs e)
-    {
-        if (sender is not Button { BindingContext: PosKotTicket ticket }) return;
-        var next = ticket.Status switch
-        {
-            "Pending" => "Preparing",
-            "Preparing" => "Ready",
-            "Ready" => "Served",
-            _ => string.Empty
-        };
-        if (string.IsNullOrEmpty(next)) return;
-        try
-        {
-            await _orders.UpdateKotStatusAsync(ticket.Id, next);
-            await RefreshAsync();
-        }
-        catch (Exception ex) { await DisplayAlert("Kitchen ticket", ex.Message, "OK"); }
-    }
-
-    private async Task RefreshAsync()
-    {
-        var tickets = await _orders.GetKitchenTicketsAsync();
-        TicketsList.ItemsSource = tickets;
+        _ = _viewModel.OnAppearingAsync();
     }
 }
