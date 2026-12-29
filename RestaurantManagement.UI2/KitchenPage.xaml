@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"\n             xmlns:vm="clr-namespace:RestaurantManagement.UI2.ViewModels"\n             xmlns:models="clr-namespace:RestaurantManagement.UI2.Models"
-             x:Class="RestaurantManagement.UI2.KitchenPage"\n             x:DataType="vm:KitchenViewModel"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:RestaurantManagement.UI2.ViewModels"
+             xmlns:models="clr-namespace:RestaurantManagement.UI2.Models"
+             x:Class="RestaurantManagement.UI2.KitchenPage"
+             x:DataType="vm:KitchenViewModel"
              Title="Kitchen KOT"
              BackgroundColor="{DynamicResource AppBackground}">
     <VerticalStackLayout Padding="20" Spacing="12">
         <Label Text="Kitchen order tickets" FontSize="22" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
         <Label Text="Advance each ticket through Pending → Preparing → Ready → Served." FontSize="12" TextColor="{DynamicResource TextMuted}" />
-        <Label Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" TextColor="#C43D3D" FontSize="12" />\n        <CollectionView ItemsSource="{Binding Tickets}" SelectionMode="None">
+        <Label Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" TextColor="#C43D3D" FontSize="12" />
+        <CollectionView ItemsSource="{Binding Tickets}" SelectionMode="None">
             <CollectionView.EmptyView>
                 <Label Text="No kitchen tickets yet." TextColor="{DynamicResource TextMuted}" HorizontalOptions="Center" Margin="20" />
             </CollectionView.EmptyView>
