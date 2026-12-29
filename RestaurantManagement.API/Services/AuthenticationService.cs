@@ -81,6 +81,24 @@ public sealed class AuthenticationService(
         await owners.UpdatePasswordAsync(owner.OwnerId, _passwordHasher.HashPassword(owner, request.NewPassword), cancellationToken);
     }
 
+    public async Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        var email = request.Email?.Trim() ?? string.Empty;
+        if (email.Length > 256 || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
+            throw new ArgumentException("Enter a valid email address.");
+
+        if (string.IsNullOrWhiteSpace(request.Password) ||
+            !string.Equals(request.Password, request.ConfirmPassword, StringComparison.Ordinal))
+            throw new ArgumentException("Password and confirm password must match.");
+
+        ValidatePassword(request.Password);
+        var owner = await owners.GetByIdentifierAsync(email.ToUpperInvariant(), cancellationToken);
+        if (owner is null || !owner.IsActive) return;
+
+        await owners.UpdatePasswordAsync(owner.OwnerId,
+            _passwordHasher.HashPassword(owner, request.Password), cancellationToken);
+    }
+
     public Task RevokeSessionsAsync(Guid ownerId, CancellationToken cancellationToken) =>
         owners.RevokeSessionsAsync(ownerId, cancellationToken);
 
