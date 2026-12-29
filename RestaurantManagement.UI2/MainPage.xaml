@@ -45,18 +45,18 @@
                 </Border>
                 <Button Text="POS Billing" Command="{Binding OpenPosCommand}"
                         BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}"
-                        HorizontalOptions="Fill" HorizontalContentAlignment="Start"
+                        HorizontalOptions="Fill"
                         Padding="12,9" CornerRadius="8" />
                 <Button Text="Kitchen / KOT" Command="{Binding OpenKitchenCommand}"
                         BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}"
-                        HorizontalOptions="Fill" HorizontalContentAlignment="Start"
+                        HorizontalOptions="Fill"
                         Padding="12,9" CornerRadius="8" />
                 <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}" Margin="4,12" />
                 <Label Text="PREFERENCES" FontSize="10" CharacterSpacing="1.2"
                        TextColor="{DynamicResource TextMuted}" Margin="4,2,0,4" />
                 <Button Text="Settings" Command="{Binding OpenSettingsCommand}"
                         BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}"
-                        HorizontalOptions="Fill" HorizontalContentAlignment="Start"
+                        HorizontalOptions="Fill"
                         Padding="12,9" CornerRadius="8" />
             </VerticalStackLayout>
 
