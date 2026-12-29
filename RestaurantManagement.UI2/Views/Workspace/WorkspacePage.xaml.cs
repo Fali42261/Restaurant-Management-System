@@ -12,6 +12,15 @@ public partial class WorkspacePage : ContentPage
     private readonly WorkspaceNavigationService _navigation;
     private readonly Dictionary<string, View> _pageContents = new();
 
+    private static readonly IReadOnlyDictionary<string, string> PageTitles =
+        new Dictionary<string, string>
+        {
+            ["Dashboard"] = "Dashboard",
+            ["POS"] = "POS Billing",
+            ["Kitchen"] = "Kitchen / KOT",
+            ["Settings"] = "Settings"
+        };
+
     public WorkspacePage(IServiceProvider services, WorkspaceNavigationService navigation)
     {
         InitializeComponent();
@@ -33,7 +42,14 @@ public partial class WorkspacePage : ContentPage
 
     private void CapturePageContent(string key, ContentPage page)
     {
-        var content = page.Content ?? throw new InvalidOperationException($"{key} page has no content.");
+        var content = page.Content
+            ?? throw new InvalidOperationException($"{key} page has no content.");
+
+        // The page's root view is hosted inside WorkspacePage rather than inside
+        // its original ContentPage. Preserve the original page BindingContext;
+        // otherwise all compiled/runtime bindings resolve against WorkspacePage.
+        content.BindingContext = page.BindingContext;
+
         page.Content = null;
         _pageContents[key] = content;
     }
@@ -55,7 +71,7 @@ public partial class WorkspacePage : ContentPage
         }
 
         PageHost.Content = content;
-        PageTitleLabel.Text = "Welcome, Restaurant Owner";
+        PageTitleLabel.Text = PageTitles[page];
 
         SetNavigationButtonState(DashboardButton, page == "Dashboard");
         SetNavigationButtonState(PosButton, page == "POS");
