@@ -16,6 +16,7 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddHealthChecks();
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
+builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 
 var signingKey = builder.Configuration[ApiConfiguration.Keys.JwtSigningKey];
 if (string.IsNullOrWhiteSpace(signingKey) ||
