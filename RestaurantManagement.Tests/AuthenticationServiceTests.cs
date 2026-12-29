@@ -139,8 +139,10 @@ public sealed class AuthenticationServiceTests
             new RegisterOwnerRequest("Faizan Ali", "faizan@example.com", "9876543210", ValidPassword), CancellationToken.None);
         await service.RequestPasswordResetOtpAsync("faizan@example.com", CancellationToken.None);
 
+        var actualOtp = System.Text.RegularExpressions.Regex.Match(emailSender.Body ?? string.Empty, @"\b\d{6}\b").Value;
+        var wrongOtp = (actualOtp[0] == '0' ? "1" : "0") + actualOtp[1..];
         Assert.Null(await service.VerifyPasswordResetOtpAsync(
-            new VerifyPasswordResetOtpRequest("faizan@example.com", "000000"), CancellationToken.None));
+            new VerifyPasswordResetOtpRequest("faizan@example.com", wrongOtp), CancellationToken.None));
     }
 
     private static AuthenticationService CreateService(FakeOwnerAccountRepository repository, FakeEmailSender? emailSender = null)
