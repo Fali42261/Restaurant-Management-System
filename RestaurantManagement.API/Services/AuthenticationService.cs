@@ -11,7 +11,8 @@ namespace SwapDigit.Api.Services;
 
 public sealed class AuthenticationService(
     IOwnerAccountRepository owners,
-    IConfiguration configuration) : IAuthenticationService
+    IConfiguration configuration,
+    IEmailSender? emailSender = null) : IAuthenticationService
 {
     private readonly PasswordHasher<OwnerAccount> _passwordHasher = new();
 
@@ -81,22 +82,76 @@ public sealed class AuthenticationService(
         await owners.UpdatePasswordAsync(owner.OwnerId, _passwordHasher.HashPassword(owner, request.NewPassword), cancellationToken);
     }
 
-    public async Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken)
+    public async Task RequestPasswordResetOtpAsync(string email, CancellationToken cancellationToken)
+    {
+        email = email?.Trim() ?? string.Empty;
+        if (email.Length > 256 || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
+            throw new ArgumentException("Enter a valid email address.");
+
+        var otp = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
+        var now = DateTimeOffset.UtcNow;
+        var owner = await owners.CreatePasswordResetOtpAsync(email.ToUpperInvariant(), HashOtp(email, otp),
+            now.AddMinutes(10), now, cancellationToken);
+
+        // The same response is returned whether the account exists or not.
+        if (owner is null) return;
+        if (emailSender is null)
+            throw new InvalidOperationException("Email delivery is not configured on the API.");
+
+        var html = $@"<div style=""font-family:Arial,sans-serif;max-width:520px"">
+            <h2>SwapDigit password reset</h2>
+            <p>Hello {System.Net.WebUtility.HtmlEncode(owner.FullName)},</p>
+            <p>Your password reset verification code is:</p>
+            <div style=""font-size:28px;font-weight:bold;letter-spacing:8px"">{otp}</div>
+            <p>This code expires in 10 minutes. If you did not request this, you can ignore this email.</p>
+          </div>";
+        await emailSender.SendAsync(owner.Email, "SwapDigit password reset code", html, cancellationToken);
+    }
+
+    public async Task<string?> VerifyPasswordResetOtpAsync(VerifyPasswordResetOtpRequest request, CancellationToken cancellationToken)
+    {
+        var email = request.Email?.Trim() ?? string.Empty;
+        var otp = request.Otp?.Trim() ?? string.Empty;
+        if (email.Length > 256 || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
+            throw new ArgumentException("Enter a valid email address.");
+        if (otp.Length != 6 || !otp.All(char.IsDigit))
+            throw new ArgumentException("Enter the 6-digit verification code.");
+
+        var resetToken = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
+        var now = DateTimeOffset.UtcNow;
+        var verified = await owners.VerifyPasswordResetOtpAsync(email.ToUpperInvariant(), HashOtp(email, otp),
+            HashRefreshToken(resetToken), now, now.AddMinutes(10), cancellationToken);
+        return verified ? resetToken : null;
+    }
+
+    public async Task CompletePasswordResetAsync(ResetPasswordRequest request, CancellationToken cancellationToken)
     {
         var email = request.Email?.Trim() ?? string.Empty;
         if (email.Length > 256 || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
             throw new ArgumentException("Enter a valid email address.");
-
+        if (string.IsNullOrWhiteSpace(request.ResetToken) || request.ResetToken.Length > 256)
+            throw new ArgumentException("Verify your email OTP before resetting the password.");
         if (string.IsNullOrWhiteSpace(request.Password) ||
             !string.Equals(request.Password, request.ConfirmPassword, StringComparison.Ordinal))
             throw new ArgumentException("Password and confirm password must match.");
 
         ValidatePassword(request.Password);
         var owner = await owners.GetByIdentifierAsync(email.ToUpperInvariant(), cancellationToken);
-        if (owner is null || !owner.IsActive) return;
+        if (owner is null || !owner.IsActive)
+            throw new ArgumentException("The password reset request is invalid or expired.");
+        var passwordHash = _passwordHasher.HashPassword(owner, request.Password);
+        var completed = await owners.CompletePasswordResetAsync(email.ToUpperInvariant(),
+            HashRefreshToken(request.ResetToken), passwordHash, DateTimeOffset.UtcNow, cancellationToken);
+        if (!completed)
+            throw new ArgumentException("The password reset request is invalid or expired. Request a new OTP.");
+    }
 
-        await owners.UpdatePasswordAsync(owner.OwnerId,
-            _passwordHasher.HashPassword(owner, request.Password), cancellationToken);
+    private string HashOtp(string email, string otp)
+    {
+        var key = Encoding.UTF8.GetBytes(configuration[ApiConfiguration.Keys.JwtSigningKey]
+            ?? throw new InvalidOperationException("JWT signing key is not configured."));
+        using var hmac = new HMACSHA256(key);
+        return Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(email.Trim().ToUpperInvariant() + ":" + otp)));
     }
 
     public Task RevokeSessionsAsync(Guid ownerId, CancellationToken cancellationToken) =>
