@@ -43,7 +43,13 @@ public partial class App : Application
         // Restore the persisted owner session after the native window is created.
         var window = new Window(_appShell);
         window.Created += (_, _) =>
-            _appShell.Dispatcher.Dispatch(async () => await _appShell.InitializeStartupAsync());
+            _appShell.Dispatcher.Dispatch(async () =>
+            {
+                // Select and render Login only after the native window has attached
+                // the Shell handler. Then restore a valid session in the background.
+                _appShell.ShowLoginImmediately();
+                await _appShell.InitializeStartupAsync();
+            });
         return window;
     }
 }
