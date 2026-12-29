@@ -200,37 +200,13 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         await ClearSessionAsync();
     }
 
-    public async Task RequestPasswordResetOtpAsync(string email, CancellationToken cancellationToken = default)
-    {
-        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
-            throw new InvalidOperationException("An internet connection is required to request a password reset code.");
-        using var response = await httpClient.PostAsJsonAsync(
-            ApiClientConfiguration.Routes.RequestPasswordResetOtp, new { email }, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException(await ReadApiErrorMessageAsync(response, cancellationToken, "Could not send the verification code."));
-    }
-
-    public async Task<string> VerifyPasswordResetOtpAsync(string email, string otp, CancellationToken cancellationToken = default)
-    {
-        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
-            throw new InvalidOperationException("An internet connection is required to verify the code.");
-        using var response = await httpClient.PostAsJsonAsync(
-            ApiClientConfiguration.Routes.VerifyPasswordResetOtp, new { email, otp }, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException(await ReadApiErrorMessageAsync(response, cancellationToken, "Verification failed."));
-        var result = await response.Content.ReadFromJsonAsync<ResetTokenResponse>(JsonOptions, cancellationToken);
-        if (string.IsNullOrWhiteSpace(result?.ResetToken))
-            throw new InvalidOperationException("The server did not return a valid password reset session.");
-        return result.ResetToken;
-    }
-
-    public async Task ResetPasswordAsync(string email, string resetToken, string password, string confirmPassword, CancellationToken cancellationToken = default)
+    public async Task ResetPasswordAsync(string email, string password, string confirmPassword, CancellationToken cancellationToken = default)
     {
         if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
             throw new InvalidOperationException("An internet connection is required to reset your password.");
         using var response = await httpClient.PostAsJsonAsync(
             ApiClientConfiguration.Routes.ResetPassword,
-            new { email, resetToken, password, confirmPassword },
+            new { email, password, confirmPassword },
             cancellationToken);
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException(await ReadApiErrorMessageAsync(response, cancellationToken, "Password reset failed."));
