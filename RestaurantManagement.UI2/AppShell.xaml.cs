@@ -8,36 +8,23 @@ public partial class AppShell : Shell
     private readonly IAuthenticationService _authenticationService;
     private bool _startupInitialized;
 
-    // Resolving the coordinator here activates startup and reconnect sync.
     public AppShell(IServiceProvider services, OutboxSyncCoordinator syncCoordinator,
         IAuthenticationService authenticationService)
     {
         InitializeComponent();
-        _authenticationService = authenticationService;\n        Routing.RegisterRoute("register-owner", typeof(RegisterOwnerPage));\n        Routing.RegisterRoute("change-password", typeof(ChangePasswordPage));
+        _authenticationService = authenticationService;
 
-        // Use the same ShellContent DataTemplate lifecycle as every other page.
-        // Assigning Login directly to Content during Shell construction can leave
-        // the Windows Shell host without a realized root page on first launch.
+        Routing.RegisterRoute("register-owner", typeof(RegisterOwnerPage));
+        Routing.RegisterRoute("change-password", typeof(ChangePasswordPage));
+
         LoginShellContent.ContentTemplate =
             new DataTemplate(() => services.GetRequiredService<LoginPage>());
-        KitchenShellContent.ContentTemplate =
-            new DataTemplate(() => services.GetRequiredService<KitchenPage>());
-        PosShellContent.ContentTemplate =
-            new DataTemplate(() => services.GetRequiredService<PosPage>());
-        DashboardShellContent.ContentTemplate =
-            new DataTemplate(() => services.GetRequiredService<MainPage>());
-        SettingsShellContent.ContentTemplate =
-            new DataTemplate(() => services.GetRequiredService<ThemeSettingsPage>());
+        WorkspaceShellContent.ContentTemplate =
+            new DataTemplate(() => services.GetRequiredService<WorkspacePage>());
 
-        // Render Login immediately; startup session validation may take time.
         CurrentItem = LoginFlyoutItem;
     }
 
-    /// <summary>
-    /// Selects the sign-in page after the native window is attached to the Shell.
-    /// Setting CurrentItem only in the Shell constructor can happen before the
-    /// Windows handler is ready, leaving the native window with an empty surface.
-    /// </summary>
     public void ShowLoginImmediately()
     {
         FlyoutBehavior = Microsoft.Maui.FlyoutBehavior.Disabled;
@@ -58,16 +45,14 @@ public partial class AppShell : Shell
         }
         catch
         {
-            // A startup restore failure must not silently sign the user out or crash the app.
-            // Keep the sign-in route available; the saved session remains untouched.
             await ShowLoginAsync();
         }
     }
 
     public Task ShowWorkspaceAsync()
     {
-        FlyoutBehavior = Microsoft.Maui.FlyoutBehavior.Flyout;
-        CurrentItem = DashboardFlyoutItem;
+        FlyoutBehavior = Microsoft.Maui.FlyoutBehavior.Disabled;
+        CurrentItem = WorkspaceFlyoutItem;
         return Task.CompletedTask;
     }
 
