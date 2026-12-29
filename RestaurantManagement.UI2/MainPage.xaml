@@ -43,7 +43,7 @@
                                FontAttributes="Bold" VerticalOptions="Center" />
                     </Grid>
                 </Border>
-                <Button Text="POS Billing" Command="{Binding OpenPosCommand}" ImageSource=""
+                <Button Text="POS Billing" Command="{Binding OpenPosCommand}"
                         BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}"
                         HorizontalOptions="Fill" HorizontalContentAlignment="Start"
                         Padding="12,9" CornerRadius="8" />
