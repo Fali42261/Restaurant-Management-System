@@ -31,6 +31,17 @@ public partial class AppShell : Shell
         CurrentItem = LoginFlyoutItem;
     }
 
+    /// <summary>
+    /// Selects the sign-in page after the native window is attached to the Shell.
+    /// Setting CurrentItem only in the Shell constructor can happen before the
+    /// Windows handler is ready, leaving the native window with an empty surface.
+    /// </summary>
+    public void ShowLoginImmediately()
+    {
+        FlyoutBehavior = Microsoft.Maui.FlyoutBehavior.Disabled;
+        CurrentItem = LoginFlyoutItem;
+    }
+
     public async Task InitializeStartupAsync()
     {
         if (_startupInitialized) return;
@@ -60,8 +71,7 @@ public partial class AppShell : Shell
 
     public Task ShowLoginAsync()
     {
-        FlyoutBehavior = Microsoft.Maui.FlyoutBehavior.Disabled;
-        CurrentItem = LoginFlyoutItem;
+        ShowLoginImmediately();
         return Task.CompletedTask;
     }
 }
