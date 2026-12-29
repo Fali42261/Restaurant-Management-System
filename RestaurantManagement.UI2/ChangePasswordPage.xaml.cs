@@ -18,20 +18,16 @@ public partial class ChangePasswordPage : ContentPage
         button.Source = entry.IsPassword ? "eye.png" : "eye-off.png";
     }
 
-    private void OnToggleCurrentPassword(object sender, EventArgs e) =>
-        TogglePassword(CurrentPasswordEntry, CurrentPasswordVisibilityButton);
-
     private void OnToggleNewPassword(object sender, EventArgs e) =>
         TogglePassword(NewPasswordEntry, NewPasswordVisibilityButton);
 
     private void OnToggleConfirmPassword(object sender, EventArgs e) =>
         TogglePassword(ConfirmPasswordEntry, ConfirmPasswordVisibilityButton);
 
-    private async void OnChangePasswordClicked(object sender, EventArgs e)
+    private async void OnResetPasswordClicked(object sender, EventArgs e)
     {
         MessageLabel.IsVisible = false;
-        if (string.IsNullOrWhiteSpace(IdentifierEntry.Text) ||
-            string.IsNullOrWhiteSpace(CurrentPasswordEntry.Text) ||
+        if (string.IsNullOrWhiteSpace(EmailEntry.Text) ||
             string.IsNullOrWhiteSpace(NewPasswordEntry.Text) ||
             string.IsNullOrWhiteSpace(ConfirmPasswordEntry.Text))
         {
@@ -49,17 +45,17 @@ public partial class ChangePasswordPage : ContentPage
 
         if (!string.Equals(password, ConfirmPasswordEntry.Text, StringComparison.Ordinal))
         {
-            ShowMessage("New password and confirmation do not match.");
+            ShowMessage("Password and confirmation do not match.");
             return;
         }
 
-        ChangePasswordButton.IsEnabled = false;
-        ChangePasswordButton.Text = "Updating...";
+        ResetPasswordButton.IsEnabled = false;
+        ResetPasswordButton.Text = "Resetting...";
         try
         {
-            await _authenticationService.ChangePasswordAsync(
-                IdentifierEntry.Text.Trim(), CurrentPasswordEntry.Text, password, ConfirmPasswordEntry.Text);
-            await DisplayAlert("Password updated", "Your password has been changed. Please sign in again with your new password.", "OK");
+            await _authenticationService.ResetPasswordAsync(
+                EmailEntry.Text.Trim(), password, ConfirmPasswordEntry.Text);
+            await DisplayAlert("Password reset", "If the account exists, its password has been reset. Please sign in with the new password.", "OK");
             await ((AppShell)Shell.Current).ShowLoginAsync();
         }
         catch (Exception ex)
@@ -68,8 +64,8 @@ public partial class ChangePasswordPage : ContentPage
         }
         finally
         {
-            ChangePasswordButton.IsEnabled = true;
-            ChangePasswordButton.Text = "Update password";
+            ResetPasswordButton.IsEnabled = true;
+            ResetPasswordButton.Text = "Reset Password";
         }
     }
 
