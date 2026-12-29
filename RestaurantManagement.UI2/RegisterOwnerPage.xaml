@@ -1,22 +1,41 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="RestaurantManagement.UI2.RegisterOwnerPage" Title="Create owner account"
+             x:Class="RestaurantManagement.UI2.RegisterOwnerPage" Title="Create account"
              BackgroundColor="{DynamicResource AppBackground}" Shell.NavBarIsVisible="True">
     <ScrollView>
         <Grid Padding="24" MaximumWidthRequest="480" HorizontalOptions="Center" VerticalOptions="Center">
-            <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 20" Padding="26">
-                <VerticalStackLayout Spacing="14">
-                    <Label Text="Create your owner account" FontSize="23" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
-                    <Label Text="Register your restaurant workspace owner details." FontSize="12" TextColor="{DynamicResource TextMuted}" />
+            <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 22" Padding="26">
+                <VerticalStackLayout Spacing="15">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Create your account" FontSize="24" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
+                        <Label Text="Set up your SwapDigit restaurant workspace." FontSize="12" TextColor="{DynamicResource TextMuted}" />
+                    </VerticalStackLayout>
                     <Entry x:Name="NameEntry" Placeholder="Full name" />
                     <Entry x:Name="EmailEntry" Placeholder="Email address" Keyboard="Email" />
                     <Entry x:Name="MobileEntry" Placeholder="Mobile number" Keyboard="Telephone" />
-                    <Entry x:Name="PasswordEntry" Placeholder="Password (10+ characters)" IsPassword="True" />
-                    <Entry x:Name="ConfirmPasswordEntry" Placeholder="Confirm password" IsPassword="True" />
-                    <Label Text="Password must contain uppercase, lowercase, number and special character." FontSize="11" TextColor="{DynamicResource TextMuted}" />
+                    <Grid ColumnDefinitions="*,48" ColumnSpacing="4">
+                        <Entry x:Name="PasswordEntry" Grid.Column="0" Placeholder="Password (minimum 8 characters)" IsPassword="True" />
+                        <Button x:Name="PasswordVisibilityButton" Grid.Column="1" Text="◉" FontSize="18"
+                                BackgroundColor="Transparent" TextColor="{DynamicResource TextMuted}" Padding="0"
+                                Clicked="OnTogglePasswordVisibility" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,48" ColumnSpacing="4">
+                        <Entry x:Name="ConfirmPasswordEntry" Grid.Column="0" Placeholder="Confirm password" IsPassword="True" />
+                        <Button x:Name="ConfirmPasswordVisibilityButton" Grid.Column="1" Text="◉" FontSize="18"
+                                BackgroundColor="Transparent" TextColor="{DynamicResource TextMuted}" Padding="0"
+                                Clicked="OnToggleConfirmPasswordVisibility" />
+                    </Grid>
+                    <Label Text="Use at least 8 characters with uppercase, lowercase, number and special character."
+                           FontSize="11" TextColor="{DynamicResource TextMuted}" />
                     <Label x:Name="MessageLabel" IsVisible="False" FontSize="12" TextColor="#C43D3D" />
                     <Button x:Name="RegisterButton" Text="Create account" Clicked="OnRegisterClicked"
-                            BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="10" HeightRequest="48" />
+                            BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="11" HeightRequest="50"
+                            FontAttributes="Bold" />
+                    <HorizontalStackLayout HorizontalOptions="Center" Spacing="4">
+                        <Label Text="Already have an account?" FontSize="12" TextColor="{DynamicResource TextMuted}" VerticalTextAlignment="Center" />
+                        <Button Text="Sign in" Clicked="OnLoginClicked" BackgroundColor="Transparent"
+                                TextColor="{DynamicResource Primary}" FontSize="12" Padding="4,0" />
+                    </HorizontalStackLayout>
                 </VerticalStackLayout>
             </Border>
         </Grid>
