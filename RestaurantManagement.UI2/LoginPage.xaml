@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"\n             xmlns:vm="clr-namespace:RestaurantManagement.UI2.ViewModels"
-             x:Class="RestaurantManagement.UI2.LoginPage" Title="Login"\n             x:DataType="vm:LoginViewModel"
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:RestaurantManagement.UI2.ViewModels"
+             x:Class="RestaurantManagement.UI2.LoginPage" Title="Login"
+             x:DataType="vm:LoginViewModel"
              BackgroundColor="{DynamicResource AppBackground}" Shell.NavBarIsVisible="False">
     <ScrollView VerticalOptions="Center">
         <Grid Padding="24" MaximumWidthRequest="440" HorizontalOptions="Center">
