@@ -20,7 +20,4 @@ public interface IOwnerAccountRepository
     Task RevokeSessionsAsync(Guid ownerId, CancellationToken cancellationToken = default);
     Task CreateRefreshTokenAsync(Guid ownerId, string tokenHash, DateTimeOffset expiresAtUtc, CancellationToken cancellationToken = default);
     Task<OwnerAccount?> RotateRefreshTokenAsync(string currentTokenHash, string replacementTokenHash, DateTimeOffset replacementExpiresAtUtc, CancellationToken cancellationToken = default);
-    Task<OwnerAccount?> CreatePasswordResetOtpAsync(string normalizedEmail, string otpHash, DateTimeOffset otpExpiresAtUtc, DateTimeOffset nowUtc, CancellationToken cancellationToken = default) => Task.FromResult<OwnerAccount?>(null);
-    Task<bool> VerifyPasswordResetOtpAsync(string normalizedEmail, string otpHash, string resetTokenHash, DateTimeOffset nowUtc, DateTimeOffset resetTokenExpiresAtUtc, CancellationToken cancellationToken = default) => Task.FromResult(false);
-    Task<bool> CompletePasswordResetAsync(string normalizedEmail, string resetTokenHash, string passwordHash, DateTimeOffset nowUtc, CancellationToken cancellationToken = default) => Task.FromResult(false);
 }
