@@ -26,7 +26,7 @@ public partial class LoginPage : ContentPage
         PasswordVisibilityButton.Source = PasswordEntry.IsPassword ? "eye.png" : "eye-off.png";
     }
 
-    private async void OnChangePasswordClicked(object sender, EventArgs e) =>
+    private async void OnForgotPasswordClicked(object sender, EventArgs e) =>
         await Navigation.PushAsync(_services.GetRequiredService<ChangePasswordPage>());
 
     private async void OnSignInClicked(object sender, EventArgs e)
