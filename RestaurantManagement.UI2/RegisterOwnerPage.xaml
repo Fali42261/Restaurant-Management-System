@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="RestaurantManagement.UI2.RegisterOwnerPage" Title="Create account"
-             BackgroundColor="{DynamicResource AppBackground}" Shell.NavBarIsVisible="True">
+             x:Class="RestaurantManagement.UI2.RegisterOwnerPage" Title=""
+             BackgroundColor="{DynamicResource AppBackground}" Shell.NavBarIsVisible="False">
     <ScrollView>
         <Grid Padding="24" MaximumWidthRequest="480" HorizontalOptions="Center" VerticalOptions="Center">
             <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 22" Padding="26">
@@ -15,12 +15,12 @@
                     <Entry x:Name="MobileEntry" Placeholder="Mobile number" Keyboard="Telephone" />
                     <Grid ColumnDefinitions="*,44" ColumnSpacing="4">
                         <Entry x:Name="PasswordEntry" Grid.Column="0" Placeholder="Password (minimum 8 characters)" IsPassword="True" />
-                        <ImageButton x:Name="PasswordVisibilityButton" Grid.Column="1" Source="eye.png" BackgroundColor="Transparent"
+                        <ImageButton x:Name="PasswordVisibilityButton" Grid.Column="1" Source="eye.svg" BackgroundColor="Transparent"
                                      Aspect="Center" HeightRequest="42" WidthRequest="42" Clicked="OnTogglePasswordVisibility" />
                     </Grid>
                     <Grid ColumnDefinitions="*,44" ColumnSpacing="4">
                         <Entry x:Name="ConfirmPasswordEntry" Grid.Column="0" Placeholder="Confirm password" IsPassword="True" />
-                        <ImageButton x:Name="ConfirmPasswordVisibilityButton" Grid.Column="1" Source="eye.png" BackgroundColor="Transparent"
+                        <ImageButton x:Name="ConfirmPasswordVisibilityButton" Grid.Column="1" Source="eye.svg" BackgroundColor="Transparent"
                                      Aspect="Center" HeightRequest="42" WidthRequest="42" Clicked="OnToggleConfirmPasswordVisibility" />
                     </Grid>
                     <Label Text="Use at least 8 characters with uppercase, lowercase, number and special character."
