@@ -24,12 +24,14 @@
                     <Button x:Name="SignInButton" Text="Sign in" Clicked="OnSignInClicked"
                             BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="11" HeightRequest="50"
                             FontAttributes="Bold" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                        <Button Grid.Column="0" Text="Create account" Clicked="OnRegisterClicked"
-                                BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" FontSize="12" />
-                        <Button Grid.Column="1" Text="Change password" Clicked="OnChangePasswordClicked"
-                                BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" FontSize="12" />
-                    </Grid>
+                    <Button Text="Forgot password?" Clicked="OnForgotPasswordClicked"
+                            BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" FontSize="13"
+                            HorizontalOptions="Center" Padding="12,2" />
+                    <HorizontalStackLayout HorizontalOptions="Center" Spacing="4">
+                        <Label Text="Don't have an account?" FontSize="12" TextColor="{DynamicResource TextMuted}" VerticalTextAlignment="Center" />
+                        <Button Text="Create account" Clicked="OnRegisterClicked"
+                                BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" FontSize="12" Padding="4,2" />
+                    </HorizontalStackLayout>
                     <Label Text="Your saved session is restored automatically when available."
                            FontSize="11" TextColor="{DynamicResource TextMuted}" HorizontalTextAlignment="Center" />
                 </VerticalStackLayout>
