@@ -35,6 +35,7 @@ public static class ApiConfiguration
         public const string Refresh = "refresh";
         public const string Profile = "me";
         public const string ChangePassword = "change-password";
+        public const string ResetPassword = "reset-password";
         public const string Logout = "logout";
         public const string Dashboard = "api/dashboard";
         public const string DashboardSummary = "summary";
