@@ -18,7 +18,7 @@ public static class MauiProgram
         });
         builder.Services.AddSingleton<IAuthenticationService, AuthenticationService>();
         builder.Services.AddSingleton<IDashboardService, DashboardService>();
-        builder.Services.AddTransient<DashboardViewModel>();
+        builder.Services.AddTransient<DashboardViewModel>();\n        builder.Services.AddTransient<LoginViewModel>();
         builder.Services.AddTransient<MainPage>();
         builder.Services.AddTransient<PosPage>();
         builder.Services.AddTransient<KitchenPage>();
