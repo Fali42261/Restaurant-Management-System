@@ -23,7 +23,7 @@ public partial class LoginPage : ContentPage
     private void OnTogglePasswordVisibility(object sender, EventArgs e)
     {
         PasswordEntry.IsPassword = !PasswordEntry.IsPassword;
-        PasswordVisibilityButton.Source = PasswordEntry.IsPassword ? "eye.svg" : "eye_off.svg";
+        PasswordVisibilityButton.Source = PasswordEntry.IsPassword ? "eye_off.png" : "eye.png";
     }
 
     private async void OnChangePasswordClicked(object sender, EventArgs e) =>
