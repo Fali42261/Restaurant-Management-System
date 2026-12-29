@@ -11,9 +11,7 @@ namespace SwapDigit.Api.Services;
 
 public sealed class AuthenticationService(
     IOwnerAccountRepository owners,
-    IConfiguration configuration,
-    IEmailSender? emailSender = null,
-    ILogger<AuthenticationService>? logger = null) : IAuthenticationService
+    IConfiguration configuration) : IAuthenticationService
 {
     private readonly PasswordHasher<OwnerAccount> _passwordHasher = new();
 
