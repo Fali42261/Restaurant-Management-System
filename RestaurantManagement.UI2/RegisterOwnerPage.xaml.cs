@@ -76,8 +76,11 @@ public partial class RegisterOwnerPage : ContentPage
                 ShowMessage("Registration failed. This email or mobile may already be registered, or the server rejected the details.");
                 return;
             }
-            await _outboxSyncService.SyncPendingAsync();
-            await ((AppShell)Shell.Current).ShowWorkspaceAsync();
+            // Registration returns an authenticated response, but the user must sign in explicitly.
+            // Clear the registration-created session so the app cannot open the dashboard automatically.
+            await _authenticationService.LogoutAsync();
+            await DisplayAlertAsync("Account created", "Your account has been created successfully. Please sign in to continue.", "OK");
+            await ((AppShell)Shell.Current).ShowLoginAsync();
         }
         catch (HttpRequestException)
         {
