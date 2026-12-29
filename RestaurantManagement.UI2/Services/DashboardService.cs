@@ -7,16 +7,8 @@ namespace RestaurantManagement.UI2.Services;
 
 public sealed class DashboardService(HttpClient httpClient, IAuthenticationService authenticationService) : IDashboardService
 {
-    private static string BaseAddress =>
-#if ANDROID
-        "http://10.0.2.2:5078/";
-#else
-        "http://localhost:5078/";
-#endif
-
     public async Task<DashboardData> GetDashboardAsync(CancellationToken cancellationToken = default)
     {
-        httpClient.BaseAddress = new Uri(BaseAddress);
         var token = await authenticationService.GetTokenAsync();
         if (string.IsNullOrWhiteSpace(token))
             throw new UnauthorizedAccessException("Please sign in again.");
