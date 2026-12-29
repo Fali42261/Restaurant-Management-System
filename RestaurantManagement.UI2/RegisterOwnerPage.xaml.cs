@@ -14,6 +14,23 @@ public partial class RegisterOwnerPage : ContentPage
         _outboxSyncService = outboxSyncService;
     }
 
+    private void OnTogglePasswordVisibility(object sender, EventArgs e)
+    {
+        PasswordEntry.IsPassword = !PasswordEntry.IsPassword;
+        PasswordVisibilityButton.Text = PasswordEntry.IsPassword ? "◉" : "◎";
+    }
+
+    private void OnToggleConfirmPasswordVisibility(object sender, EventArgs e)
+    {
+        ConfirmPasswordEntry.IsPassword = !ConfirmPasswordEntry.IsPassword;
+        ConfirmPasswordVisibilityButton.Text = ConfirmPasswordEntry.IsPassword ? "◉" : "◎";
+    }
+
+    private async void OnLoginClicked(object sender, EventArgs e)
+    {
+        await Navigation.PopAsync();
+    }
+
     private async void OnRegisterClicked(object sender, EventArgs e)
     {
         MessageLabel.IsVisible = false;
@@ -30,10 +47,10 @@ public partial class RegisterOwnerPage : ContentPage
             return;
         }
         var password = PasswordEntry.Text;
-        if (password.Length < 10 || !password.Any(char.IsUpper) || !password.Any(char.IsLower) ||
+        if (password.Length < 8 || !password.Any(char.IsUpper) || !password.Any(char.IsLower) ||
             !password.Any(char.IsDigit) || !password.Any(ch => !char.IsLetterOrDigit(ch)))
         {
-            ShowMessage("Password must be at least 10 characters and include uppercase, lowercase, number and special character.");
+            ShowMessage("Password must be at least 8 characters and include uppercase, lowercase, number and special character.");
             return;
         }
         if (!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(EmailEntry.Text.Trim()))
