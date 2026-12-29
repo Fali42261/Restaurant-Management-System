@@ -9,6 +9,7 @@ public interface IAuthenticationService
     Task<bool> RefreshSessionAsync(CancellationToken cancellationToken = default);
     Task<OwnerProfile?> GetProfileAsync(CancellationToken cancellationToken = default);
     Task ChangePasswordAsync(string identifier, string currentPassword, string newPassword, string confirmPassword, CancellationToken cancellationToken = default);
+    Task ResetPasswordAsync(string email, string password, string confirmPassword, CancellationToken cancellationToken = default);
     Task LogoutAsync();
     Task<string?> GetTokenAsync();
 }
