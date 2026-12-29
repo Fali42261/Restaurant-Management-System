@@ -13,7 +13,11 @@ public partial class MainPage : ContentPage
         BindingContext = viewModel;
     }
 
-    public Task RefreshDashboardAsync() => _viewModel.RefreshDashboardAsync();
+    public async Task RefreshDashboardAsync()
+    {
+        await _viewModel.ReloadProfileAsync();
+        await _viewModel.RefreshDashboardAsync();
+    }
 
     protected override void OnAppearing()
     {
