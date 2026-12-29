@@ -13,6 +13,8 @@ public partial class KitchenPage : ContentPage
         BindingContext = viewModel;
     }
 
+    public Task RefreshTicketsAsync() => _viewModel.OnAppearingAsync();
+
     protected override void OnAppearing()
     {
         base.OnAppearing();
