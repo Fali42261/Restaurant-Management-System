@@ -3,22 +3,13 @@
        xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
        xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
        FlyoutBehavior="Disabled"
-       Shell.BackgroundColor="{DynamicResource Surface}"
-       Shell.ForegroundColor="{DynamicResource TextPrimary}"
-       Shell.TitleColor="{DynamicResource TextPrimary}">
+       Shell.NavBarIsVisible="False"
+       Shell.BackgroundColor="{DynamicResource AppBackground}"
+       Shell.ForegroundColor="{DynamicResource TextPrimary}">
     <FlyoutItem x:Name="LoginFlyoutItem" Title="Sign in" Route="login">
         <ShellContent x:Name="LoginShellContent" />
     </FlyoutItem>
-    <FlyoutItem x:Name="DashboardFlyoutItem" Title="Dashboard" Route="dashboard">
-        <ShellContent x:Name="DashboardShellContent" Title="Overview" />
-    </FlyoutItem>
-    <FlyoutItem Title="POS Orders" Route="pos">
-        <ShellContent x:Name="PosShellContent" Title="POS Orders" />
-    </FlyoutItem>
-    <FlyoutItem Title="Kitchen KOT" Route="kitchen">
-        <ShellContent x:Name="KitchenShellContent" Title="Kitchen KOT" />
-    </FlyoutItem>
-    <FlyoutItem Title="Settings" Route="settings">
-        <ShellContent x:Name="SettingsShellContent" Title="Preferences" />
+    <FlyoutItem x:Name="WorkspaceFlyoutItem" Title="Workspace" Route="workspace">
+        <ShellContent x:Name="WorkspaceShellContent" />
     </FlyoutItem>
 </Shell>
