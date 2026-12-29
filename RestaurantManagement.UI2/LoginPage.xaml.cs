@@ -15,32 +15,22 @@ public partial class LoginPage : ContentPage
         _authenticationService = authenticationService;
         _outboxSyncService = outboxSyncService;
         _services = services;
-        OfflineButton.IsVisible = true;
     }
 
     private async void OnRegisterClicked(object sender, EventArgs e) =>
         await Navigation.PushAsync(_services.GetRequiredService<RegisterOwnerPage>());
 
-    private async void OnContinueOfflineClicked(object sender, EventArgs e)
+    private void OnTogglePasswordVisibility(object sender, EventArgs e)
     {
-        ErrorLabel.IsVisible = false;
-        OfflineButton.IsEnabled = false;
-        try
-        {
-            if (!await _authenticationService.ContinueOfflineAsync())
-            {
-                ErrorLabel.Text = "No valid previous sign-in was found on this device, or the 7-day offline access window has expired. Connect to the internet and sign in.";
-                ErrorLabel.IsVisible = true;
-                return;
-            }
-            await ((AppShell)Shell.Current).ShowWorkspaceAsync();
-        }
-        catch (Exception ex)
-        {
-            ErrorLabel.Text = $"Offline access could not start: {ex.Message}";
-            ErrorLabel.IsVisible = true;
-        }
-        finally { OfflineButton.IsEnabled = true; }
+        PasswordEntry.IsPassword = !PasswordEntry.IsPassword;
+        PasswordVisibilityButton.Text = PasswordEntry.IsPassword ? "◉" : "◎";
+    }
+
+    private async void OnChangePasswordClicked(object sender, EventArgs e)
+    {
+        await DisplayAlert("Change password",
+            "For security, password changes require an active signed-in session. Sign in first, then change your password from your account settings.",
+            "OK");
     }
 
     private async void OnSignInClicked(object sender, EventArgs e)
