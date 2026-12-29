@@ -18,7 +18,7 @@
                         <Label Text="Password" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
                         <Grid ColumnDefinitions="*,44" ColumnSpacing="4">
                             <Entry x:Name="PasswordEntry" Grid.Column="0" Placeholder="Enter your password" IsPassword="True" />
-                            <ImageButton x:Name="PasswordVisibilityButton" Grid.Column="1" Source="eye.svg" BackgroundColor="Transparent"
+                            <ImageButton x:Name="PasswordVisibilityButton" Grid.Column="1" Source="eye.png" BackgroundColor="Transparent"
                                          Aspect="AspectFit" HeightRequest="44" WidthRequest="44" Padding="10" Clicked="OnTogglePasswordVisibility" />
                         </Grid>
                     </VerticalStackLayout>
