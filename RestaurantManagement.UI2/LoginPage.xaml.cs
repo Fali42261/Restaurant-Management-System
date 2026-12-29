@@ -17,6 +17,19 @@ public partial class LoginPage : ContentPage
         _services = services;
     }
 
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+
+        // Clear the password whenever the user leaves the Login page.
+        PasswordEntry.Text = string.Empty;
+        PasswordEntry.IsPassword = true;
+        PasswordVisibilityButton.Source = "eye_off.png";
+        ErrorLabel.Text = string.Empty;
+        ErrorLabel.IsVisible = false;
+    }
+
     private async void OnRegisterClicked(object sender, EventArgs e) =>
         await Navigation.PushAsync(_services.GetRequiredService<RegisterOwnerPage>());
 
