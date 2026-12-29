@@ -39,13 +39,40 @@ public sealed class AuthController(IAuthenticationService authenticationService)
     }
 
     [AllowAnonymous]
+    [HttpPost(ApiConfiguration.Routes.RequestPasswordResetOtp)]
+    public async Task<IActionResult> RequestPasswordResetOtp([FromBody] RequestPasswordResetOtpRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await authenticationService.RequestPasswordResetOtpAsync(request.Email, cancellationToken);
+            return Ok(new { message = "If an active account exists for that email, a verification code has been sent." });
+        }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = ex.Message }); }
+    }
+
+    [AllowAnonymous]
+    [HttpPost(ApiConfiguration.Routes.VerifyPasswordResetOtp)]
+    public async Task<IActionResult> VerifyPasswordResetOtp([FromBody] VerifyPasswordResetOtpRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var resetToken = await authenticationService.VerifyPasswordResetOtpAsync(request, cancellationToken);
+            return resetToken is null
+                ? BadRequest(new { message = "The verification code is invalid, expired or has reached the maximum number of attempts." })
+                : Ok(new { resetToken });
+        }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+    }
+
+    [AllowAnonymous]
     [HttpPost(ApiConfiguration.Routes.ResetPassword)]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken cancellationToken)
     {
         try
         {
-            await authenticationService.ResetPasswordAsync(request, cancellationToken);
-            return Ok(new { message = "If the account exists, its password has been reset. Please sign in with the new password." });
+            await authenticationService.CompletePasswordResetAsync(request, cancellationToken);
+            return Ok(new { message = "Password reset successfully. Please sign in with your new password." });
         }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
     }
