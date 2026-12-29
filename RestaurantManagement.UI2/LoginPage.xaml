@@ -16,7 +16,7 @@
                         <Label Text="Password" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
                         <Grid ColumnDefinitions="*,44" ColumnSpacing="4">
                             <Entry x:Name="PasswordEntry" Grid.Column="0" Placeholder="Enter your password" IsPassword="True" />
-                            <ImageButton x:Name="PasswordVisibilityButton" Grid.Column="1" Source="eye.png" BackgroundColor="Transparent"
+                            <ImageButton x:Name="PasswordVisibilityButton" Grid.Column="1" Source="eye.svg" BackgroundColor="Transparent"
                                          Aspect="Center" HeightRequest="42" WidthRequest="42" Clicked="OnTogglePasswordVisibility" />
                         </Grid>
                     </VerticalStackLayout>
@@ -24,9 +24,11 @@
                     <Button x:Name="SignInButton" Text="Sign in" Clicked="OnSignInClicked"
                             BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="11" HeightRequest="50"
                             FontAttributes="Bold" />
-                    <Button Text="Forgot password?" Clicked="OnForgotPasswordClicked"
-                            BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" FontSize="13"
-                            HorizontalOptions="Center" Padding="12,2" />
+                    <HorizontalStackLayout HorizontalOptions="Center" Spacing="4">
+                        <Label Text="Want to change your password?" FontSize="12" TextColor="{DynamicResource TextMuted}" VerticalTextAlignment="Center" />
+                        <Button Text="Change Password" Clicked="OnChangePasswordClicked"
+                                BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" FontSize="12" Padding="4,2" />
+                    </HorizontalStackLayout>
                     <HorizontalStackLayout HorizontalOptions="Center" Spacing="4">
                         <Label Text="Don't have an account?" FontSize="12" TextColor="{DynamicResource TextMuted}" VerticalTextAlignment="Center" />
                         <Button Text="Create account" Clicked="OnRegisterClicked"
