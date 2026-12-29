@@ -9,6 +9,7 @@ public sealed class DashboardViewModel : BaseViewModel
 {
     private readonly IDashboardService _dashboardService;
     private readonly IAuthenticationService _authenticationService;
+    private readonly WorkspaceNavigationService _navigation;
     private string _lastUpdated = "Not loaded";
     private string _pageTitle = "Dashboard";
     private string _errorMessage = string.Empty;
@@ -20,14 +21,15 @@ public sealed class DashboardViewModel : BaseViewModel
 
     public string CurrentDateLabel => DateTime.Now.ToString("dd MMM yyyy");
 
-    public DashboardViewModel(IDashboardService dashboardService, IAuthenticationService authenticationService)
+    public DashboardViewModel(IDashboardService dashboardService, IAuthenticationService authenticationService, WorkspaceNavigationService navigation)
     {
         _dashboardService = dashboardService;
         _authenticationService = authenticationService;
+        _navigation = navigation;
         RefreshCommand = new RelayCommand(() => _ = LoadDashboardAsync());
-        OpenPosCommand = new RelayCommand(() => _ = NavigateAsync("//pos"));
-        OpenKitchenCommand = new RelayCommand(() => _ = NavigateAsync("//kitchen"));
-        OpenSettingsCommand = new RelayCommand(() => _ = NavigateAsync("//settings"));
+        OpenPosCommand = new RelayCommand(() => _navigation.NavigateTo("POS"));
+        OpenKitchenCommand = new RelayCommand(() => _navigation.NavigateTo("Kitchen"));
+        OpenSettingsCommand = new RelayCommand(() => _navigation.NavigateTo("Settings"));
         _ = LoadDashboardAsync();
         _ = LoadProfileAsync();
     }
@@ -59,18 +61,6 @@ public sealed class DashboardViewModel : BaseViewModel
 
     public Task ReloadProfileAsync() => LoadProfileAsync();
 
-    private async Task NavigateAsync(string route)
-    {
-        try
-        {
-            await Shell.Current.GoToAsync(route);
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = $"Unable to open the selected page: {ex.Message}";
-        }
-    }
-
     private async Task LoadProfileAsync()
     {
         try
@@ -88,6 +78,8 @@ public sealed class DashboardViewModel : BaseViewModel
             // The signed-in session remains usable if profile refresh is temporarily unavailable.
         }
     }
+
+    public Task RefreshDashboardAsync() => LoadDashboardAsync();
 
     private async Task LoadDashboardAsync()
     {
