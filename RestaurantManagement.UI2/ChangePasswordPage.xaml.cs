@@ -15,7 +15,7 @@ public partial class ChangePasswordPage : ContentPage
     private void TogglePassword(Entry entry, ImageButton button)
     {
         entry.IsPassword = !entry.IsPassword;
-        button.Source = entry.IsPassword ? "eye.png" : "eye-off.png";
+        button.Source = entry.IsPassword ? "eye.png" : "eye_off.png";
     }
 
     private void OnToggleNewPassword(object sender, EventArgs e) =>
