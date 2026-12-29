@@ -14,17 +14,17 @@ public partial class RegisterOwnerPage : ContentPage
         _outboxSyncService = outboxSyncService;
     }
 
-    private void OnTogglePasswordVisibility(object sender, EventArgs e)
+    private void TogglePassword(Entry entry, ImageButton button)
     {
-        PasswordEntry.IsPassword = !PasswordEntry.IsPassword;
-        PasswordVisibilityButton.Text = PasswordEntry.IsPassword ? "◉" : "◎";
+        entry.IsPassword = !entry.IsPassword;
+        button.Source = entry.IsPassword ? "eye.png" : "eye-off.png";
     }
 
-    private void OnToggleConfirmPasswordVisibility(object sender, EventArgs e)
-    {
-        ConfirmPasswordEntry.IsPassword = !ConfirmPasswordEntry.IsPassword;
-        ConfirmPasswordVisibilityButton.Text = ConfirmPasswordEntry.IsPassword ? "◉" : "◎";
-    }
+    private void OnTogglePasswordVisibility(object sender, EventArgs e) =>
+        TogglePassword(PasswordEntry, PasswordVisibilityButton);
+
+    private void OnToggleConfirmPasswordVisibility(object sender, EventArgs e) =>
+        TogglePassword(ConfirmPasswordEntry, ConfirmPasswordVisibilityButton);
 
     private async void OnLoginClicked(object sender, EventArgs e)
     {
