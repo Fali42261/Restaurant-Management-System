@@ -44,8 +44,6 @@ public sealed class LoginViewModel : BaseViewModel
     public ICommand ChangePasswordCommand { get; }
     public ICommand TogglePasswordCommand { get; }
 
-    partial void NotifyPasswordVisibilityChanged();
-
     private async Task SignInAsync()
     {
         ErrorMessage = string.Empty;
