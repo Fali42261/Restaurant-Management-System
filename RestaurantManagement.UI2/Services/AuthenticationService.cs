@@ -200,6 +200,18 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         await ClearSessionAsync();
     }
 
+    public async Task ResetPasswordAsync(string email, string password, string confirmPassword, CancellationToken cancellationToken = default)
+    {
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+            throw new InvalidOperationException("An internet connection is required to reset your password.");
+        using var response = await httpClient.PostAsJsonAsync(
+            ApiClientConfiguration.Routes.ResetPassword,
+            new { email, password, confirmPassword },
+            cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(await ReadApiErrorMessageAsync(response, cancellationToken, "Password reset failed."));
+    }
+
     public async Task<string?> GetTokenAsync()
     {
         var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
