@@ -15,8 +15,9 @@ public partial class AppShell : Shell
         InitializeComponent();
         _authenticationService = authenticationService;
 
-        LoginShellContent.ContentTemplate =
-            new DataTemplate(() => services.GetRequiredService<LoginPage>());
+        // Materialize Login immediately instead of relying on a deferred Shell template.
+        // This guarantees a real visual page is attached before asynchronous session restore.
+        LoginShellContent.Content = services.GetRequiredService<LoginPage>();
         KitchenShellContent.ContentTemplate =
             new DataTemplate(() => services.GetRequiredService<KitchenPage>());
         PosShellContent.ContentTemplate =
