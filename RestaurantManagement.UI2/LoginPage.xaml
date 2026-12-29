@@ -8,6 +8,8 @@
                 <VerticalStackLayout Spacing="18">
                     <Label Text="Login" FontSize="25" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}"
                            HorizontalTextAlignment="Center" HorizontalOptions="Fill" />
+                    <Label Text="Welcome to SwapDigit" FontSize="14" FontAttributes="Bold"
+                           TextColor="{DynamicResource TextMuted}" HorizontalTextAlignment="Center" />
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Email or mobile number" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
                         <Entry x:Name="EmailEntry" Placeholder="Enter email or mobile number" Keyboard="Text" ClearButtonVisibility="WhileEditing" />
@@ -17,7 +19,7 @@
                         <Grid ColumnDefinitions="*,44" ColumnSpacing="4">
                             <Entry x:Name="PasswordEntry" Grid.Column="0" Placeholder="Enter your password" IsPassword="True" />
                             <ImageButton x:Name="PasswordVisibilityButton" Grid.Column="1" Source="eye.svg" BackgroundColor="Transparent"
-                                         Aspect="Center" HeightRequest="42" WidthRequest="42" Clicked="OnTogglePasswordVisibility" />
+                                         Aspect="AspectFit" HeightRequest="44" WidthRequest="44" Padding="10" Clicked="OnTogglePasswordVisibility" />
                         </Grid>
                     </VerticalStackLayout>
                     <Label x:Name="ErrorLabel" IsVisible="False" TextColor="#C43D3D" FontSize="12" />
