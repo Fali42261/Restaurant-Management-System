@@ -20,11 +20,10 @@
                     </VerticalStackLayout>
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Password" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
-                        <Grid ColumnDefinitions="*,48" ColumnSpacing="4">
+                        <Grid ColumnDefinitions="*,44" ColumnSpacing="4">
                             <Entry x:Name="PasswordEntry" Grid.Column="0" Placeholder="Enter your password" IsPassword="True" />
-                            <Button x:Name="PasswordVisibilityButton" Grid.Column="1" Text="◉" FontSize="18"
-                                    BackgroundColor="Transparent" TextColor="{DynamicResource TextMuted}" Padding="0"
-                                    Clicked="OnTogglePasswordVisibility" />
+                            <ImageButton x:Name="PasswordVisibilityButton" Grid.Column="1" Source="eye.png" BackgroundColor="Transparent"
+                                         Aspect="Center" HeightRequest="42" WidthRequest="42" Clicked="OnTogglePasswordVisibility" />
                         </Grid>
                     </VerticalStackLayout>
                     <Label x:Name="ErrorLabel" IsVisible="False" TextColor="#C43D3D" FontSize="12" />
