@@ -7,10 +7,6 @@ namespace RestaurantManagement.UI2.Services;
 
 public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticationService
 {
-    private const string CachedProfileKey = "swapdigit_cached_owner_profile";
-    private const string OfflineSessionExpiresKey = "swapdigit_offline_session_expires_utc";
-    private const string OfflineSessionKey = "swapdigit_offline_session_active";
-    private const string AccessTokenExpiresKey = "swapdigit_access_token_expires_utc";
     private static readonly TimeSpan OfflineSessionLifetime = TimeSpan.FromDays(7);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly SemaphoreSlim RefreshLock = new(1, 1);
@@ -53,15 +49,15 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
         var refreshToken = await SecureStorage.Default.GetAsync(ApiClientConfiguration.RefreshTokenStorageKey);
         var ownerId = await SecureStorage.Default.GetAsync(ApiClientConfiguration.OwnerIdStorageKey);
-        var cachedProfile = await SecureStorage.Default.GetAsync(CachedProfileKey);
-        var expiresText = await SecureStorage.Default.GetAsync(OfflineSessionExpiresKey);
+        var cachedProfile = await SecureStorage.Default.GetAsync(AppConstants.StorageKeys.CachedProfile);
+        var expiresText = await SecureStorage.Default.GetAsync(AppConstants.StorageKeys.OfflineSessionExpires);
         if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(refreshToken) ||
             string.IsNullOrWhiteSpace(ownerId) || string.IsNullOrWhiteSpace(cachedProfile) ||
             !DateTimeOffset.TryParse(expiresText, out var expiresAt) || expiresAt <= DateTimeOffset.UtcNow)
             return false;
         var profile = JsonSerializer.Deserialize<OwnerProfile>(cachedProfile, JsonOptions);
         if (profile is null || profile.OwnerId.ToString() != ownerId) return false;
-        await SecureStorage.Default.SetAsync(OfflineSessionKey, "true");
+        await SecureStorage.Default.SetAsync(AppConstants.StorageKeys.OfflineSessionActive, "true");
         return true;
     }
 
@@ -78,12 +74,12 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
 
         try
         {
-            SecureStorage.Default.Remove(OfflineSessionKey);
+            SecureStorage.Default.Remove(AppConstants.StorageKeys.OfflineSessionActive);
             var profile = await GetProfileAsync(cancellationToken);
             if (profile is null) return false;
-            await SecureStorage.Default.SetAsync(CachedProfileKey, JsonSerializer.Serialize(profile, JsonOptions));
-            await SecureStorage.Default.SetAsync(OfflineSessionExpiresKey, DateTimeOffset.UtcNow.Add(OfflineSessionLifetime).ToString("O"));
-            SecureStorage.Default.Remove(OfflineSessionKey);
+            await SecureStorage.Default.SetAsync(AppConstants.StorageKeys.CachedProfile, JsonSerializer.Serialize(profile, JsonOptions));
+            await SecureStorage.Default.SetAsync(AppConstants.StorageKeys.OfflineSessionExpires, DateTimeOffset.UtcNow.Add(OfflineSessionLifetime).ToString("O"));
+            SecureStorage.Default.Remove(AppConstants.StorageKeys.OfflineSessionActive);
             return true;
         }
         catch (UnauthorizedAccessException)
@@ -111,7 +107,7 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         try
         {
             if (!forceRefresh && DateTimeOffset.TryParse(
-                await SecureStorage.Default.GetAsync(AccessTokenExpiresKey), out var currentExpiry) &&
+                await SecureStorage.Default.GetAsync(AppConstants.StorageKeys.AccessTokenExpires), out var currentExpiry) &&
                 currentExpiry > DateTimeOffset.UtcNow.AddMinutes(2))
                 return true;
 
@@ -143,9 +139,9 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
 
     public async Task<OwnerProfile?> GetProfileAsync(CancellationToken cancellationToken = default)
     {
-        if (await SecureStorage.Default.GetAsync(OfflineSessionKey) == "true")
+        if (await SecureStorage.Default.GetAsync(AppConstants.StorageKeys.OfflineSessionActive) == "true")
         {
-            var cached = await SecureStorage.Default.GetAsync(CachedProfileKey);
+            var cached = await SecureStorage.Default.GetAsync(AppConstants.StorageKeys.CachedProfile);
             return string.IsNullOrWhiteSpace(cached) ? null : JsonSerializer.Deserialize<OwnerProfile>(cached, JsonOptions);
         }
 
@@ -170,7 +166,7 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
                 throw new HttpRequestException($"Profile validation failed with status {(int)response.StatusCode}.", null, response.StatusCode);
             var profile = await response.Content.ReadFromJsonAsync<OwnerProfile>(JsonOptions, cancellationToken);
             if (profile is not null)
-                await SecureStorage.Default.SetAsync(CachedProfileKey, JsonSerializer.Serialize(profile, JsonOptions));
+                await SecureStorage.Default.SetAsync(AppConstants.StorageKeys.CachedProfile, JsonSerializer.Serialize(profile, JsonOptions));
             return profile;
         }
     }
@@ -216,7 +212,7 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     {
         var token = await SecureStorage.Default.GetAsync(ApiClientConfiguration.AccessTokenStorageKey);
         if (string.IsNullOrWhiteSpace(token)) return null;
-        var expiresText = await SecureStorage.Default.GetAsync(AccessTokenExpiresKey);
+        var expiresText = await SecureStorage.Default.GetAsync(AppConstants.StorageKeys.AccessTokenExpires);
         if (DateTimeOffset.TryParse(expiresText, out var expiresAt) &&
             expiresAt <= DateTimeOffset.UtcNow.AddMinutes(2))
         {
@@ -254,10 +250,10 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
         SecureStorage.Default.Remove(ApiClientConfiguration.AccessTokenStorageKey);
         SecureStorage.Default.Remove(ApiClientConfiguration.RefreshTokenStorageKey);
         SecureStorage.Default.Remove(ApiClientConfiguration.OwnerIdStorageKey);
-        SecureStorage.Default.Remove(CachedProfileKey);
-        SecureStorage.Default.Remove(OfflineSessionExpiresKey);
-        SecureStorage.Default.Remove(AccessTokenExpiresKey);
-        SecureStorage.Default.Remove(OfflineSessionKey);
+        SecureStorage.Default.Remove(AppConstants.StorageKeys.CachedProfile);
+        SecureStorage.Default.Remove(AppConstants.StorageKeys.OfflineSessionExpires);
+        SecureStorage.Default.Remove(AppConstants.StorageKeys.AccessTokenExpires);
+        SecureStorage.Default.Remove(AppConstants.StorageKeys.OfflineSessionActive);
         await Task.CompletedTask;
     }
 
@@ -292,11 +288,11 @@ public sealed class AuthenticationService(HttpClient httpClient) : IAuthenticati
     {
         await SecureStorage.Default.SetAsync(ApiClientConfiguration.AccessTokenStorageKey, result.AccessToken);
         await SecureStorage.Default.SetAsync(ApiClientConfiguration.RefreshTokenStorageKey, result.RefreshToken);
-        await SecureStorage.Default.SetAsync(AccessTokenExpiresKey, result.ExpiresAtUtc.ToString("O"));
+        await SecureStorage.Default.SetAsync(AppConstants.StorageKeys.AccessTokenExpires, result.ExpiresAtUtc.ToString("O"));
         await SecureStorage.Default.SetAsync(ApiClientConfiguration.OwnerIdStorageKey, result.User.OwnerId.ToString());
-        await SecureStorage.Default.SetAsync(CachedProfileKey, JsonSerializer.Serialize(result.User, JsonOptions));
-        await SecureStorage.Default.SetAsync(OfflineSessionExpiresKey, DateTimeOffset.UtcNow.Add(OfflineSessionLifetime).ToString("O"));
-        SecureStorage.Default.Remove(OfflineSessionKey);
+        await SecureStorage.Default.SetAsync(AppConstants.StorageKeys.CachedProfile, JsonSerializer.Serialize(result.User, JsonOptions));
+        await SecureStorage.Default.SetAsync(AppConstants.StorageKeys.OfflineSessionExpires, DateTimeOffset.UtcNow.Add(OfflineSessionLifetime).ToString("O"));
+        SecureStorage.Default.Remove(AppConstants.StorageKeys.OfflineSessionActive);
     }
 
     private sealed record LoginResponse(string AccessToken, string RefreshToken, string TokenType, DateTimeOffset ExpiresAtUtc, OwnerProfile User);
