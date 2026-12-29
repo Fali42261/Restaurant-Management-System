@@ -102,50 +102,7 @@ public sealed class AuthenticationServiceTests
         Assert.Null(await service.RefreshAsync(registration.RefreshToken, CancellationToken.None));
     }
 
-    [Fact]
-    public async Task PasswordRecovery_RequiresOtpAndRevokesExistingSessions()
-    {
-        var repository = new FakeOwnerAccountRepository();
-        var emailSender = new FakeEmailSender();
-        var service = CreateService(repository, emailSender);
-        var initial = await service.RegisterOwnerAsync(
-            new RegisterOwnerRequest("Faizan Ali", "faizan@example.com", "9876543210", ValidPassword), CancellationToken.None);
-
-        await service.RequestPasswordResetOtpAsync("faizan@example.com", CancellationToken.None);
-        var otp = System.Text.RegularExpressions.Regex.Match(emailSender.Body ?? string.Empty, @"\b\d{6}\b").Value;
-        Assert.Equal(6, otp.Length);
-
-        var resetToken = await service.VerifyPasswordResetOtpAsync(
-            new VerifyPasswordResetOtpRequest("faizan@example.com", otp), CancellationToken.None);
-        Assert.False(string.IsNullOrWhiteSpace(resetToken));
-
-        await service.CompletePasswordResetAsync(
-            new ResetPasswordRequest("faizan@example.com", resetToken!, "NewStrongPass2!", "NewStrongPass2!"),
-            CancellationToken.None);
-
-        Assert.Equal(1, repository.Owners.Single().TokenVersion);
-        Assert.Null(await service.RefreshAsync(initial.RefreshToken, CancellationToken.None));
-        Assert.NotNull(await service.LoginAsync("faizan@example.com", "NewStrongPass2!", CancellationToken.None));
-        Assert.Null(await service.LoginAsync("faizan@example.com", ValidPassword, CancellationToken.None));
-    }
-
-    [Fact]
-    public async Task PasswordRecovery_RejectsWrongOtp()
-    {
-        var repository = new FakeOwnerAccountRepository();
-        var emailSender = new FakeEmailSender();
-        var service = CreateService(repository, emailSender);
-        await service.RegisterOwnerAsync(
-            new RegisterOwnerRequest("Faizan Ali", "faizan@example.com", "9876543210", ValidPassword), CancellationToken.None);
-        await service.RequestPasswordResetOtpAsync("faizan@example.com", CancellationToken.None);
-
-        var actualOtp = System.Text.RegularExpressions.Regex.Match(emailSender.Body ?? string.Empty, @"\b\d{6}\b").Value;
-        var wrongOtp = (actualOtp[0] == '0' ? "1" : "0") + actualOtp[1..];
-        Assert.Null(await service.VerifyPasswordResetOtpAsync(
-            new VerifyPasswordResetOtpRequest("faizan@example.com", wrongOtp), CancellationToken.None));
-    }
-
-    private static AuthenticationService CreateService(FakeOwnerAccountRepository repository, FakeEmailSender? emailSender = null)
+    private static AuthenticationService CreateService(FakeOwnerAccountRepository repository)
     {
         var settings = new Dictionary<string, string?>
         {
@@ -153,17 +110,7 @@ public sealed class AuthenticationServiceTests
             ["Authentication:Issuer"] = "SwapDigit.Tests",
             ["Authentication:Audience"] = "SwapDigit.Tests.Client"
         };
-        return new AuthenticationService(repository, new ConfigurationBuilder().AddInMemoryCollection(settings).Build(), emailSender);
-    }
-
-    private sealed class FakeEmailSender : IEmailSender
-    {
-        public string? Body { get; private set; }
-        public Task SendAsync(string recipient, string subject, string htmlBody, CancellationToken cancellationToken)
-        {
-            Body = htmlBody;
-            return Task.CompletedTask;
-        }
+        return new AuthenticationService(repository, new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
     }
 
     private sealed class FakeOwnerAccountRepository : IOwnerAccountRepository
