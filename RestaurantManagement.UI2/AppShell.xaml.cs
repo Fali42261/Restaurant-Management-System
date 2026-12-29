@@ -15,9 +15,6 @@ public partial class AppShell : Shell
         InitializeComponent();
         _authenticationService = authenticationService;
 
-        // Render Login immediately; startup session validation may take time.
-        CurrentItem = LoginFlyoutItem;
-
         LoginShellContent.ContentTemplate =
             new DataTemplate(() => services.GetRequiredService<LoginPage>());
         KitchenShellContent.ContentTemplate =
@@ -28,6 +25,9 @@ public partial class AppShell : Shell
             new DataTemplate(() => services.GetRequiredService<MainPage>());
         SettingsShellContent.ContentTemplate =
             new DataTemplate(() => services.GetRequiredService<ThemeSettingsPage>());
+
+        // Render Login immediately; startup session validation may take time.
+        CurrentItem = LoginFlyoutItem;
     }
 
     public async Task InitializeStartupAsync()
