@@ -22,8 +22,8 @@
                                          Aspect="AspectFit" HeightRequest="44" WidthRequest="44" Padding="10" Clicked="OnTogglePasswordVisibility" />
                         </Grid>
                     </VerticalStackLayout>
-                    <Label Text="{Binding ErrorMessage}" IsVisible="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyConverter}}" TextColor="#C43D3D" FontSize="12" />
-                    <Button Text="Sign in" Command="{Binding SignInCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}"
+                    <Label Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" TextColor="#C43D3D" FontSize="12" />
+                    <Button Text="Sign in" Command="{Binding SignInCommand}" IsEnabled="{Binding IsNotBusy}"
                             BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="11" HeightRequest="50"
                             FontAttributes="Bold" />
                     <HorizontalStackLayout HorizontalOptions="Center" Spacing="4">
