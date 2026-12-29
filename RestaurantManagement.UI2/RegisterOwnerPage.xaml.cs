@@ -17,7 +17,7 @@ public partial class RegisterOwnerPage : ContentPage
     private void TogglePassword(Entry entry, ImageButton button)
     {
         entry.IsPassword = !entry.IsPassword;
-        button.Source = entry.IsPassword ? "eye.png" : "eye-off.png";
+        button.Source = entry.IsPassword ? "eye.svg" : "eye_off.svg";
     }
 
     private void OnTogglePasswordVisibility(object sender, EventArgs e) =>
