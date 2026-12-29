@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="RestaurantManagement.UI2.LoginPage" Title="Login"
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"\n             xmlns:vm="clr-namespace:RestaurantManagement.UI2.ViewModels"
+             x:Class="RestaurantManagement.UI2.LoginPage" Title="Login"\n             x:DataType="vm:LoginViewModel"
              BackgroundColor="{DynamicResource AppBackground}" Shell.NavBarIsVisible="False">
     <ScrollView VerticalOptions="Center">
         <Grid Padding="24" MaximumWidthRequest="440" HorizontalOptions="Center">
@@ -12,23 +12,23 @@
                            TextColor="{DynamicResource TextMuted}" HorizontalTextAlignment="Center" />
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Email or mobile number" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
-                        <Entry x:Name="EmailEntry" Placeholder="Enter email or mobile number" Keyboard="Text" ClearButtonVisibility="WhileEditing" />
+                        <Entry Placeholder="Enter email or mobile number" Keyboard="Text" ClearButtonVisibility="WhileEditing" Text="{Binding Identifier}" />
                     </VerticalStackLayout>
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Password" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
                         <Grid ColumnDefinitions="*,44" ColumnSpacing="4">
-                            <Entry x:Name="PasswordEntry" Grid.Column="0" Placeholder="Enter your password" IsPassword="True" />
-                            <ImageButton x:Name="PasswordVisibilityButton" Grid.Column="1" Source="eye_off.png" BackgroundColor="Transparent"
+                            <Entry Grid.Column="0" Placeholder="Enter your password" IsPassword="{Binding IsPasswordHidden}" Text="{Binding Password}" />
+                            <ImageButton Grid.Column="1" Source="{Binding PasswordIcon}" BackgroundColor="Transparent"
                                          Aspect="AspectFit" HeightRequest="44" WidthRequest="44" Padding="10" Clicked="OnTogglePasswordVisibility" />
                         </Grid>
                     </VerticalStackLayout>
-                    <Label x:Name="ErrorLabel" IsVisible="False" TextColor="#C43D3D" FontSize="12" />
-                    <Button x:Name="SignInButton" Text="Sign in" Clicked="OnSignInClicked"
+                    <Label Text="{Binding ErrorMessage}" IsVisible="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyConverter}}" TextColor="#C43D3D" FontSize="12" />
+                    <Button Text="Sign in" Command="{Binding SignInCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}"
                             BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="11" HeightRequest="50"
                             FontAttributes="Bold" />
                     <HorizontalStackLayout HorizontalOptions="Center" Spacing="4">
                         <Label Text="Don't have an account?" FontSize="12" TextColor="{DynamicResource TextMuted}" VerticalTextAlignment="Center" />
-                        <Button Text="Create account" Clicked="OnRegisterClicked"
+                        <Button Text="Create account" Command="{Binding CreateAccountCommand}"
                                 BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" FontSize="12" Padding="4,2" />
                     </HorizontalStackLayout>
                     <Label Text="Your saved session is restored automatically when available."
