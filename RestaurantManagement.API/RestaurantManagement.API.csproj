@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
     <ProjectReference Include="../RestaurantManagement.Application/RestaurantManagement.Application.csproj" />
     <ProjectReference Include="../RestaurantManagement.Infrastructure/RestaurantManagement.Infrastructure.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
