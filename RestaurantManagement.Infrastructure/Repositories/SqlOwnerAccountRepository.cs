@@ -71,6 +71,7 @@ public sealed class SqlOwnerAccountRepository(IUnitOfWork unitOfWork) : IOwnerAc
         return await reader.ReadAsync(cancellationToken) ? ReadOwner(reader) : null;
     }
 
+
     private async Task ExecuteOwnerProcedureAsync(string procedure, Guid ownerId, string parameterName,
         object value, DbType type, int size, CancellationToken cancellationToken)
     {

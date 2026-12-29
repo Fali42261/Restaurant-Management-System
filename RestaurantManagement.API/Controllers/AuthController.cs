@@ -45,7 +45,7 @@ public sealed class AuthController(IAuthenticationService authenticationService)
         try
         {
             await authenticationService.ResetPasswordAsync(request, cancellationToken);
-            return Ok(new { message = "If the account exists, its password has been reset. Please sign in with the new password." });
+            return Ok(new { message = "Password reset successfully. Please sign in with your new password." });
         }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
     }

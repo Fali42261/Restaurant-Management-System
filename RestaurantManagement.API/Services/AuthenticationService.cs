@@ -93,8 +93,10 @@ public sealed class AuthenticationService(
 
         ValidatePassword(request.Password);
         var owner = await owners.GetByIdentifierAsync(email.ToUpperInvariant(), cancellationToken);
-        if (owner is null || !owner.IsActive) return;
+        if (owner is null || !owner.IsActive)
+            throw new ArgumentException("No active account was found for this email address.");
 
+        // usp_Owner_UpdatePassword increments TokenVersion and revokes all refresh tokens transactionally.
         await owners.UpdatePasswordAsync(owner.OwnerId,
             _passwordHasher.HashPassword(owner, request.Password), cancellationToken);
     }

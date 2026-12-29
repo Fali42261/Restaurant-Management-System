@@ -102,6 +102,39 @@ public sealed class AuthenticationServiceTests
         Assert.Null(await service.RefreshAsync(registration.RefreshToken, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task ResetPasswordAsync_UpdatesPasswordAndRevokesExistingSessions()
+    {
+        var repository = new FakeOwnerAccountRepository();
+        var service = CreateService(repository);
+        var original = await service.RegisterOwnerAsync(
+            new RegisterOwnerRequest("Faizan Ali", "faizan@example.com", "9876543210", ValidPassword),
+            CancellationToken.None);
+
+        await service.ResetPasswordAsync(
+            new ResetPasswordRequest("faizan@example.com", "NewStrongPass2!", "NewStrongPass2!"),
+            CancellationToken.None);
+
+        Assert.Equal(1, repository.Owners.Single().TokenVersion);
+        Assert.Null(await service.RefreshAsync(original.RefreshToken, CancellationToken.None));
+        Assert.NotNull(await service.LoginAsync("faizan@example.com", "NewStrongPass2!", CancellationToken.None));
+        Assert.Null(await service.LoginAsync("faizan@example.com", ValidPassword, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ResetPasswordAsync_RejectsMismatchedPasswords()
+    {
+        var repository = new FakeOwnerAccountRepository();
+        var service = CreateService(repository);
+        await service.RegisterOwnerAsync(
+            new RegisterOwnerRequest("Faizan Ali", "faizan@example.com", "9876543210", ValidPassword),
+            CancellationToken.None);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.ResetPasswordAsync(
+            new ResetPasswordRequest("faizan@example.com", "NewStrongPass2!", "DifferentPass2!"),
+            CancellationToken.None));
+    }
+
     private static AuthenticationService CreateService(FakeOwnerAccountRepository repository)
     {
         var settings = new Dictionary<string, string?>
