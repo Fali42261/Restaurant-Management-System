@@ -20,6 +20,7 @@ public static class ApiClientConfiguration
         public const string Profile = "api/auth/me";
         public const string Refresh = "api/auth/refresh";
         public const string ChangePassword = "api/auth/change-password";
+        public const string ResetPassword = "api/auth/reset-password";
         public const string Logout = "api/auth/logout";
         public const string SyncPush = "api/sync/push";
         public const string SyncPull = "api/sync/pull";
