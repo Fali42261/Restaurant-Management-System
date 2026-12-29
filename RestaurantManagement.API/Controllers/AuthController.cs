@@ -38,6 +38,18 @@ public sealed class AuthController(IAuthenticationService authenticationService)
             : Ok(result);
     }
 
+    [AllowAnonymous]
+    [HttpPost(ApiConfiguration.Routes.ResetPassword)]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await authenticationService.ResetPasswordAsync(request, cancellationToken);
+            return Ok(new { message = "If the account exists, its password has been reset. Please sign in with the new password." });
+        }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+    }
+
     [Authorize]
     [HttpGet(ApiConfiguration.Routes.Profile)]
     public async Task<IActionResult> Profile(CancellationToken cancellationToken)
