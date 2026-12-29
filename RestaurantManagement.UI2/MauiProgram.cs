@@ -24,6 +24,7 @@ public static class MauiProgram
         builder.Services.AddTransient<KitchenPage>();
         builder.Services.AddTransient<LoginPage>();
         builder.Services.AddTransient<RegisterOwnerPage>();
+        builder.Services.AddTransient<ChangePasswordPage>();
         builder.Services.AddTransient<ThemeSettingsPage>();
         builder.Services.AddSingleton<AppShell>();
 
