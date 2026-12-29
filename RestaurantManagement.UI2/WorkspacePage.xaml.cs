@@ -55,13 +55,7 @@ public partial class WorkspacePage : ContentPage
         }
 
         PageHost.Content = content;
-        PageTitleLabel.Text = page switch
-        {
-            "POS" => "POS Billing",
-            "Kitchen" => "Kitchen / KOT",
-            "Settings" => "Settings",
-            _ => "Dashboard"
-        };
+        PageTitleLabel.Text = "Welcome, Restaurant Owner";
 
         SetNavigationButtonState(DashboardButton, page == "Dashboard");
         SetNavigationButtonState(PosButton, page == "POS");
