@@ -6,7 +6,7 @@
        Shell.BackgroundColor="{DynamicResource Surface}"
        Shell.ForegroundColor="{DynamicResource TextPrimary}"
        Shell.TitleColor="{DynamicResource TextPrimary}">
-    <FlyoutItem x:Name="LoginFlyoutItem" Title="Sign in" Route="login" FlyoutItemIsVisible="False">
+    <FlyoutItem x:Name="LoginFlyoutItem" Title="Sign in" Route="login">
         <ShellContent x:Name="LoginShellContent" />
     </FlyoutItem>
     <FlyoutItem x:Name="DashboardFlyoutItem" Title="Dashboard" Route="dashboard">
