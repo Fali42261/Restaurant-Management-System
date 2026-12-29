@@ -73,6 +73,8 @@ public partial class PosPage : ContentPage
         catch (Exception ex) { ShowMessage(ex.Message); }
     }
 
+    public Task RefreshOrdersAsync() => LoadOrdersAsync();
+
     private async Task LoadOrdersAsync()
     {
         try
