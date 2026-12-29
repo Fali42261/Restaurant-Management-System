@@ -72,52 +72,6 @@ public sealed class SqlOwnerAccountRepository(IUnitOfWork unitOfWork) : IOwnerAc
     }
 
 
-    public async Task<OwnerAccount?> CreatePasswordResetOtpAsync(string normalizedEmail, string otpHash,
-        DateTimeOffset otpExpiresAtUtc, DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
-    {
-        await using var command = unitOfWork.Connection.CreateCommand();
-        command.CommandType = CommandType.StoredProcedure;
-        command.CommandText = "dbo.usp_Auth_CreatePasswordResetOtp";
-        Add(command, "@NormalizedEmail", DbType.String, normalizedEmail, 256);
-        Add(command, "@OtpHash", DbType.String, otpHash, 64);
-        Add(command, "@OtpExpiresAtUtc", DbType.DateTimeOffset, otpExpiresAtUtc);
-        Add(command, "@NowUtc", DbType.DateTimeOffset, nowUtc);
-        await unitOfWork.OpenAsync(cancellationToken);
-        await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellationToken);
-        return await reader.ReadAsync(cancellationToken) ? ReadOwner(reader) : null;
-    }
-
-    public async Task<bool> VerifyPasswordResetOtpAsync(string normalizedEmail, string otpHash, string resetTokenHash,
-        DateTimeOffset nowUtc, DateTimeOffset resetTokenExpiresAtUtc, CancellationToken cancellationToken = default)
-    {
-        await using var command = unitOfWork.Connection.CreateCommand();
-        command.CommandType = CommandType.StoredProcedure;
-        command.CommandText = "dbo.usp_Auth_VerifyPasswordResetOtp";
-        Add(command, "@NormalizedEmail", DbType.String, normalizedEmail, 256);
-        Add(command, "@OtpHash", DbType.String, otpHash, 64);
-        Add(command, "@ResetTokenHash", DbType.String, resetTokenHash, 64);
-        Add(command, "@NowUtc", DbType.DateTimeOffset, nowUtc);
-        Add(command, "@ResetTokenExpiresAtUtc", DbType.DateTimeOffset, resetTokenExpiresAtUtc);
-        await unitOfWork.OpenAsync(cancellationToken);
-        var result = await command.ExecuteScalarAsync(cancellationToken);
-        return result is not null and not DBNull && Convert.ToBoolean(result, System.Globalization.CultureInfo.InvariantCulture);
-    }
-
-    public async Task<bool> CompletePasswordResetAsync(string normalizedEmail, string resetTokenHash, string passwordHash,
-        DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
-    {
-        await using var command = unitOfWork.Connection.CreateCommand();
-        command.CommandType = CommandType.StoredProcedure;
-        command.CommandText = "dbo.usp_Auth_CompletePasswordReset";
-        Add(command, "@NormalizedEmail", DbType.String, normalizedEmail, 256);
-        Add(command, "@ResetTokenHash", DbType.String, resetTokenHash, 64);
-        Add(command, "@PasswordHash", DbType.String, passwordHash, 500);
-        Add(command, "@NowUtc", DbType.DateTimeOffset, nowUtc);
-        await unitOfWork.OpenAsync(cancellationToken);
-        var result = await command.ExecuteScalarAsync(cancellationToken);
-        return result is not null and not DBNull && Convert.ToBoolean(result, System.Globalization.CultureInfo.InvariantCulture);
-    }
-
     private async Task ExecuteOwnerProcedureAsync(string procedure, Guid ownerId, string parameterName,
         object value, DbType type, int size, CancellationToken cancellationToken)
     {
