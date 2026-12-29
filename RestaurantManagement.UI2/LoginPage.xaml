@@ -1,19 +1,13 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="RestaurantManagement.UI2.LoginPage" Title="Sign in"
+             x:Class="RestaurantManagement.UI2.LoginPage" Title="Login"
              BackgroundColor="{DynamicResource AppBackground}" Shell.NavBarIsVisible="False">
     <ScrollView VerticalOptions="Center">
         <Grid Padding="24" MaximumWidthRequest="440" HorizontalOptions="Center">
             <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 22" Padding="28">
                 <VerticalStackLayout Spacing="18">
-                    <Border BackgroundColor="{DynamicResource Primary}" StrokeThickness="0" StrokeShape="RoundRectangle 14"
-                            WidthRequest="56" HeightRequest="56" HorizontalOptions="Start">
-                        <Label Text="S" TextColor="White" FontSize="30" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
-                    </Border>
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="Welcome to SwapDigit" FontSize="25" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
-                        <Label Text="Sign in to manage your restaurant workspace." FontSize="13" TextColor="{DynamicResource TextMuted}" />
-                    </VerticalStackLayout>
+                    <Label Text="Login" FontSize="25" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}"
+                           HorizontalTextAlignment="Center" HorizontalOptions="Fill" />
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Email or mobile number" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
                         <Entry x:Name="EmailEntry" Placeholder="Enter email or mobile number" Keyboard="Text" ClearButtonVisibility="WhileEditing" />
