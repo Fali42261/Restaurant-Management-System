@@ -23,15 +23,11 @@ public partial class LoginPage : ContentPage
     private void OnTogglePasswordVisibility(object sender, EventArgs e)
     {
         PasswordEntry.IsPassword = !PasswordEntry.IsPassword;
-        PasswordVisibilityButton.Text = PasswordEntry.IsPassword ? "◉" : "◎";
+        PasswordVisibilityButton.Source = PasswordEntry.IsPassword ? "eye.png" : "eye-off.png";
     }
 
-    private async void OnChangePasswordClicked(object sender, EventArgs e)
-    {
-        await DisplayAlert("Change password",
-            "For security, password changes require an active signed-in session. Sign in first, then change your password from your account settings.",
-            "OK");
-    }
+    private async void OnChangePasswordClicked(object sender, EventArgs e) =>
+        await Navigation.PushAsync(_services.GetRequiredService<ChangePasswordPage>());
 
     private async void OnSignInClicked(object sender, EventArgs e)
     {
