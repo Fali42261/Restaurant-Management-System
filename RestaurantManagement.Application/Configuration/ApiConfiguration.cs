@@ -35,6 +35,8 @@ public static class ApiConfiguration
         public const string Refresh = "refresh";
         public const string Profile = "me";
         public const string ChangePassword = "change-password";
+        public const string RequestPasswordResetOtp = "forgot-password/request-otp";
+        public const string VerifyPasswordResetOtp = "forgot-password/verify-otp";
         public const string ResetPassword = "reset-password";
         public const string Logout = "logout";
         public const string Dashboard = "api/dashboard";
