@@ -169,9 +169,9 @@ public sealed class AuthenticationService(
 
     private static void ValidatePassword(string password)
     {
-        if (string.IsNullOrEmpty(password) || password.Length < 10 ||
+        if (string.IsNullOrEmpty(password) || password.Length < 8 ||
             !password.Any(char.IsUpper) || !password.Any(char.IsLower) ||
             !password.Any(char.IsDigit) || !password.Any(ch => !char.IsLetterOrDigit(ch)))
-            throw new ArgumentException("Password must be at least 10 characters and include uppercase, lowercase, number and special character.");
+            throw new ArgumentException("Password must be at least 8 characters and include uppercase, lowercase, number and special character.");
     }
 }
