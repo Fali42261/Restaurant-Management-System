@@ -27,11 +27,6 @@
                             BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="11" HeightRequest="50"
                             FontAttributes="Bold" />
                     <HorizontalStackLayout HorizontalOptions="Center" Spacing="4">
-                        <Label Text="Want to change your password?" FontSize="12" TextColor="{DynamicResource TextMuted}" VerticalTextAlignment="Center" />
-                        <Button Text="Change Password" Clicked="OnChangePasswordClicked"
-                                BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" FontSize="12" Padding="4,2" />
-                    </HorizontalStackLayout>
-                    <HorizontalStackLayout HorizontalOptions="Center" Spacing="4">
                         <Label Text="Don't have an account?" FontSize="12" TextColor="{DynamicResource TextMuted}" VerticalTextAlignment="Center" />
                         <Button Text="Create account" Clicked="OnRegisterClicked"
                                 BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" FontSize="12" Padding="4,2" />
