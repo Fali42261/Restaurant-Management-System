@@ -11,6 +11,9 @@ public static class ApiClientConfiguration
         public const string Development = "http://localhost:5078/";
 #endif
         public const string Production = "https://api.swapdigit.com/";
+
+        // Change this single value to Production when the live API is deployed.
+        public const string Current = Development;
     }
 
     public static class Routes
