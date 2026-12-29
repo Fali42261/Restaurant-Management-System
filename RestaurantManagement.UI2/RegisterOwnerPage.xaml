@@ -13,17 +13,15 @@
                     <Entry x:Name="NameEntry" Placeholder="Full name" />
                     <Entry x:Name="EmailEntry" Placeholder="Email address" Keyboard="Email" />
                     <Entry x:Name="MobileEntry" Placeholder="Mobile number" Keyboard="Telephone" />
-                    <Grid ColumnDefinitions="*,48" ColumnSpacing="4">
+                    <Grid ColumnDefinitions="*,44" ColumnSpacing="4">
                         <Entry x:Name="PasswordEntry" Grid.Column="0" Placeholder="Password (minimum 8 characters)" IsPassword="True" />
-                        <Button x:Name="PasswordVisibilityButton" Grid.Column="1" Text="◉" FontSize="18"
-                                BackgroundColor="Transparent" TextColor="{DynamicResource TextMuted}" Padding="0"
-                                Clicked="OnTogglePasswordVisibility" />
+                        <ImageButton x:Name="PasswordVisibilityButton" Grid.Column="1" Source="eye.png" BackgroundColor="Transparent"
+                                     Aspect="Center" HeightRequest="42" WidthRequest="42" Clicked="OnTogglePasswordVisibility" />
                     </Grid>
-                    <Grid ColumnDefinitions="*,48" ColumnSpacing="4">
+                    <Grid ColumnDefinitions="*,44" ColumnSpacing="4">
                         <Entry x:Name="ConfirmPasswordEntry" Grid.Column="0" Placeholder="Confirm password" IsPassword="True" />
-                        <Button x:Name="ConfirmPasswordVisibilityButton" Grid.Column="1" Text="◉" FontSize="18"
-                                BackgroundColor="Transparent" TextColor="{DynamicResource TextMuted}" Padding="0"
-                                Clicked="OnToggleConfirmPasswordVisibility" />
+                        <ImageButton x:Name="ConfirmPasswordVisibilityButton" Grid.Column="1" Source="eye.png" BackgroundColor="Transparent"
+                                     Aspect="Center" HeightRequest="42" WidthRequest="42" Clicked="OnToggleConfirmPasswordVisibility" />
                     </Grid>
                     <Label Text="Use at least 8 characters with uppercase, lowercase, number and special character."
                            FontSize="11" TextColor="{DynamicResource TextMuted}" />
