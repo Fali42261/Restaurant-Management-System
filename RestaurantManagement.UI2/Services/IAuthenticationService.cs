@@ -15,4 +15,22 @@ public interface IAuthenticationService
 }
 
 public sealed record RegisterOwnerInput(string FullName, string Email, string MobileNumber, string Password);
-public sealed record OwnerProfile(Guid OwnerId, string FullName, string Email, string MobileNumber, string Initials);
+public sealed record OwnerProfile(Guid OwnerId, string FullName, string Email, string MobileNumber, string Initials)
+{
+    public string AvatarInitials
+    {
+        get
+        {
+            var nameParts = (FullName ?? string.Empty)
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            if (nameParts.Length == 0) return "?";
+            if (nameParts.Length == 1)
+                return nameParts[0].Length > 1
+                    ? nameParts[0][..2].ToUpperInvariant()
+                    : nameParts[0].ToUpperInvariant();
+
+            return string.Concat(nameParts[0][0], nameParts[^1][0]).ToUpperInvariant();
+        }
+    }
+}

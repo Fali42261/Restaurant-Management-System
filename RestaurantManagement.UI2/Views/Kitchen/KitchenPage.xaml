@@ -10,7 +10,7 @@
     <VerticalStackLayout Padding="20" Spacing="12">
         <Label Text="Kitchen order tickets" FontSize="22" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
         <Label Text="Advance each ticket through Pending → Preparing → Ready → Served." FontSize="12" TextColor="{DynamicResource TextMuted}" />
-        <Label Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" TextColor="#C43D3D" FontSize="12" />
+        <Label Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" TextColor="{DynamicResource Danger}" FontSize="12" />
         <CollectionView ItemsSource="{Binding Tickets}" SelectionMode="None">
             <CollectionView.EmptyView>
                 <Label Text="No kitchen tickets yet." TextColor="{DynamicResource TextMuted}" HorizontalOptions="Center" Margin="20" />

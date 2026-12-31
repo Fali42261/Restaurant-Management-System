@@ -17,7 +17,7 @@
                             <Label Text="Your restaurant at a glance" FontSize="11"
                                    TextColor="{DynamicResource TextMuted}" />
                         </VerticalStackLayout>
-                        <Border Grid.Column="1" BackgroundColor="#EAF4F5" StrokeThickness="0"
+                        <Border Grid.Column="1" BackgroundColor="{DynamicResource PrimarySoft}" StrokeThickness="0"
                                 StrokeShape="RoundRectangle 8" Padding="12,8" VerticalOptions="Center">
                             <HorizontalStackLayout Spacing="5">
                                 <Label Text="●" TextColor="{DynamicResource Success}" FontSize="9" />
@@ -35,7 +35,7 @@
                         </BindableLayout.ItemsSource>
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="models:DashboardStat">
-                                <Border BackgroundColor="White" Stroke="{DynamicResource Border}"
+                                <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}"
                                         StrokeShape="RoundRectangle 12" Padding="15"
                                         Margin="0,0,0,9" FlexLayout.Basis="48%" FlexLayout.Grow="1">
                                     <VerticalStackLayout Spacing="8">
@@ -43,7 +43,7 @@
                                             <Label Text="{Binding Title}" FontSize="9"
                                                    CharacterSpacing="0.6"
                                                    TextColor="{DynamicResource TextMuted}" />
-                                            <Border Grid.Column="1" BackgroundColor="#EAF4F5"
+                                            <Border Grid.Column="1" BackgroundColor="{DynamicResource PrimarySoft}"
                                                     StrokeThickness="0" StrokeShape="RoundRectangle 8"
                                                     WidthRequest="29" HeightRequest="29">
                                                 <Label Text="{Binding Icon}" TextColor="{DynamicResource Primary}"
@@ -62,7 +62,7 @@
                     </FlexLayout>
 
                     <!-- Today's sales chart -->
-                    <Border BackgroundColor="White" Stroke="{DynamicResource Border}"
+                    <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}"
                             StrokeShape="RoundRectangle 12" Padding="17">
                         <VerticalStackLayout Spacing="12">
                             <Grid ColumnDefinitions="*,Auto">
@@ -90,7 +90,7 @@
                     </Border>
 
                     <!-- Recent orders -->
-                    <Border BackgroundColor="White" Stroke="{DynamicResource Border}"
+                    <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}"
                             StrokeShape="RoundRectangle 12" Padding="17">
                         <VerticalStackLayout Spacing="12">
                             <Grid ColumnDefinitions="*,Auto">
@@ -137,7 +137,7 @@
                     </Border>
 
                     <!-- Popular menu items: honest empty state until menu API is connected -->
-                    <Border BackgroundColor="White" Stroke="{DynamicResource Border}"
+                    <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}"
                             StrokeShape="RoundRectangle 12" Padding="17">
                         <VerticalStackLayout Spacing="8">
                             <Label Text="Popular Menu Items" FontSize="14" FontAttributes="Bold"
@@ -151,7 +151,7 @@
                     </Border>
 
                     <!-- Quick actions -->
-                    <Border BackgroundColor="White" Stroke="{DynamicResource Border}"
+                    <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}"
                             StrokeShape="RoundRectangle 12" Padding="17">
                         <VerticalStackLayout Spacing="12">
                             <Label Text="Quick Actions" FontSize="14" FontAttributes="Bold"
@@ -161,26 +161,26 @@
                                         BackgroundColor="{DynamicResource Primary}" TextColor="White"
                                         CornerRadius="9" FontSize="11" />
                                 <Button Grid.Column="1" Text="Create Bill" Command="{Binding OpenPosCommand}"
-                                        BackgroundColor="#EAF4F5" TextColor="{DynamicResource PrimaryDark}"
+                                        BackgroundColor="{DynamicResource PrimarySoft}" TextColor="{DynamicResource PrimaryDark}"
                                         CornerRadius="9" FontSize="11" />
                                 <Button Grid.Row="1" Text="Kitchen / KOT" Command="{Binding OpenKitchenCommand}"
-                                        BackgroundColor="#F3F5F7" TextColor="{DynamicResource TextPrimary}"
+                                        BackgroundColor="{DynamicResource SurfaceSubtle}" TextColor="{DynamicResource TextPrimary}"
                                         CornerRadius="9" FontSize="11" />
                                 <Button Grid.Row="1" Grid.Column="1" Text="Refresh Dashboard"
-                                        Command="{Binding RefreshCommand}" BackgroundColor="#F3F5F7"
+                                        Command="{Binding RefreshCommand}" BackgroundColor="{DynamicResource SurfaceSubtle}"
                                         TextColor="{DynamicResource TextPrimary}" CornerRadius="9" FontSize="11" />
                             </Grid>
                         </VerticalStackLayout>
                     </Border>
 
                     <!-- Notifications -->
-                    <Border BackgroundColor="White" Stroke="{DynamicResource Border}"
+                    <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}"
                             StrokeShape="RoundRectangle 12" Padding="17">
                         <VerticalStackLayout Spacing="8">
                             <Grid ColumnDefinitions="*,Auto">
                                 <Label Text="Notifications" FontSize="14" FontAttributes="Bold"
                                        TextColor="{DynamicResource TextPrimary}" />
-                                <Border Grid.Column="1" BackgroundColor="#F1F4F6" StrokeThickness="0"
+                                <Border Grid.Column="1" BackgroundColor="{DynamicResource SurfaceSubtle}" StrokeThickness="0"
                                         StrokeShape="RoundRectangle 10" Padding="8,4">
                                     <Label Text="0 unread" FontSize="9" TextColor="{DynamicResource TextMuted}" />
                                 </Border>

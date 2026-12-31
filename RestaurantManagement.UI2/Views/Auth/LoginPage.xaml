@@ -6,8 +6,11 @@
              BackgroundColor="{DynamicResource AppBackground}" Shell.NavBarIsVisible="False">
     <ScrollView VerticalOptions="Center">
         <Grid Padding="24" MaximumWidthRequest="440" HorizontalOptions="Center">
-            <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 22" Padding="28">
+            <Border Style="{StaticResource AuthCardStyle}">
                 <VerticalStackLayout Spacing="18">
+                    <Border BackgroundColor="{DynamicResource Primary}" StrokeThickness="0" StrokeShape="RoundRectangle 13" WidthRequest="46" HeightRequest="46" HorizontalOptions="Center">
+                        <Label Text="S" TextColor="White" FontSize="25" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Border>
                     <Label Text="Login" FontSize="25" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}"
                            HorizontalTextAlignment="Center" HorizontalOptions="Fill" />
                     <Label Text="Welcome to SwapDigit" FontSize="14" FontAttributes="Bold"
@@ -24,7 +27,7 @@
                                          Aspect="AspectFit" HeightRequest="44" WidthRequest="44" Padding="10" Command="{Binding TogglePasswordCommand}" />
                         </Grid>
                     </VerticalStackLayout>
-                    <Label Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" TextColor="#C43D3D" FontSize="12" />
+                    <Label Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" TextColor="{DynamicResource Danger}" FontSize="12" />
                     <Button Text="Sign in" Command="{Binding SignInCommand}" IsEnabled="{Binding IsNotBusy}"
                             BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="11" HeightRequest="50"
                             FontAttributes="Bold" />

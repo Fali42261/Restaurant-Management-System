@@ -68,10 +68,10 @@ public sealed class DashboardViewModel : BaseViewModel
             var profile = await _authenticationService.GetProfileAsync();
             if (profile is null) return;
 
-            OwnerName = profile.FullName;
-            OwnerEmail = profile.Email;
-            OwnerMobile = profile.MobileNumber;
-            OwnerInitials = string.IsNullOrWhiteSpace(profile.Initials) ? "O" : profile.Initials;
+            OwnerName = profile.FullName ?? string.Empty;
+            OwnerEmail = profile.Email ?? string.Empty;
+            OwnerMobile = profile.MobileNumber ?? string.Empty;
+            OwnerInitials = profile.AvatarInitials;
         }
         catch
         {

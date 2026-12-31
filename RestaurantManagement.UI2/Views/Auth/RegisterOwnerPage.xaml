@@ -4,8 +4,11 @@
              BackgroundColor="{DynamicResource AppBackground}" Shell.NavBarIsVisible="False">
     <ScrollView>
         <Grid Padding="24" MaximumWidthRequest="480" HorizontalOptions="Center" VerticalOptions="Center">
-            <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 22" Padding="26">
+            <Border Style="{StaticResource AuthCardStyle}">
                 <VerticalStackLayout Spacing="15">
+                    <Border BackgroundColor="{DynamicResource Primary}" StrokeThickness="0" StrokeShape="RoundRectangle 13" WidthRequest="46" HeightRequest="46" HorizontalOptions="Center">
+                        <Label Text="S" TextColor="White" FontSize="25" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Border>
                     <VerticalStackLayout Spacing="4">
                         <Label Text="Create your account" FontSize="24" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
                         <Label Text="Set up your SwapDigit restaurant workspace." FontSize="12" TextColor="{DynamicResource TextMuted}" />
@@ -25,7 +28,7 @@
                     </Grid>
                     <Label Text="Use at least 8 characters with uppercase, lowercase, number and special character."
                            FontSize="11" TextColor="{DynamicResource TextMuted}" />
-                    <Label x:Name="MessageLabel" IsVisible="False" FontSize="12" TextColor="#C43D3D" />
+                    <Label x:Name="MessageLabel" IsVisible="False" FontSize="12" TextColor="{DynamicResource Danger}" />
                     <Button x:Name="RegisterButton" Text="Create account" Clicked="OnRegisterClicked"
                             BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="11" HeightRequest="50"
                             FontAttributes="Bold" />

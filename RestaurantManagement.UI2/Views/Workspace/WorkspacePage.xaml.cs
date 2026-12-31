@@ -10,21 +10,24 @@ public partial class WorkspacePage : ContentPage
     private readonly KitchenPage _kitchenPage;
     private readonly ThemeSettingsPage _settingsPage;
     private readonly WorkspaceNavigationService _navigation;
+    private readonly IAuthenticationService _authenticationService;
     private readonly Dictionary<string, View> _pageContents = new();
 
     private static readonly IReadOnlyDictionary<string, string> PageTitles =
         new Dictionary<string, string>
         {
             ["Dashboard"] = "Dashboard",
-            ["POS"] = "POS Billing",
-            ["Kitchen"] = "Kitchen / KOT",
+            ["POS"] = "POS",
+            ["Kitchen"] = "Kitchen",
             ["Settings"] = "Settings"
         };
 
-    public WorkspacePage(IServiceProvider services, WorkspaceNavigationService navigation)
+    public WorkspacePage(IServiceProvider services, WorkspaceNavigationService navigation,
+        IAuthenticationService authenticationService)
     {
         InitializeComponent();
         _navigation = navigation;
+        _authenticationService = authenticationService;
         _dashboardPage = services.GetRequiredService<MainPage>();
         _posPage = services.GetRequiredService<PosPage>();
         _kitchenPage = services.GetRequiredService<KitchenPage>();
@@ -37,6 +40,7 @@ public partial class WorkspacePage : ContentPage
 
         _navigation.NavigationRequested += OnNavigationRequested;
         DateLabel.Text = DateTime.Now.ToString("ddd, dd MMM yyyy");
+        _ = LoadProfileAsync();
         ShowPage("Dashboard");
     }
 
@@ -61,6 +65,39 @@ public partial class WorkspacePage : ContentPage
     private void OnPosClicked(object sender, EventArgs e) => ShowPage("POS");
     private void OnKitchenClicked(object sender, EventArgs e) => ShowPage("Kitchen");
     private void OnSettingsClicked(object sender, EventArgs e) => ShowPage("Settings");
+
+    private async Task LoadProfileAsync()
+    {
+        try
+        {
+            var profile = await _authenticationService.GetProfileAsync();
+            if (profile is null) return;
+            ProfileNameLabel.Text = profile.FullName ?? string.Empty;
+            ProfileEmailLabel.Text = profile.Email ?? string.Empty;
+            ProfileButton.Text = profile.AvatarInitials;
+            SidebarInitialsLabel.Text = profile.AvatarInitials;
+            SidebarNameLabel.Text = profile.FullName ?? string.Empty;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            await ((AppShell)Shell.Current).ShowLoginAsync();
+        }
+    }
+
+    private void OnProfileClicked(object sender, EventArgs e) =>
+        ProfileOverlay.IsVisible = !ProfileOverlay.IsVisible;
+
+    private void OnProfileOverlayTapped(object? sender, TappedEventArgs e) =>
+        ProfileOverlay.IsVisible = false;
+
+    private async void OnLogoutClicked(object sender, EventArgs e)
+    {
+        ProfileOverlay.IsVisible = false;
+        await _authenticationService.LogoutAsync();
+        await ((AppShell)Shell.Current).ShowLoginAsync();
+    }
+
+    private void OnUnavailableMenuClicked(object sender, EventArgs e) { }
 
     private void ShowPage(string page)
     {
@@ -88,10 +125,15 @@ public partial class WorkspacePage : ContentPage
 
     private static void SetNavigationButtonState(Button button, bool isSelected)
     {
-        button.BackgroundColor = isSelected ? Color.FromArgb("#EAF4F5") : Colors.Transparent;
-        button.TextColor = isSelected
-            ? Color.FromArgb("#075B66")
-            : (Color)Application.Current!.Resources["TextPrimary"];
+        if (isSelected)
+            button.SetDynamicResource(VisualElement.BackgroundColorProperty, "PrimarySoft");
+        else
+        {
+            button.RemoveDynamicResource(VisualElement.BackgroundColorProperty);
+            button.BackgroundColor = Colors.Transparent;
+        }
+
+        button.SetDynamicResource(Button.TextColorProperty, isSelected ? "PrimaryDark" : "TextPrimary");
         button.FontAttributes = isSelected ? FontAttributes.Bold : FontAttributes.None;
     }
 }

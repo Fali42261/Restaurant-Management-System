@@ -4,17 +4,62 @@
              x:Class="RestaurantManagement.UI2.App">
     <Application.Resources>
         <ResourceDictionary>
-            <!-- Concrete Color resources are updated by App.ApplyThemeResources.
-                 DynamicResource consumers receive changes when the theme changes. -->
+            <!-- Theme tokens are refreshed by App.ApplyThemeResources. -->
             <Color x:Key="AppBackground">#F5F7FA</Color>
             <Color x:Key="Surface">#FFFFFF</Color>
+            <Color x:Key="SurfaceSubtle">#F1F4F6</Color>
+            <Color x:Key="SidebarBackground">#FFFFFF</Color>
+            <Color x:Key="HeaderBackground">#FFFFFF</Color>
             <Color x:Key="Primary">#087E8B</Color>
             <Color x:Key="PrimaryDark">#075B66</Color>
+            <Color x:Key="PrimarySoft">#EAF4F5</Color>
+            <Color x:Key="PrimarySoftBorder">#E1EFF0</Color>
             <Color x:Key="TextPrimary">#17232D</Color>
+            <Color x:Key="TextSecondary">#465661</Color>
             <Color x:Key="TextMuted">#667481</Color>
             <Color x:Key="Border">#E1E8ED</Color>
+            <Color x:Key="InputBackground">#FFFFFF</Color>
+            <Color x:Key="Danger">#B93838</Color>
             <Color x:Key="Success">#16865B</Color>
             <Color x:Key="Warning">#C47A16</Color>
+
+            <Style TargetType="Entry">
+                <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+                <Setter Property="PlaceholderColor" Value="{DynamicResource TextMuted}" />
+                <Setter Property="BackgroundColor" Value="{DynamicResource InputBackground}" />
+                <Setter Property="HeightRequest" Value="48" />
+            </Style>
+            <Style TargetType="Picker">
+                <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+                <Setter Property="TitleColor" Value="{DynamicResource TextMuted}" />
+                <Setter Property="BackgroundColor" Value="{DynamicResource InputBackground}" />
+                <Setter Property="HeightRequest" Value="48" />
+            </Style>
+            <Style TargetType="Button">
+                <Setter Property="BackgroundColor" Value="{DynamicResource Primary}" />
+                <Setter Property="TextColor" Value="White" />
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="Padding" Value="16,10" />
+                <Setter Property="FontSize" Value="13" />
+            </Style>
+            <Style x:Key="CardStyle" TargetType="Border">
+                <Setter Property="BackgroundColor" Value="{DynamicResource Surface}" />
+                <Setter Property="Stroke" Value="{DynamicResource Border}" />
+                <Setter Property="StrokeShape" Value="RoundRectangle 12" />
+                <Setter Property="Padding" Value="16" />
+            </Style>
+            <Style x:Key="AuthCardStyle" TargetType="Border" BasedOn="{StaticResource CardStyle}">
+                <Setter Property="StrokeShape" Value="RoundRectangle 18" />
+                <Setter Property="Padding" Value="26" />
+            </Style>
+            <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+                <Setter Property="BackgroundColor" Value="{DynamicResource PrimarySoft}" />
+                <Setter Property="TextColor" Value="{DynamicResource PrimaryDark}" />
+            </Style>
+            <Style x:Key="QuietButtonStyle" TargetType="Button">
+                <Setter Property="BackgroundColor" Value="{DynamicResource SurfaceSubtle}" />
+                <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>
