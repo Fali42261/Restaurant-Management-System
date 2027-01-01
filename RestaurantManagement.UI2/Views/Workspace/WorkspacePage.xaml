@@ -41,7 +41,7 @@
                 </VerticalStackLayout>
                 <Border x:Name="DateContainer" Grid.Column="2" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 9" Padding="10,8" VerticalOptions="Center">
                     <HorizontalStackLayout Spacing="6">
-                        <Image Source="nav_calendar.svg" WidthRequest="16" HeightRequest="16" />
+                        <Image x:Name="DateIcon" Source="nav_calendar.svg" WidthRequest="16" HeightRequest="16" />
                         <Label x:Name="DateLabel" FontSize="10" TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
                     </HorizontalStackLayout>
                 </Border>

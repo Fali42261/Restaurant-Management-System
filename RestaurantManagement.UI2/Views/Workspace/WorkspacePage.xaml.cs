@@ -93,8 +93,10 @@ public partial class WorkspacePage : ContentPage
         Sidebar.WidthRequest = 246;
         Sidebar.IsVisible = !isCompact || DrawerScrim.IsVisible;
         MenuToggleButton.IsVisible = isCompact;
+        MenuToggleButton.Text = isCompact ? string.Empty : "Menu";
         DateLabel.Text = DateTime.Now.ToString(isCompact ? "d/M" : "dddd, d MMMM yyyy");
-        ConnectionLabel.IsVisible = !isCompact;
+        DateIcon.IsVisible = !isCompact;
+        ConnectionLabel.IsVisible = true;
         DateContainer.Padding = isCompact ? new Thickness(6, 7) : new Thickness(10, 8);
         PageTitleLabel.FontSize = isCompact ? 15 : 18;
         PageSubtitleLabel.IsVisible = !isCompact;
