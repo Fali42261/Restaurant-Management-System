@@ -29,12 +29,12 @@ public sealed class SettingsViewModel : BaseViewModel
     public SettingsViewModel(ISettingsService service)
     {
         _service = service;
-        GeneralTabCommand = new RelayCommand(_ => ActiveTab = "General");
-        StoreProfileTabCommand = new RelayCommand(_ => ActiveTab = "Store Profile");
-        PaymentMethodsTabCommand = new RelayCommand(_ => ActiveTab = "Payment Methods");
-        TaxesReceiptsTabCommand = new RelayCommand(_ => ActiveTab = "Taxes & Receipts");
-        UsersRolesTabCommand = new RelayCommand(_ => ActiveTab = "Users & Roles");
-        NotificationsTabCommand = new RelayCommand(_ => ActiveTab = "Notifications");
+        GeneralTabCommand = new RelayCommand(() => ActiveTab = "General");
+        StoreProfileTabCommand = new RelayCommand(() => ActiveTab = "Store Profile");
+        PaymentMethodsTabCommand = new RelayCommand(() => ActiveTab = "Payment Methods");
+        TaxesReceiptsTabCommand = new RelayCommand(() => ActiveTab = "Taxes & Receipts");
+        UsersRolesTabCommand = new RelayCommand(() => ActiveTab = "Users & Roles");
+        NotificationsTabCommand = new RelayCommand(() => ActiveTab = "Notifications");
         LoadCommand = new AsyncRelayCommand(LoadAsync);
         SaveCommand = new AsyncRelayCommand(SaveAsync);
     }
@@ -58,6 +58,8 @@ public sealed class SettingsViewModel : BaseViewModel
         {
             if (string.IsNullOrWhiteSpace(Settings.StoreProfile.StoreName) && IsStoreProfileVisible)
                 throw new InvalidOperationException("Restaurant name is required.");
+            if (!decimal.TryParse(Settings.TaxesReceipts.GstRate, out var rate) || rate < 0 || rate > 100)
+                throw new InvalidOperationException("GST rate must be between 0 and 100.");
             await _service.SaveAsync(Settings);
             StatusMessage = "Settings saved successfully.";
         }

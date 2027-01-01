@@ -4,7 +4,7 @@
     <Grid RowDefinitions="Auto,Auto,*" Padding="20" RowSpacing="14">
         <Grid ColumnDefinitions="*,Auto">
             <VerticalStackLayout Spacing="3"><Label Text="System Settings" FontSize="25" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}"/><Label Text="Manage your restaurant configuration and preferences." FontSize="12" TextColor="{DynamicResource TextMuted}"/></VerticalStackLayout>
-            <Button Grid.Column="1" Text="▣  Save Changes" Command="{Binding SaveCommand}" IsEnabled="{Binding IsBusy, Converter={x:Null}}" BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="10" Padding="18,10"/>
+            <Button Grid.Column="1" Text="▣  Save Changes" Command="{Binding SaveCommand}" BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="10" Padding="18,10"/>
         </Grid>
         <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
             <HorizontalStackLayout Spacing="18">
@@ -22,7 +22,7 @@
                     <Border IsVisible="{Binding IsStoreProfileVisible}" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 12" Padding="18">
                         <VerticalStackLayout Spacing="12">
                             <Label Text="▣  Store Information" FontSize="17" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}"/>
-                            <Label Text="Store Logo" FontSize="12" FontAttributes="Bold"/><Label Text="Logo upload requires a configured image-storage provider." FontSize="11" TextColor="{DynamicResource TextMuted}"/>
+                            <Label Text="Store Logo" FontSize="12" FontAttributes="Bold"/><Label Text="Logo upload requires the existing profile-image storage service." FontSize="11" TextColor="{DynamicResource TextMuted}"/>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="12"><VerticalStackLayout><Label Text="Store Name" FontSize="12"/><Entry Text="{Binding Settings.StoreProfile.StoreName}" Placeholder="Restaurant name"/></VerticalStackLayout><VerticalStackLayout Grid.Column="1"><Label Text="Currency" FontSize="12"/><Picker SelectedItem="{Binding Settings.StoreProfile.Currency}"><Picker.Items><x:String>INR</x:String><x:String>USD</x:String><x:String>EUR</x:String><x:String>GBP</x:String></Picker.Items></Picker></VerticalStackLayout></Grid>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="12"><VerticalStackLayout><Label Text="Contact Email" FontSize="12"/><Entry Text="{Binding Settings.StoreProfile.ContactEmail}" Keyboard="Email"/></VerticalStackLayout><VerticalStackLayout Grid.Column="1"><Label Text="Phone Number" FontSize="12"/><Entry Text="{Binding Settings.StoreProfile.PhoneNumber}" Keyboard="Telephone"/></VerticalStackLayout></Grid>
                             <Label Text="Address" FontSize="12"/><Editor Text="{Binding Settings.StoreProfile.Address}" AutoSize="TextChanges" HeightRequest="68"/>
@@ -37,8 +37,8 @@
                     <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="{DynamicResource TextMuted}"/>
                 </VerticalStackLayout>
                 <Border Grid.Column="1" IsVisible="{Binding IsStoreProfileVisible}" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 12" Padding="16">
-                    <VerticalStackLayout Spacing="12"><Label Text="◷  Business Hours" FontSize="17" FontAttributes="Bold"/><Label Text="Monday to Sunday" FontSize="11" TextColor="{DynamicResource TextMuted}"/>
-                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                    <VerticalStackLayout Spacing="10"><Label Text="◷  Business Hours" FontSize="17" FontAttributes="Bold"/><Label Text="Opening and closing times by day" FontSize="11" TextColor="{DynamicResource TextMuted}"/>
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="7">
                             <Label Text="Monday"/><Switch Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Monday].IsOpen}"/>
                             <Label Grid.Row="1" Text="Tuesday"/><Switch Grid.Row="1" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Tuesday].IsOpen}"/>
                             <Label Grid.Row="2" Text="Wednesday"/><Switch Grid.Row="2" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Wednesday].IsOpen}"/>
@@ -47,7 +47,7 @@
                             <Label Grid.Row="5" Text="Saturday"/><Switch Grid.Row="5" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Saturday].IsOpen}"/>
                             <Label Grid.Row="6" Text="Sunday"/><Switch Grid.Row="6" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Sunday].IsOpen}"/>
                         </Grid>
-                        <Label Text="Opening time: 09:00" FontSize="11"/><Label Text="Closing time: 18:00" FontSize="11"/>
+                        <Label Text="Default hours: 09:00 AM – 06:00 PM" FontSize="11" TextColor="{DynamicResource TextMuted}"/>
                     </VerticalStackLayout>
                 </Border>
             </Grid>
