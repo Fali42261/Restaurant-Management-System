@@ -38,16 +38,61 @@
                 </VerticalStackLayout>
                 <Border Grid.Column="1" IsVisible="{Binding IsStoreProfileVisible}" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 12" Padding="16">
                     <VerticalStackLayout Spacing="10"><Label Text="◷  Business Hours" FontSize="17" FontAttributes="Bold"/><Label Text="Opening and closing times by day" FontSize="11" TextColor="{DynamicResource TextMuted}"/>
-                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="7">
-                            <Label Text="Monday"/><Switch Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Monday].IsOpen}"/>
-                            <Label Grid.Row="1" Text="Tuesday"/><Switch Grid.Row="1" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Tuesday].IsOpen}"/>
-                            <Label Grid.Row="2" Text="Wednesday"/><Switch Grid.Row="2" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Wednesday].IsOpen}"/>
-                            <Label Grid.Row="3" Text="Thursday"/><Switch Grid.Row="3" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Thursday].IsOpen}"/>
-                            <Label Grid.Row="4" Text="Friday"/><Switch Grid.Row="4" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Friday].IsOpen}"/>
-                            <Label Grid.Row="5" Text="Saturday"/><Switch Grid.Row="5" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Saturday].IsOpen}"/>
-                            <Label Grid.Row="6" Text="Sunday"/><Switch Grid.Row="6" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Sunday].IsOpen}"/>
-                        </Grid>
-                        <Label Text="Default hours: 09:00 AM – 06:00 PM" FontSize="11" TextColor="{DynamicResource TextMuted}"/>
+                        <VerticalStackLayout Spacing="4">
+                            <HorizontalStackLayout><Label Text="Monday" VerticalOptions="Center"/><Switch IsToggled="{Binding Settings.StoreProfile.BusinessHours[Monday].IsOpen}" HorizontalOptions="EndAndExpand"/></HorizontalStackLayout>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Entry Text="{Binding Settings.StoreProfile.BusinessHours[Monday].OpensAt}" Placeholder="Opening HH:mm" IsEnabled="{Binding Settings.StoreProfile.BusinessHours[Monday].IsOpen}" FontSize="11"/>
+                                <Entry Grid.Column="1" Text="{Binding Settings.StoreProfile.BusinessHours[Monday].ClosesAt}" Placeholder="Closing HH:mm" IsEnabled="{Binding Settings.StoreProfile.BusinessHours[Monday].IsOpen}" FontSize="11"/>
+                            </Grid>
+                        </VerticalStackLayout>
+                        <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}"/>
+                        <VerticalStackLayout Spacing="4">
+                            <HorizontalStackLayout><Label Text="Tuesday" VerticalOptions="Center"/><Switch IsToggled="{Binding Settings.StoreProfile.BusinessHours[Tuesday].IsOpen}" HorizontalOptions="EndAndExpand"/></HorizontalStackLayout>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Entry Text="{Binding Settings.StoreProfile.BusinessHours[Tuesday].OpensAt}" Placeholder="Opening HH:mm" IsEnabled="{Binding Settings.StoreProfile.BusinessHours[Tuesday].IsOpen}" FontSize="11"/>
+                                <Entry Grid.Column="1" Text="{Binding Settings.StoreProfile.BusinessHours[Tuesday].ClosesAt}" Placeholder="Closing HH:mm" IsEnabled="{Binding Settings.StoreProfile.BusinessHours[Tuesday].IsOpen}" FontSize="11"/>
+                            </Grid>
+                        </VerticalStackLayout>
+                        <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}"/>
+                        <VerticalStackLayout Spacing="4">
+                            <HorizontalStackLayout><Label Text="Wednesday" VerticalOptions="Center"/><Switch IsToggled="{Binding Settings.StoreProfile.BusinessHours[Wednesday].IsOpen}" HorizontalOptions="EndAndExpand"/></HorizontalStackLayout>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Entry Text="{Binding Settings.StoreProfile.BusinessHours[Wednesday].OpensAt}" Placeholder="Opening HH:mm" IsEnabled="{Binding Settings.StoreProfile.BusinessHours[Wednesday].IsOpen}" FontSize="11"/>
+                                <Entry Grid.Column="1" Text="{Binding Settings.StoreProfile.BusinessHours[Wednesday].ClosesAt}" Placeholder="Closing HH:mm" IsEnabled="{Binding Settings.StoreProfile.BusinessHours[Wednesday].IsOpen}" FontSize="11"/>
+                            </Grid>
+                        </VerticalStackLayout>
+                        <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}"/>
+                        <VerticalStackLayout Spacing="4">
+                            <HorizontalStackLayout><Label Text="Thursday" VerticalOptions="Center"/><Switch IsToggled="{Binding Settings.StoreProfile.BusinessHours[Thursday].IsOpen}" HorizontalOptions="EndAndExpand"/></HorizontalStackLayout>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Entry Text="{Binding Settings.StoreProfile.BusinessHours[Thursday].OpensAt}" Placeholder="Opening HH:mm" IsEnabled="{Binding Settings.StoreProfile.BusinessHours[Thursday].IsOpen}" FontSize="11"/>
+                                <Entry Grid.Column="1" Text="{Binding Settings.StoreProfile.BusinessHours[Thursday].ClosesAt}" Placeholder="Closing HH:mm" IsEnabled="{Binding Settings.StoreProfile.BusinessHours[Thursday].IsOpen}" FontSize="11"/>
+                            </Grid>
+                        </VerticalStackLayout>
+                        <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}"/>
+                        <VerticalStackLayout Spacing="4">
+                            <HorizontalStackLayout><Label Text="Friday" VerticalOptions="Center"/><Switch IsToggled="{Binding Settings.StoreProfile.BusinessHours[Friday].IsOpen}" HorizontalOptions="EndAndExpand"/></HorizontalStackLayout>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Entry Text="{Binding Settings.StoreProfile.BusinessHours[Friday].OpensAt}" Placeholder="Opening HH:mm" IsEnabled="{Binding Settings.StoreProfile.BusinessHours[Friday].IsOpen}" FontSize="11"/>
+                                <Entry Grid.Column="1" Text="{Binding Settings.StoreProfile.BusinessHours[Friday].ClosesAt}" Placeholder="Closing HH:mm" IsEnabled="{Binding Settings.StoreProfile.BusinessHours[Friday].IsOpen}" FontSize="11"/>
+                            </Grid>
+                        </VerticalStackLayout>
+                        <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}"/>
+                        <VerticalStackLayout Spacing="4">
+                            <HorizontalStackLayout><Label Text="Saturday" VerticalOptions="Center"/><Switch IsToggled="{Binding Settings.StoreProfile.BusinessHours[Saturday].IsOpen}" HorizontalOptions="EndAndExpand"/></HorizontalStackLayout>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Entry Text="{Binding Settings.StoreProfile.BusinessHours[Saturday].OpensAt}" Placeholder="Opening HH:mm" IsEnabled="{Binding Settings.StoreProfile.BusinessHours[Saturday].IsOpen}" FontSize="11"/>
+                                <Entry Grid.Column="1" Text="{Binding Settings.StoreProfile.BusinessHours[Saturday].ClosesAt}" Placeholder="Closing HH:mm" IsEnabled="{Binding Settings.StoreProfile.BusinessHours[Saturday].IsOpen}" FontSize="11"/>
+                            </Grid>
+                        </VerticalStackLayout>
+                        <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}"/>
+                        <VerticalStackLayout Spacing="4">
+                            <HorizontalStackLayout><Label Text="Sunday" VerticalOptions="Center"/><Switch IsToggled="{Binding Settings.StoreProfile.BusinessHours[Sunday].IsOpen}" HorizontalOptions="EndAndExpand"/></HorizontalStackLayout>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Entry Text="{Binding Settings.StoreProfile.BusinessHours[Sunday].OpensAt}" Placeholder="Opening HH:mm" IsEnabled="{Binding Settings.StoreProfile.BusinessHours[Sunday].IsOpen}" FontSize="11"/>
+                                <Entry Grid.Column="1" Text="{Binding Settings.StoreProfile.BusinessHours[Sunday].ClosesAt}" Placeholder="Closing HH:mm" IsEnabled="{Binding Settings.StoreProfile.BusinessHours[Sunday].IsOpen}" FontSize="11"/>
+                            </Grid>
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>
             </Grid>
