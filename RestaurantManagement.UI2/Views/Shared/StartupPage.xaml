@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="RestaurantManagement.UI2.StartupPage"
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="#F5F7FA">
+    <Grid RowDefinitions="*,Auto,*" Padding="24">
+        <VerticalStackLayout Grid.Row="1" HorizontalOptions="Center" VerticalOptions="Center" Spacing="18">
+            <Image Source="splash.svg" WidthRequest="88" HeightRequest="88" HorizontalOptions="Center" Aspect="AspectFit" />
+            <Label Text="SwapDigit" FontSize="30" FontAttributes="Bold" TextColor="#0F172A" HorizontalTextAlignment="Center" />
+            <Label Text="Restaurant management" FontSize="14" TextColor="#64748B" HorizontalTextAlignment="Center" />
+            <ActivityIndicator IsRunning="True" Color="#2563EB" WidthRequest="34" HeightRequest="34" HorizontalOptions="Center" Margin="0,8,0,0" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

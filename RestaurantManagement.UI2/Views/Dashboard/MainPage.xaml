@@ -185,7 +185,7 @@
                                     <Label Text="0 unread" FontSize="9" TextColor="{DynamicResource TextMuted}" />
                                 </Border>
                             </Grid>
-                            <Label Text="You're all caught up. New restaurant alerts will appear here."
+                                    <Label Text="No notification service is configured yet."
                                    FontSize="11" TextColor="{DynamicResource TextMuted}"
                                    Padding="4,10" HorizontalTextAlignment="Center" />
                         </VerticalStackLayout>

@@ -31,6 +31,7 @@ public partial class AppShell : Shell
                 throw;
             }
         });
+        StartupShellContent.ContentTemplate = new DataTemplate(() => services.GetRequiredService<StartupPage>());
         WorkspaceShellContent.ContentTemplate = new DataTemplate(() =>
         {
             WriteStartup("AppShell.WorkspaceTemplate", "Creating WorkspacePage.");
@@ -42,8 +43,8 @@ public partial class AppShell : Shell
             }
         });
 
-        CurrentItem = LoginFlyoutItem;
-        WriteStartup("AppShell.Constructor", "Login selected.");
+        CurrentItem = StartupFlyoutItem;
+        WriteStartup("AppShell.Constructor", "Branded startup screen selected.");
     }
 
     private void OnShellNavigated(object? sender, ShellNavigatedEventArgs e)
@@ -71,22 +72,26 @@ public partial class AppShell : Shell
         if (_startupInitialized) return;
         _startupInitialized = true;
 
+        var minimumSplashDuration = Task.Delay(TimeSpan.FromSeconds(5));
+        var sessionRestored = false;
         try
         {
-            if (await _authenticationService.RestoreSessionAsync())
-            {
-                WriteStartup("AppShell.SessionRestore", "A valid session was restored; selecting Workspace.");
-                await ShowWorkspaceAsync();
-            }
-            else
-            {
-                WriteStartup("AppShell.SessionRestore", "No valid session; selecting Login.");
-                await ShowLoginAsync();
-            }
+            sessionRestored = await _authenticationService.RestoreSessionAsync();
         }
         catch (Exception exception)
         {
             WriteStartup("AppShell.InitializeStartup", exception);
+        }
+
+        await minimumSplashDuration;
+        if (sessionRestored)
+        {
+            WriteStartup("AppShell.SessionRestore", "A valid session was restored; selecting Workspace.");
+            await ShowWorkspaceAsync();
+        }
+        else
+        {
+            WriteStartup("AppShell.SessionRestore", "No valid session; selecting Login.");
             await ShowLoginAsync();
         }
     }

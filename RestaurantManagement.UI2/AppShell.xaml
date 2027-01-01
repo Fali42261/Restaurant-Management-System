@@ -9,6 +9,9 @@
     <FlyoutItem x:Name="LoginFlyoutItem" Title="Sign in" Route="login">
         <ShellContent x:Name="LoginShellContent" />
     </FlyoutItem>
+    <FlyoutItem x:Name="StartupFlyoutItem" Title="Starting" Route="startup">
+        <ShellContent x:Name="StartupShellContent" />
+    </FlyoutItem>
     <FlyoutItem x:Name="WorkspaceFlyoutItem" Title="Workspace" Route="workspace">
         <ShellContent x:Name="WorkspaceShellContent" />
     </FlyoutItem>

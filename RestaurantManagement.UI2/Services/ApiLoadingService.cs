@@ -18,13 +18,22 @@ public sealed class ApiLoadingService : INotifyPropertyChanged
 
     private void UpdateRequestCount(int delta)
     {
-        var active = delta > 0
-            ? Interlocked.Increment(ref _activeRequests)
-            : Math.Max(0, Interlocked.Decrement(ref _activeRequests));
+        int active;
+        if (delta > 0)
+            active = Interlocked.Increment(ref _activeRequests);
+        else
+        {
+            do
+            {
+                active = Volatile.Read(ref _activeRequests);
+                if (active == 0) return;
+            } while (Interlocked.CompareExchange(ref _activeRequests, active - 1, active) != active);
+            active--;
+        }
 
         MainThread.BeginInvokeOnMainThread(() =>
         {
-            var loading = active > 0;
+            var loading = Volatile.Read(ref _activeRequests) > 0;
             if (_isLoading == loading) return;
             _isLoading = loading;
             OnPropertyChanged(nameof(IsLoading));
