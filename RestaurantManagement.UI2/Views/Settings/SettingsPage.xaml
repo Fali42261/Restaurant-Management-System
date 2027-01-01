@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="RestaurantManagement.UI2.SettingsPage" Title="Settings" BackgroundColor="{DynamicResource AppBackground}">
+    <Grid RowDefinitions="Auto,Auto,*" Padding="20" RowSpacing="14">
+        <Grid ColumnDefinitions="*,Auto">
+            <VerticalStackLayout Spacing="3"><Label Text="System Settings" FontSize="25" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}"/><Label Text="Manage your restaurant configuration and preferences." FontSize="12" TextColor="{DynamicResource TextMuted}"/></VerticalStackLayout>
+            <Button Grid.Column="1" Text="▣  Save Changes" Command="{Binding SaveCommand}" IsEnabled="{Binding IsBusy, Converter={x:Null}}" BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="10" Padding="18,10"/>
+        </Grid>
+        <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+            <HorizontalStackLayout Spacing="18">
+                <Button Text="General" Command="{Binding GeneralTabCommand}" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}"/>
+                <Button Text="Store Profile" Command="{Binding StoreProfileTabCommand}" BackgroundColor="Transparent" TextColor="{DynamicResource PrimaryDark}" FontAttributes="Bold"/>
+                <Button Text="Payment Methods" Command="{Binding PaymentMethodsTabCommand}" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}"/>
+                <Button Text="Taxes &amp; Receipts" Command="{Binding TaxesReceiptsTabCommand}" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}"/>
+                <Button Text="Users &amp; Roles" Command="{Binding UsersRolesTabCommand}" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}"/>
+                <Button Text="Notifications" Command="{Binding NotificationsTabCommand}" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}"/>
+            </HorizontalStackLayout>
+        </ScrollView>
+        <ScrollView Grid.Row="2">
+            <Grid ColumnDefinitions="{OnIdiom Phone='*', Tablet='*,300', Desktop='*,340'}" ColumnSpacing="16">
+                <VerticalStackLayout Spacing="14">
+                    <Border IsVisible="{Binding IsStoreProfileVisible}" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 12" Padding="18">
+                        <VerticalStackLayout Spacing="12">
+                            <Label Text="▣  Store Information" FontSize="17" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}"/>
+                            <Label Text="Store Logo" FontSize="12" FontAttributes="Bold"/><Label Text="Logo upload requires a configured image-storage provider." FontSize="11" TextColor="{DynamicResource TextMuted}"/>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12"><VerticalStackLayout><Label Text="Store Name" FontSize="12"/><Entry Text="{Binding Settings.StoreProfile.StoreName}" Placeholder="Restaurant name"/></VerticalStackLayout><VerticalStackLayout Grid.Column="1"><Label Text="Currency" FontSize="12"/><Picker SelectedItem="{Binding Settings.StoreProfile.Currency}"><Picker.Items><x:String>INR</x:String><x:String>USD</x:String><x:String>EUR</x:String><x:String>GBP</x:String></Picker.Items></Picker></VerticalStackLayout></Grid>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12"><VerticalStackLayout><Label Text="Contact Email" FontSize="12"/><Entry Text="{Binding Settings.StoreProfile.ContactEmail}" Keyboard="Email"/></VerticalStackLayout><VerticalStackLayout Grid.Column="1"><Label Text="Phone Number" FontSize="12"/><Entry Text="{Binding Settings.StoreProfile.PhoneNumber}" Keyboard="Telephone"/></VerticalStackLayout></Grid>
+                            <Label Text="Address" FontSize="12"/><Editor Text="{Binding Settings.StoreProfile.Address}" AutoSize="TextChanges" HeightRequest="68"/>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border IsVisible="{Binding IsGeneralVisible}" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 12" Padding="18"><VerticalStackLayout Spacing="10"><Label Text="General Preferences" FontSize="17" FontAttributes="Bold"/><Label Text="Language"/><Entry Text="{Binding Settings.General.Language}"/><Label Text="Timezone"/><Entry Text="{Binding Settings.General.Timezone}"/><Label Text="Date Format"/><Entry Text="{Binding Settings.General.DateFormat}"/><Label Text="Time Format"/><Picker SelectedItem="{Binding Settings.General.TimeFormat}"><Picker.Items><x:String>12-hour</x:String><x:String>24-hour</x:String></Picker.Items></Picker></VerticalStackLayout></Border>
+                    <Border IsVisible="{Binding IsPaymentMethodsVisible}" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 12" Padding="18"><VerticalStackLayout Spacing="12"><Label Text="Payment Methods" FontSize="17" FontAttributes="Bold"/><HorizontalStackLayout><Label Text="Cash" VerticalOptions="Center"/><Switch IsToggled="{Binding Settings.PaymentMethods.Cash}"/></HorizontalStackLayout><HorizontalStackLayout><Label Text="Card" VerticalOptions="Center"/><Switch IsToggled="{Binding Settings.PaymentMethods.Card}"/></HorizontalStackLayout><HorizontalStackLayout><Label Text="UPI" VerticalOptions="Center"/><Switch IsToggled="{Binding Settings.PaymentMethods.Upi}"/></HorizontalStackLayout></VerticalStackLayout></Border>
+                    <Border IsVisible="{Binding IsTaxesReceiptsVisible}" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 12" Padding="18"><VerticalStackLayout Spacing="10"><Label Text="Taxes &amp; Receipts" FontSize="17" FontAttributes="Bold"/><HorizontalStackLayout><Label Text="GST Enabled" VerticalOptions="Center"/><Switch IsToggled="{Binding Settings.TaxesReceipts.GstEnabled}"/></HorizontalStackLayout><Label Text="GST Rate (%)"/><Entry Text="{Binding Settings.TaxesReceipts.GstRate}" Keyboard="Numeric"/><Label Text="Receipt Footer"/><Editor Text="{Binding Settings.TaxesReceipts.ReceiptFooter}" AutoSize="TextChanges"/></VerticalStackLayout></Border>
+                    <Border IsVisible="{Binding IsUsersRolesVisible}" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 12" Padding="18"><VerticalStackLayout Spacing="10"><Label Text="Users &amp; Roles" FontSize="17" FontAttributes="Bold"/><Label Text="Current account role"/><Label Text="{Binding Settings.UsersRoles.Role}" FontAttributes="Bold"/><Label Text="Role and permission management follows the existing account authorization." FontSize="11" TextColor="{DynamicResource TextMuted}"/></VerticalStackLayout></Border>
+                    <Border IsVisible="{Binding IsNotificationsVisible}" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 12" Padding="18"><VerticalStackLayout Spacing="12"><Label Text="Notifications" FontSize="17" FontAttributes="Bold"/><HorizontalStackLayout><Label Text="New Order" VerticalOptions="Center"/><Switch IsToggled="{Binding Settings.Notifications.NewOrder}"/></HorizontalStackLayout><HorizontalStackLayout><Label Text="Order Status" VerticalOptions="Center"/><Switch IsToggled="{Binding Settings.Notifications.OrderStatus}"/></HorizontalStackLayout><HorizontalStackLayout><Label Text="Daily Summary" VerticalOptions="Center"/><Switch IsToggled="{Binding Settings.Notifications.DailySummary}"/></HorizontalStackLayout></VerticalStackLayout></Border>
+                    <Border IsVisible="{Binding IsStoreProfileVisible}" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 12" Padding="18"><VerticalStackLayout Spacing="10"><Label Text="Regional Settings" FontSize="17" FontAttributes="Bold"/><Label Text="Timezone"/><Entry Text="{Binding Settings.General.Timezone}"/><Label Text="Date Format"/><Entry Text="{Binding Settings.General.DateFormat}"/><Label Text="Time Format"/><Entry Text="{Binding Settings.General.TimeFormat}"/></VerticalStackLayout></Border>
+                    <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="{DynamicResource TextMuted}"/>
+                </VerticalStackLayout>
+                <Border Grid.Column="1" IsVisible="{Binding IsStoreProfileVisible}" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 12" Padding="16">
+                    <VerticalStackLayout Spacing="12"><Label Text="◷  Business Hours" FontSize="17" FontAttributes="Bold"/><Label Text="Monday to Sunday" FontSize="11" TextColor="{DynamicResource TextMuted}"/>
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                            <Label Text="Monday"/><Switch Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Monday].IsOpen}"/>
+                            <Label Grid.Row="1" Text="Tuesday"/><Switch Grid.Row="1" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Tuesday].IsOpen}"/>
+                            <Label Grid.Row="2" Text="Wednesday"/><Switch Grid.Row="2" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Wednesday].IsOpen}"/>
+                            <Label Grid.Row="3" Text="Thursday"/><Switch Grid.Row="3" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Thursday].IsOpen}"/>
+                            <Label Grid.Row="4" Text="Friday"/><Switch Grid.Row="4" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Friday].IsOpen}"/>
+                            <Label Grid.Row="5" Text="Saturday"/><Switch Grid.Row="5" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Saturday].IsOpen}"/>
+                            <Label Grid.Row="6" Text="Sunday"/><Switch Grid.Row="6" Grid.Column="1" IsToggled="{Binding Settings.StoreProfile.BusinessHours[Sunday].IsOpen}"/>
+                        </Grid>
+                        <Label Text="Opening time: 09:00" FontSize="11"/><Label Text="Closing time: 18:00" FontSize="11"/>
+                    </VerticalStackLayout>
+                </Border>
+            </Grid>
+        </ScrollView>
+    </Grid>
+</ContentPage>

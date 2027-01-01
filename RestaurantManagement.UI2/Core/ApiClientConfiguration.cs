@@ -1,5 +1,4 @@
 namespace RestaurantManagement.UI2.Core;
-
 /// <summary>Single source of truth for UI API addresses and endpoint routes.</summary>
 public static class ApiClientConfiguration
 {
@@ -11,11 +10,8 @@ public static class ApiClientConfiguration
         public const string Development = "http://localhost:5078/";
 #endif
         public const string Production = "https://api.swapdigit.com/";
-
-        // Change this single value to Production when the live API is deployed.
         public const string Current = Development;
     }
-
     public static class Routes
     {
         public const string Login = "api/auth/login";
@@ -25,10 +21,10 @@ public static class ApiClientConfiguration
         public const string ChangePassword = "api/auth/change-password";
         public const string ResetPassword = "api/auth/reset-password";
         public const string Logout = "api/auth/logout";
+        public const string Settings = "api/settings";
         public const string SyncPush = "api/sync/push";
         public const string SyncPull = "api/sync/pull";
     }
-
     public const string AccessTokenStorageKey = "swapdigit_access_token";
     public const string RefreshTokenStorageKey = "swapdigit_refresh_token";
     public const string OwnerIdStorageKey = "swapdigit_owner_id";
