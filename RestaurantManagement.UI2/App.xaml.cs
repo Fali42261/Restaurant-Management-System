@@ -52,16 +52,37 @@ public partial class App : Application
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        // Restore the persisted owner session after the native window is created.
-        var window = new Window(_appShell);
+        WriteStartup("App.CreateWindow", "Creating a Shell window.");
+        var window = new Window(_appShell) { Title = "Food" };
         window.Created += (_, _) =>
             _appShell.Dispatcher.Dispatch(async () =>
             {
-                // Select and render Login only after the native window has attached
-                // the Shell handler. Then restore a valid session in the background.
-                _appShell.ShowLoginImmediately();
-                await _appShell.InitializeStartupAsync();
+                WriteStartup("App.WindowCreated", "Restoring session through the normal startup flow.");
+                try
+                {
+                    await _appShell.InitializeStartupAsync();
+                    WriteStartup("App.StartupComplete", "Startup initialization returned.");
+                }
+                catch (Exception exception)
+                {
+                    WriteStartup("App.StartupInitialization", exception);
+                    throw;
+                }
             });
         return window;
+    }
+
+    private static void WriteStartup(string stage, Exception exception)
+    {
+#if WINDOWS
+        RestaurantManagement.UI2.WinUI.StartupDiagnostics.Write(stage, exception);
+#endif
+    }
+
+    private static void WriteStartup(string stage, string detail)
+    {
+#if WINDOWS
+        RestaurantManagement.UI2.WinUI.StartupDiagnostics.Write(stage, detail);
+#endif
     }
 }

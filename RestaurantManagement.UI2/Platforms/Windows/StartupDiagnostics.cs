@@ -19,6 +19,9 @@ internal static class StartupDiagnostics
     }
 
     public static void Write(string stage, Exception exception)
+        => Write(stage, exception.ToString());
+
+    public static void Write(string stage, string detail)
     {
         try
         {
@@ -31,7 +34,7 @@ internal static class StartupDiagnostics
             var path = Path.Combine(directory, "windows-startup.log");
             var entry = new StringBuilder()
                 .AppendLine($"[{DateTimeOffset.Now:O}] {stage}")
-                .AppendLine(exception.ToString())
+                .AppendLine(detail)
                 .AppendLine(new string('-', 80))
                 .ToString();
 

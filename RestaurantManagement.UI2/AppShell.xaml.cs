@@ -11,18 +11,36 @@ public partial class AppShell : Shell
     public AppShell(IServiceProvider services, OutboxSyncCoordinator syncCoordinator,
         IAuthenticationService authenticationService)
     {
+        WriteStartup("AppShell.Constructor", "Initializing Shell.");
         InitializeComponent();
         _authenticationService = authenticationService;
 
         Routing.RegisterRoute("register-owner", typeof(RegisterOwnerPage));
         Routing.RegisterRoute("change-password", typeof(ChangePasswordPage));
 
-        LoginShellContent.ContentTemplate =
-            new DataTemplate(() => services.GetRequiredService<LoginPage>());
-        WorkspaceShellContent.ContentTemplate =
-            new DataTemplate(() => services.GetRequiredService<WorkspacePage>());
+        LoginShellContent.ContentTemplate = new DataTemplate(() =>
+        {
+            WriteStartup("AppShell.LoginTemplate", "Creating LoginPage.");
+            try { return services.GetRequiredService<LoginPage>(); }
+            catch (Exception exception)
+            {
+                WriteStartup("AppShell.LoginTemplate", exception);
+                throw;
+            }
+        });
+        WorkspaceShellContent.ContentTemplate = new DataTemplate(() =>
+        {
+            WriteStartup("AppShell.WorkspaceTemplate", "Creating WorkspacePage.");
+            try { return services.GetRequiredService<WorkspacePage>(); }
+            catch (Exception exception)
+            {
+                WriteStartup("AppShell.WorkspaceTemplate", exception);
+                throw;
+            }
+        });
 
         CurrentItem = LoginFlyoutItem;
+        WriteStartup("AppShell.Constructor", "Login selected.");
     }
 
     public void ShowLoginImmediately()
@@ -39,12 +57,19 @@ public partial class AppShell : Shell
         try
         {
             if (await _authenticationService.RestoreSessionAsync())
+            {
+                WriteStartup("AppShell.SessionRestore", "A valid session was restored; selecting Workspace.");
                 await ShowWorkspaceAsync();
+            }
             else
+            {
+                WriteStartup("AppShell.SessionRestore", "No valid session; selecting Login.");
                 await ShowLoginAsync();
+            }
         }
-        catch
+        catch (Exception exception)
         {
+            WriteStartup("AppShell.InitializeStartup", exception);
             await ShowLoginAsync();
         }
     }
@@ -60,5 +85,19 @@ public partial class AppShell : Shell
     {
         ShowLoginImmediately();
         return Task.CompletedTask;
+    }
+
+    private static void WriteStartup(string stage, Exception exception)
+    {
+#if WINDOWS
+        RestaurantManagement.UI2.WinUI.StartupDiagnostics.Write(stage, exception);
+#endif
+    }
+
+    private static void WriteStartup(string stage, string detail)
+    {
+#if WINDOWS
+        RestaurantManagement.UI2.WinUI.StartupDiagnostics.Write(stage, detail);
+#endif
     }
 }

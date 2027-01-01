@@ -28,7 +28,16 @@ public sealed class LoginViewModel : BaseViewModel
     public string ErrorMessage { get => _errorMessage; set { if (SetProperty(ref _errorMessage, value)) OnPropertyChanged(nameof(HasError)); } }
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
     public bool IsNotBusy => !IsBusy;
-    public bool IsPasswordVisible { get => _isPasswordVisible; set => SetProperty(ref _isPasswordVisible, value); }
+    public bool IsPasswordVisible
+    {
+        get => _isPasswordVisible;
+        set
+        {
+            if (!SetProperty(ref _isPasswordVisible, value)) return;
+            OnPropertyChanged(nameof(IsPasswordHidden));
+            OnPropertyChanged(nameof(PasswordIcon));
+        }
+    }
     public bool IsBusy
     {
         get => _isBusy;
