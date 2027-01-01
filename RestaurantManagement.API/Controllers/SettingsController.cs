@@ -8,7 +8,7 @@ namespace SwapDigit.Api.Controllers;
 [ApiController]
 [Route("api/settings")]
 [Authorize]
-public sealed class SettingsController(IConfiguration configuration) : ControllerBase
+public sealed class SettingsController : ControllerBase
 {
     private const string DefaultSettings = """
     {"general":{"language":"English","timezone":"Asia/Kolkata","dateFormat":"dd/MM/yyyy","timeFormat":"12-hour"},"storeProfile":{"storeName":"","currency":"INR","contactEmail":"","phoneNumber":"","address":"","businessHours":{"Monday":{"isOpen":true,"opensAt":"09:00","closesAt":"18:00"},"Tuesday":{"isOpen":true,"opensAt":"09:00","closesAt":"18:00"},"Wednesday":{"isOpen":true,"opensAt":"09:00","closesAt":"18:00"},"Thursday":{"isOpen":true,"opensAt":"09:00","closesAt":"18:00"},"Friday":{"isOpen":true,"opensAt":"09:00","closesAt":"18:00"},"Saturday":{"isOpen":true,"opensAt":"09:00","closesAt":"18:00"},"Sunday":{"isOpen":false,"opensAt":"09:00","closesAt":"18:00"}}},"paymentMethods":{"cash":true,"card":false,"upi":false},"taxesReceipts":{"gstEnabled":false,"gstRate":"0","receiptFooter":""},"usersRoles":{"role":"Owner"},"notifications":{"newOrder":true,"orderStatus":true,"dailySummary":false}}

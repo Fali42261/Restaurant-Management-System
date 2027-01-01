@@ -17,6 +17,7 @@ Open SQL Server Management Studio (SSMS), connect to your local SQL Server insta
 9. `010_KotStatusSync.sql` — adds the timestamp used for last-write-wins KOT status updates.
 10. `011_OwnerTokenVersionAndSessionRevocation.sql` — adds server-side token versioning; password changes and logout invalidate all old access tokens.
 11. `012_PersistentRefreshTokens.sql` — creates hashed refresh-token storage and atomic rotation procedures. Run this before testing persistent sign-in.
+12. `013_OwnerSettings.sql` — creates owner-scoped JSON storage for the six Settings tabs.
 
 After the schema scripts, use `005_AuthApiVerification.http` for optional API smoke tests.
 
