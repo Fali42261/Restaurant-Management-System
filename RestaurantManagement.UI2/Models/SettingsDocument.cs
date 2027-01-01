@@ -61,14 +61,14 @@ public sealed class BusinessDaySettings
     public TimeSpan OpensAtTime
     {
         get => TimeSpan.TryParse(OpensAt, out var value) ? value : new TimeSpan(9, 0, 0);
-        set => OpensAt = value.ToString(@"hh\\:mm");
+        set => OpensAt = value.ToString(@"hh\:mm");
     }
 
     [JsonIgnore]
     public TimeSpan ClosesAtTime
     {
         get => TimeSpan.TryParse(ClosesAt, out var value) ? value : new TimeSpan(18, 0, 0);
-        set => ClosesAt = value.ToString(@"hh\\:mm");
+        set => ClosesAt = value.ToString(@"hh\:mm");
     }
 }
 
