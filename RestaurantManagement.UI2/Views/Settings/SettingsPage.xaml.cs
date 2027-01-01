@@ -16,10 +16,20 @@ public partial class SettingsPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (_viewModel.LoadCommand.CanExecute(null))
-            _viewModel.LoadCommand.Execute(null);
-
-        await Task.CompletedTask;
+        await _viewModel.LoadSettingsAsync();
+        var encodedImage = _viewModel.Settings.ProfileSettings.ProfileImageBase64;
+        if (!string.IsNullOrWhiteSpace(encodedImage))
+        {
+            try
+            {
+                var bytes = Convert.FromBase64String(encodedImage);
+                ProfileImagePreview.Source = ImageSource.FromStream(() => new MemoryStream(bytes));
+            }
+            catch (FormatException)
+            {
+                ProfileImagePreview.Source = null;
+            }
+        }
     }
 
     private async void OnUploadProfileImageClicked(object sender, EventArgs e)
@@ -36,14 +46,14 @@ public partial class SettingsPage : ContentPage
                 return;
 
             await using var stream = await file.OpenReadAsync();
-            if (stream.Length > 5 * 1024 * 1024)
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            if (memory.Length > 5 * 1024 * 1024)
             {
                 await DisplayAlert("Image too large", "Please select an image smaller than 5 MB.", "OK");
                 return;
             }
 
-            using var memory = new MemoryStream();
-            await stream.CopyToAsync(memory);
             var bytes = memory.ToArray();
 
             _viewModel.Settings.ProfileSettings.ProfileImageBase64 = Convert.ToBase64String(bytes);
