@@ -3,71 +3,80 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="RestaurantManagement.UI2.WorkspacePage"
              Shell.NavBarIsVisible="False"
-             BackgroundColor="{DynamicResource AppBackground}">
-    <Grid ColumnDefinitions="246,*" ColumnSpacing="0">
-        <Grid Grid.Column="0" BackgroundColor="{DynamicResource SidebarBackground}" Padding="18,22" RowDefinitions="Auto,Auto,*,Auto">
-            <HorizontalStackLayout Spacing="10">
-                <Image Source="splash.svg" WidthRequest="40" HeightRequest="40"
-                       SemanticProperties.Description="Food" />
+             BackgroundColor="{DynamicResource AppBackground}"
+             SizeChanged="OnWorkspaceSizeChanged">
+    <Grid x:Name="WorkspaceLayout" ColumnDefinitions="246,*" ColumnSpacing="0">
+        <Grid x:Name="Sidebar" Grid.Column="0" WidthRequest="246" BackgroundColor="{DynamicResource SidebarBackground}" Padding="18,20" RowDefinitions="Auto,Auto,*" ZIndex="9">
+            <HorizontalStackLayout Spacing="10" Padding="3,3,0,14">
+                <Image Source="splash.svg" WidthRequest="38" HeightRequest="38" Aspect="AspectFit" SemanticProperties.Description="SwapDigit restaurant icon" />
                 <VerticalStackLayout Spacing="0" VerticalOptions="Center">
                     <Label Text="SwapDigit" FontSize="17" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
                     <Label Text="RESTAURANT ADMIN" FontSize="9" CharacterSpacing="1.1" TextColor="{DynamicResource TextMuted}" />
                 </VerticalStackLayout>
             </HorizontalStackLayout>
-            <Label Grid.Row="1" Text="MAIN MENU" FontSize="10" CharacterSpacing="1.3" TextColor="{DynamicResource TextMuted}" Margin="4,32,0,12" />
-            <ScrollView Grid.Row="2">
-                <VerticalStackLayout Spacing="7">
-                    <Button x:Name="DashboardButton" Text="▦   Dashboard" Clicked="OnDashboardClicked" BackgroundColor="{DynamicResource PrimarySoft}" TextColor="{DynamicResource PrimaryDark}" FontAttributes="Bold" HorizontalOptions="Fill" Padding="12,11" CornerRadius="9" />
-                    <Button x:Name="PosButton" Text="▣   POS" Clicked="OnPosClicked" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}" HorizontalOptions="Fill" Padding="12,11" CornerRadius="9" />
-                    <Button x:Name="KitchenButton" Text="▤   Kitchen" Clicked="OnKitchenClicked" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}" HorizontalOptions="Fill" Padding="12,11" CornerRadius="9" />
-                    <Button x:Name="OrdersButton" Text="☷   Orders" Clicked="OnUnavailableMenuClicked" IsVisible="False" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}" HorizontalOptions="Fill" Padding="12,11" CornerRadius="9" />
-                    <Button x:Name="MenuManagementButton" Text="▤   Menu Management" Clicked="OnUnavailableMenuClicked" IsVisible="False" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}" HorizontalOptions="Fill" Padding="12,11" CornerRadius="9" />
-                    <Button x:Name="StaffManagementButton" Text="♙   Staff Management" Clicked="OnUnavailableMenuClicked" IsVisible="False" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}" HorizontalOptions="Fill" Padding="12,11" CornerRadius="9" />
-                    <Button x:Name="ReportsButton" Text="▥   Reports &amp; Analytics" Clicked="OnUnavailableMenuClicked" IsVisible="False" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}" HorizontalOptions="Fill" Padding="12,11" CornerRadius="9" />
-                    <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}" Margin="4,12" />
-                    <Label Text="CONFIGURATION" FontSize="10" CharacterSpacing="1.2" TextColor="{DynamicResource TextMuted}" Margin="4,2,0,4" />
-                    <Button x:Name="SettingsButton" Text="⚙   Settings" Clicked="OnSettingsClicked" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}" HorizontalOptions="Fill" Padding="12,11" CornerRadius="9" />
-                    <Button x:Name="HelpButton" Text="?   Help &amp; Support" Clicked="OnUnavailableMenuClicked" IsVisible="False" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}" HorizontalOptions="Fill" Padding="12,11" CornerRadius="9" />
+            <Label Grid.Row="1" Text="MAIN MENU" FontSize="10" CharacterSpacing="1.3" TextColor="{DynamicResource TextMuted}" Margin="4,16,0,9" />
+            <ScrollView Grid.Row="2" VerticalScrollBarVisibility="Never">
+                <VerticalStackLayout Spacing="4">
+                    <Button x:Name="TableDashboardButton" Text="Table Dashboard" ImageSource="nav_tables.svg" Clicked="OnTableDashboardClicked" Style="{StaticResource SidebarButtonStyle}" />
+                    <Button x:Name="DashboardButton" Text="Dashboard" ImageSource="nav_dashboard.svg" Clicked="OnDashboardClicked" Style="{StaticResource SidebarButtonStyle}" />
+                    <Button x:Name="PosButton" Text="POS" ImageSource="nav_pos.svg" Clicked="OnPosClicked" Style="{StaticResource SidebarButtonStyle}" />
+                    <Button x:Name="KitchenButton" Text="Kitchen" ImageSource="nav_kitchen.svg" Clicked="OnKitchenClicked" Style="{StaticResource SidebarButtonStyle}" />
+                    <Button x:Name="OrdersButton" Text="Orders" ImageSource="nav_orders.svg" Clicked="OnUnavailableMenuClicked" Style="{StaticResource SidebarButtonStyle}" />
+                    <Button x:Name="MenuManagementButton" Text="Menu Management" ImageSource="nav_menu.svg" Clicked="OnUnavailableMenuClicked" Style="{StaticResource SidebarButtonStyle}" />
+                    <Button x:Name="StaffManagementButton" Text="Staff Management" ImageSource="nav_staff.svg" Clicked="OnUnavailableMenuClicked" Style="{StaticResource SidebarButtonStyle}" />
+                    <Button x:Name="ReportsButton" Text="Reports &amp; Analytics" ImageSource="nav_reports.svg" Clicked="OnUnavailableMenuClicked" Style="{StaticResource SidebarButtonStyle}" />
+                    <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}" Margin="4,10" />
+                    <Label Text="CONFIGURATION" FontSize="10" CharacterSpacing="1.2" TextColor="{DynamicResource TextMuted}" Margin="4,1,0,5" />
+                    <Button x:Name="SettingsButton" Text="Settings" ImageSource="nav_settings.svg" Clicked="OnSettingsClicked" Style="{StaticResource SidebarButtonStyle}" />
+                    <Button x:Name="HelpButton" Text="Help &amp; Support" ImageSource="nav_help.svg" Clicked="OnUnavailableMenuClicked" Style="{StaticResource SidebarButtonStyle}" />
                 </VerticalStackLayout>
             </ScrollView>
-            <Border Grid.Row="3" BackgroundColor="{DynamicResource SurfaceSubtle}" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="11">
-                <Grid ColumnDefinitions="36,*" ColumnSpacing="9">
-                    <Border BackgroundColor="{DynamicResource PrimarySoftBorder}" StrokeThickness="0" StrokeShape="RoundRectangle 18" WidthRequest="34" HeightRequest="34">
-                        <Label x:Name="SidebarInitialsLabel" Text="" TextColor="{DynamicResource PrimaryDark}" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
-                    </Border>
-                    <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
-                        <Label x:Name="SidebarNameLabel" Text="" TextColor="{DynamicResource TextPrimary}" FontSize="12" FontAttributes="Bold" />
-                        <Label Text="Signed in" TextColor="{DynamicResource TextMuted}" FontSize="9" />
-                    </VerticalStackLayout>
-                </Grid>
-            </Border>
         </Grid>
         <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="0">
-            <Grid Padding="24,15" BackgroundColor="{DynamicResource HeaderBackground}" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="14">
-                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+            <Grid Padding="16,12" BackgroundColor="{DynamicResource HeaderBackground}" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="9">
+                <Button x:Name="MenuToggleButton" Text="Menu" ImageSource="nav_menu.svg" Clicked="OnMenuToggleClicked" IsVisible="False" BackgroundColor="{DynamicResource PrimarySoft}" TextColor="{DynamicResource PrimaryDark}" FontSize="12" Padding="10,8" CornerRadius="8" VerticalOptions="Center" />
+                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                     <Label x:Name="PageTitleLabel" Text="Dashboard" FontSize="18" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
                     <Label Text="Restaurant management workspace" FontSize="11" TextColor="{DynamicResource TextMuted}" />
                 </VerticalStackLayout>
-                <Border Grid.Column="1" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 9" Padding="10,8" VerticalOptions="Center">
+                <Border x:Name="DateContainer" Grid.Column="2" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 9" Padding="10,8" VerticalOptions="Center">
                     <HorizontalStackLayout Spacing="6">
-                        <Label Text="▣" TextColor="{DynamicResource TextMuted}" />
-                        <Label x:Name="DateLabel" FontSize="10" TextColor="{DynamicResource TextPrimary}" />
+                        <Image Source="nav_calendar.svg" WidthRequest="16" HeightRequest="16" />
+                        <Label x:Name="DateLabel" FontSize="10" TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
                     </HorizontalStackLayout>
                 </Border>
-                <Button x:Name="ProfileButton" Grid.Column="2" Clicked="OnProfileClicked" BackgroundColor="{DynamicResource PrimarySoft}" TextColor="{DynamicResource PrimaryDark}" FontSize="10" FontAttributes="Bold" WidthRequest="42" HeightRequest="42" Padding="0" CornerRadius="21" VerticalOptions="Center" />
+                <Border x:Name="ConnectionBadge" Grid.Column="3" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="9,7" VerticalOptions="Center" BackgroundColor="#EAF8F0">
+                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center"><Ellipse x:Name="ConnectionDot" WidthRequest="7" HeightRequest="7" Fill="#16865B" /><Label x:Name="ConnectionLabel" Text="Online" FontSize="10" TextColor="#16865B" VerticalOptions="Center" /></HorizontalStackLayout>
+                </Border>
+                <Button x:Name="NotificationButton" Grid.Column="4" Clicked="OnNotificationsClicked" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}" FontSize="20" WidthRequest="42" HeightRequest="42" Padding="0" CornerRadius="21" VerticalOptions="Center" Text="♧" SemanticProperties.Description="Notifications" />
+                <Button x:Name="ProfileButton" Grid.Column="5" Clicked="OnProfileClicked" BackgroundColor="{DynamicResource PrimarySoft}" TextColor="{DynamicResource PrimaryDark}" FontSize="12" FontAttributes="Bold" WidthRequest="42" HeightRequest="42" Padding="0" CornerRadius="21" VerticalOptions="Center" SemanticProperties.Description="User profile" />
             </Grid>
             <ContentView x:Name="PageHost" Grid.Row="1" BackgroundColor="{DynamicResource AppBackground}" />
             <Grid x:Name="ProfileOverlay" Grid.RowSpan="2" IsVisible="False" ZIndex="10">
                 <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnProfileOverlayTapped" /></Grid.GestureRecognizers>
-                <Border HorizontalOptions="End" VerticalOptions="Start" Margin="0,68,20,0" WidthRequest="270" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 12" Padding="16" ZIndex="1">
+                <Border HorizontalOptions="End" VerticalOptions="Start" Margin="0,62,14,0" WidthRequest="256" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 12" Padding="16" ZIndex="1">
                     <VerticalStackLayout Spacing="8">
-                        <Label x:Name="ProfileNameLabel" FontSize="14" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
+                        <Label x:Name="ProfileNameLabel" Text="Account" FontSize="14" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
                         <Label x:Name="ProfileEmailLabel" FontSize="11" TextColor="{DynamicResource TextMuted}" LineBreakMode="TailTruncation" />
                         <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}" Margin="0,5" />
-                        <Button Text="⇥   Log out" Clicked="OnLogoutClicked" HorizontalOptions="Fill" Padding="8,10" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}" CornerRadius="8" />
+                        <Button Text="Log out" ImageSource="nav_logout.svg" Clicked="OnLogoutClicked" HorizontalOptions="Fill" Padding="8,10" BackgroundColor="Transparent" TextColor="{DynamicResource TextPrimary}" CornerRadius="8" ContentLayout="Left,10" />
+                    </VerticalStackLayout>
+                </Border>
+            </Grid>
+            <Grid x:Name="NotificationOverlay" Grid.RowSpan="2" IsVisible="False" ZIndex="10">
+                <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnNotificationOverlayTapped" /></Grid.GestureRecognizers>
+                <Border HorizontalOptions="End" VerticalOptions="Start" Margin="0,62,62,0" WidthRequest="288" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 12" Padding="16" ZIndex="1">
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto"><Label Text="Notifications" FontSize="14" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" /><Label Grid.Column="1" Text="0 unread" FontSize="10" TextColor="{DynamicResource TextMuted}" VerticalOptions="Center" /></Grid>
+                        <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}" />
+                        <Label Text="No notifications yet" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" HorizontalTextAlignment="Center" />
+                        <Label Text="New notifications will appear here when available." FontSize="11" TextColor="{DynamicResource TextMuted}" HorizontalTextAlignment="Center" />
                     </VerticalStackLayout>
                 </Border>
             </Grid>
         </Grid>
+        <BoxView x:Name="DrawerScrim" Grid.ColumnSpan="2" BackgroundColor="#660F172A" IsVisible="False" ZIndex="8">
+            <BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnMenuToggleClicked" /></BoxView.GestureRecognizers>
+        </BoxView>
     </Grid>
 </ContentPage>

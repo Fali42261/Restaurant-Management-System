@@ -6,14 +6,17 @@ namespace RestaurantManagement.UI2;
 public partial class AppShell : Shell
 {
     private readonly IAuthenticationService _authenticationService;
+    private readonly ApiLoadingService _apiLoadingService;
     private bool _startupInitialized;
 
     public AppShell(IServiceProvider services, OutboxSyncCoordinator syncCoordinator,
-        IAuthenticationService authenticationService)
+        IAuthenticationService authenticationService, ApiLoadingService apiLoadingService)
     {
         WriteStartup("AppShell.Constructor", "Initializing Shell.");
         InitializeComponent();
         _authenticationService = authenticationService;
+        _apiLoadingService = apiLoadingService;
+        Navigated += OnShellNavigated;
 
         Routing.RegisterRoute("register-owner", typeof(RegisterOwnerPage));
         Routing.RegisterRoute("change-password", typeof(ChangePasswordPage));
@@ -41,6 +44,20 @@ public partial class AppShell : Shell
 
         CurrentItem = LoginFlyoutItem;
         WriteStartup("AppShell.Constructor", "Login selected.");
+    }
+
+    private void OnShellNavigated(object? sender, ShellNavigatedEventArgs e)
+    {
+        if (CurrentPage is not ContentPage page || page.Content is Grid grid && grid.Children.OfType<ApiLoadingOverlay>().Any())
+            return;
+
+        var content = page.Content;
+        if (content is null) return;
+        page.Content = null;
+        var root = new Grid();
+        root.Children.Add(content);
+        root.Children.Add(new ApiLoadingOverlay(_apiLoadingService));
+        page.Content = root;
     }
 
     public void ShowLoginImmediately()

@@ -8,7 +8,18 @@ public static class MauiProgram
     {
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
-        builder.Services.AddSingleton(new HttpClient { BaseAddress = new Uri(ApiClientConfiguration.BaseUrls.Current), Timeout = TimeSpan.FromSeconds(30) });
+        builder.Services.AddSingleton<ApiLoadingService>();
+        builder.Services.AddTransient<ApiLoadingHandler>();
+        builder.Services.AddSingleton(sp =>
+        {
+            var loadingHandler = sp.GetRequiredService<ApiLoadingHandler>();
+            loadingHandler.InnerHandler = new HttpClientHandler();
+            return new HttpClient(loadingHandler)
+            {
+                BaseAddress = new Uri(ApiClientConfiguration.BaseUrls.Current),
+                Timeout = TimeSpan.FromSeconds(30)
+            };
+        });
         builder.Services.AddSingleton<IAuthenticationService, AuthenticationService>();
         builder.Services.AddSingleton<IDashboardService, DashboardService>();
         builder.Services.AddSingleton<ISettingsService, SettingsService>();
@@ -21,6 +32,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<WorkspacePage>(); builder.Services.AddSingleton<AppShell>();
         builder.Services.AddSingleton<ILocalDatabase, LocalDatabase>(); builder.Services.AddSingleton<IPosOrderService, PosOrderService>();
         builder.Services.AddSingleton<IOfflineQueue, OfflineQueue>(); builder.Services.AddSingleton<INetworkStatusService, NetworkStatusService>();
+        builder.Services.AddSingleton<ApiConnectivityService>();
         builder.Services.AddSingleton<IOutboxSyncService, OutboxSyncService>(); builder.Services.AddSingleton<OutboxSyncCoordinator>();
         return builder.Build();
     }

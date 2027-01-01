@@ -7,7 +7,7 @@
     <SingleProject>true</SingleProject>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ApplicationTitle>SwapDigit POS</ApplicationTitle>
+    <ApplicationTitle>SwapDigit</ApplicationTitle>
     <ApplicationId>com.swapdigit.restaurantadmin</ApplicationId>
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>

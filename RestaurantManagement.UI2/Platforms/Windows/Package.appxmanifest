@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" IgnorableNamespaces="uap">
   <Identity Name="com.swapdigit.restaurantadmin" Publisher="CN=SwapDigit" Version="1.0.0.0" />
-  <Properties><DisplayName>Food</DisplayName><PublisherDisplayName>Food</PublisherDisplayName><Logo>Resources\StoreLogo.png</Logo></Properties>
+  <Properties><DisplayName>SwapDigit</DisplayName><PublisherDisplayName>SwapDigit</PublisherDisplayName><Logo>Resources\StoreLogo.png</Logo></Properties>
   <Dependencies><TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0" /></Dependencies>
   <Resources><Resource Language="x-generate" /></Resources>
-  <Applications><Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$"><uap:VisualElements DisplayName="Food" Description="Food Restaurant Management" BackgroundColor="#F5F5F8" Square150x150Logo="Resources\Square150x150Logo.png" Square44x44Logo="Resources\Square44x44Logo.png" /></Application></Applications>
+  <Applications><Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$"><uap:VisualElements DisplayName="SwapDigit" Description="SwapDigit Restaurant Management" BackgroundColor="#FFFFFF" Square150x150Logo="Resources\Square150x150Logo.png" Square44x44Logo="Resources\Square44x44Logo.png" /></Application></Applications>
 </Package>

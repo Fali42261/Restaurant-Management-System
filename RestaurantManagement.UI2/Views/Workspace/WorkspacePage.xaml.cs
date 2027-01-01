@@ -12,7 +12,8 @@ public partial class WorkspacePage : ContentPage
     private readonly Dictionary<string, View> _pageContents = new();
     private static readonly IReadOnlyDictionary<string, string> PageTitles = new Dictionary<string, string>
     {
-        ["Dashboard"] = "Dashboard", ["POS"] = "POS", ["Kitchen"] = "Kitchen", ["Settings"] = "Settings"
+        ["Dashboard"] = "Dashboard", ["Table Dashboard"] = "Table Dashboard",
+        ["POS"] = "POS", ["Kitchen"] = "Kitchen", ["Settings"] = "Settings"
     };
     public WorkspacePage(IServiceProvider services, WorkspaceNavigationService navigation, IAuthenticationService authenticationService)
     {
@@ -23,6 +24,7 @@ public partial class WorkspacePage : ContentPage
         _kitchenPage = services.GetRequiredService<KitchenPage>();
         _settingsPage = services.GetRequiredService<SettingsPage>();
         CapturePageContent("Dashboard", _dashboardPage); CapturePageContent("POS", _posPage);
+        _pageContents["Table Dashboard"] = _pageContents["Dashboard"];
         CapturePageContent("Kitchen", _kitchenPage); CapturePageContent("Settings", _settingsPage);
         _navigation.NavigationRequested += OnNavigationRequested;
         DateLabel.Text = DateTime.Now.ToString("ddd, dd MMM yyyy");
@@ -34,10 +36,29 @@ public partial class WorkspacePage : ContentPage
         content.BindingContext = page.BindingContext; page.Content = null; _pageContents[key] = content;
     }
     private void OnNavigationRequested(string page) => MainThread.BeginInvokeOnMainThread(() => ShowPage(page));
+    private void OnTableDashboardClicked(object sender, EventArgs e) => ShowPage("Table Dashboard");
     private void OnDashboardClicked(object sender, EventArgs e) => ShowPage("Dashboard");
     private void OnPosClicked(object sender, EventArgs e) => ShowPage("POS");
     private void OnKitchenClicked(object sender, EventArgs e) => ShowPage("Kitchen");
     private void OnSettingsClicked(object sender, EventArgs e) => ShowPage("Settings");
+    private void OnMenuToggleClicked(object? sender, EventArgs e)
+    {
+        if (!MenuToggleButton.IsVisible) return;
+        var open = !DrawerScrim.IsVisible;
+        DrawerScrim.IsVisible = open;
+        Sidebar.IsVisible = open;
+    }
+    private void OnWorkspaceSizeChanged(object? sender, EventArgs e)
+    {
+        var isCompact = Width > 0 && Width < 760;
+        WorkspaceLayout.ColumnDefinitions[0].Width = isCompact ? new GridLength(0) : new GridLength(246);
+        Grid.SetColumnSpan(Sidebar, isCompact ? 2 : 1);
+        Sidebar.WidthRequest = 246;
+        Sidebar.IsVisible = !isCompact || DrawerScrim.IsVisible;
+        MenuToggleButton.IsVisible = isCompact;
+        DateContainer.IsVisible = !isCompact;
+        if (!isCompact) DrawerScrim.IsVisible = false;
+    }
     private async Task LoadProfileAsync()
     {
         try
@@ -54,6 +75,7 @@ public partial class WorkspacePage : ContentPage
     private void OnProfileOverlayTapped(object? sender, TappedEventArgs e) => ProfileOverlay.IsVisible = false;
     private async void OnLogoutClicked(object sender, EventArgs e)
     {
+        DrawerScrim.IsVisible = false; Sidebar.IsVisible = !MenuToggleButton.IsVisible;
         ProfileOverlay.IsVisible = false; await _authenticationService.LogoutAsync();
         await ((AppShell)Shell.Current).ShowLoginAsync();
     }
@@ -62,6 +84,12 @@ public partial class WorkspacePage : ContentPage
     {
         if (!_pageContents.TryGetValue(page, out var content)) { page = "Dashboard"; content = _pageContents["Dashboard"]; }
         PageHost.Content = content; PageTitleLabel.Text = PageTitles[page];
+        if (MenuToggleButton.IsVisible)
+        {
+            DrawerScrim.IsVisible = false;
+            Sidebar.IsVisible = false;
+        }
+        SetNavigationButtonState(TableDashboardButton, page == "Table Dashboard");
         SetNavigationButtonState(DashboardButton, page == "Dashboard"); SetNavigationButtonState(PosButton, page == "POS");
         SetNavigationButtonState(KitchenButton, page == "Kitchen"); SetNavigationButtonState(SettingsButton, page == "Settings");
         if (page == "Dashboard") _ = _dashboardPage.RefreshDashboardAsync();
