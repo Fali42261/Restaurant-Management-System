@@ -11,7 +11,6 @@
                 <Label Text="Manage your restaurant profile and application preferences." FontSize="12" TextColor="{DynamicResource TextMuted}" />
             </VerticalStackLayout>
             <Button Grid.Column="1" Text="Save Changes" Command="{Binding SaveCommand}"
-                    IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}"
                     BackgroundColor="{DynamicResource Primary}" TextColor="White" CornerRadius="10" Padding="18,10" />
         </Grid>
 
