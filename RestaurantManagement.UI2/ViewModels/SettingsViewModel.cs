@@ -61,6 +61,8 @@ public sealed class SettingsViewModel : BaseViewModel
         OnPropertyChanged(nameof(IsNotificationsVisible));
     }
 
+    public Task LoadSettingsAsync() => LoadAsync();
+
     private async Task LoadAsync()
     {
         IsBusy = true;
